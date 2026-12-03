@@ -1,0 +1,8 @@
+/* Polices Latin Modern (GUST Font License), sous-ensembles au format WOFF. */
+@font-face { font-family: 'LM Roman'; font-style: normal; font-weight: normal; font-display: swap; src: url('../fonts/lm-roman.woff') format('woff'); }
+@font-face { font-family: 'LM Roman'; font-style: normal; font-weight: bold; font-display: swap; src: url('../fonts/lm-roman-gras.woff') format('woff'); }
+@font-face { font-family: 'LM Roman'; font-style: italic; font-weight: normal; font-display: swap; src: url('../fonts/lm-roman-italique.woff') format('woff'); }
+@font-face { font-family: 'LM Display'; font-style: normal; font-weight: normal; font-display: swap; src: url('../fonts/lm-titre.woff') format('woff'); }
+@font-face { font-family: 'LM Caps'; font-style: normal; font-weight: normal; font-display: swap; src: url('../fonts/lm-petites-capitales.woff') format('woff'); }
+@font-face { font-family: 'LM Mono'; font-style: normal; font-weight: normal; font-display: swap; src: url('../fonts/lm-mono.woff') format('woff'); }
+@font-face { font-family: 'LM Math'; font-style: normal; font-weight: normal; font-display: swap; src: url('../fonts/lm-math.woff') format('woff'); }

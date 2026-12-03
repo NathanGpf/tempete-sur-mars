@@ -1,0 +1,88 @@
+# Tempête sur Mars
+
+Escape game de révision du bac de physique-chimie (spécialité, terminale).
+Une tempête de poussière fonce sur la base martienne Kepler : les équipes réparent six modules en résolvant
+des pannes de niveau bac, puis décollent avant que la tempête n'atteigne la navette.
+
+- 30 pannes couvrant les quatre thèmes du programme, chacune avec 3 jeux de valeurs ;
+- questions inspirées d'annales, mode guidé après un échec, reprise avec de nouvelles valeurs ;
+- bilan par notion pour chaque équipe, plan de révision espacé, code bilan ;
+- espace enseignant : statistiques de la classe à partir des codes bilan, corrections de toutes les pannes.
+
+## Jouer
+
+Ouvrez le site GitHub Pages du dépôt (adresse dans « À propos », en haut à droite de la page du dépôt),
+ou ouvrez `index.html` dans un navigateur après avoir téléchargé le dépôt.
+
+## Mise en place (une seule fois, par la personne qui crée le dépôt)
+
+1. Créez un compte sur [github.com](https://github.com), puis un dépôt : bouton « New », nom `tempete-sur-mars`.
+2. Dans le dépôt vide, cliquez sur « uploading an existing file » et glissez **le contenu** du dossier
+   (pas le dossier lui-même), y compris les dossiers `.github`, `css`, `js`, `fonts`, `tests`, `outils`.
+   Le dossier `.github` est masqué sur certains ordinateurs : affichez les fichiers cachés, ou ajoutez-le ensuite
+   avec « Add file » puis « Create new file » en tapant `.github/workflows/verifier.yml`.
+3. Publiez le site : « Settings », « Pages », source « Deploy from a branch », branche `main`, dossier `/ (root)`.
+   L'adresse apparaît au bout d'une minute environ. C'est elle qu'on met dans Moodle.
+4. Protégez la version en ligne : « Settings », « Branches », ajoutez une règle pour `main` qui exige une
+   pull request avant fusion et le succès de la vérification « Vérifier les pannes ».
+5. Invitez les autres : « Settings », « Collaborators », « Add people ».
+
+## Contribuer
+
+Le dépôt est l'unique exemplaire du jeu : on ne s'échange pas de fichiers, tout le monde modifie le dépôt.
+
+**Avec Claude (recommandé).** Avec Claude Code (sur ordinateur ou sur claude.ai/code), ouvrez ce dépôt et
+décrivez la modification en français. Claude lit `CLAUDE.md`, qui contient les règles du projet, fait la modification
+sur une branche, lance les tests et propose une pull request.
+
+**À la main.** Sur github.com, ouvrez un fichier, cliquez sur le crayon, modifiez, puis choisissez
+« Create a new branch and start a pull request ». Pour un éditeur complet dans le navigateur, appuyez sur `.`
+depuis la page du dépôt.
+
+**Valider une pull request.** Vérifiez que la coche verte « Vérifier les pannes » est présente, essayez le jeu si
+besoin, puis cliquez sur « Merge pull request ». Le site en ligne se met à jour environ une minute plus tard.
+
+**Travailler à plusieurs en même temps.** Répartissez-vous les fichiers grâce à la feuille de route ci-dessous.
+Pour écrire ensemble dans les mêmes fichiers, utilisez l'extension Live Share de VS Code.
+
+## Vérifier
+
+```
+node tests/verifier.js
+```
+
+Ce test recalcule toutes les pannes : bonnes réponses acceptées, erreurs ciblées distinctes de la bonne réponse,
+textes sans « undefined », réponses conformes aux références de `tests/references.js`.
+Il tourne aussi automatiquement sur GitHub pour chaque pull request.
+
+## Version en un seul fichier
+
+Pour déposer le jeu dans Moodle comme fichier, ou le publier comme artefact Claude :
+
+```
+python3 outils/fichier-unique.py
+```
+
+Le fichier est créé dans `rendu/` (ce dossier n'est pas enregistré dans le dépôt).
+
+## Feuille de route
+
+Notez votre nom en face d'une tâche avant de la commencer, pour éviter de travailler à deux sur le même fichier.
+
+| Tâche | Fichiers | Qui |
+|---|---|---|
+| Convertir le module 2 (Transmissions Fresnel) au format bac + mode guidé | `js/puzzles.js` (pannes 2A à 2E) | |
+| Convertir le module 3 (Support de vie Lavoisier) | `js/puzzles.js` (3A à 3E) | |
+| Convertir le module 4 (Usine Sabatier) | `js/puzzles.js` (4A à 4E) | |
+| Convertir le module 5 (Habitat Fourier) | `js/puzzles.js` (5A à 5E) | |
+| Convertir le module 6 (Pas de tir Newton) | `js/puzzles.js` (6A à 6E) | |
+| Une fois tout converti : 2 appareils par module en format Standard | `js/ui.js` (`FMT`) | |
+| Rendre les résultats visibles dans la base (une valeur calculée règle un appareil) | `js/ui.js`, `js/scene.js` | |
+| Animations de réparation et intérieur des modules | `js/scene.js`, `css/style.css` | |
+| Essai avec une classe et retours d'élèves | | |
+
+## Crédits et licences
+
+- Polices Latin Modern : GUST Font License.
+- Données martiennes : NASA, Mars Fact Sheet.
+- Questions inspirées d'annales du baccalauréat (sources indiquées dans chaque panne).

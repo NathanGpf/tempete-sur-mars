@@ -1,0 +1,855 @@
+'use strict';
+/* ===================================================================
+   Tempête sur Mars — modules, schémas et 30 pannes (programme de
+   spécialité physique-chimie de terminale, BO spécial n° 8 du 25-7-2019)
+   Chaque panne a trois jeux de valeurs : deux équipes voisines n'ont pas
+   les mêmes nombres, et une panne ratée se rejoue avec d'autres valeurs.
+   =================================================================== */
+
+const MODS = [
+  { key: 'curie', fn: 'Centrale', name: 'Curie', x: 240, full: 'Centrale Curie',
+    desc: 'Le générateur à radioisotope, la pile de secours et les supercondensateurs alimentent toute la base. Tant que la centrale est en défaut, Kepler vit sur ses réserves.',
+    msg: 'Centrale rétablie. La base ne vit plus sur ses réserves.' },
+  { key: 'fresnel', fn: 'Transmissions', name: 'Fresnel', x: 450, full: 'Transmissions Fresnel',
+    desc: 'Sans liaison radio ni optique de visée, impossible de caler le rendez-vous avec le Galilée. La tempête a déréglé chaque instrument.',
+    msg: 'On vous reçoit de nouveau cinq sur cinq. Liaison verrouillée.' },
+  { key: 'lavoisier', fn: 'Support de vie', name: 'Lavoisier', x: 665, full: 'Support de vie Lavoisier',
+    desc: 'L\'air et l\'eau de la base, et les réserves que la navette emportera. Chaque appareil attend une valeur avant de se réarmer.',
+    msg: 'Réserves d\'eau et de dioxygène validées pour la remontée.' },
+  { key: 'sabatier', fn: 'Usine', name: 'Sabatier', x: 1125, full: 'Usine Sabatier',
+    desc: 'Ici, le dioxyde de carbone de l\'atmosphère martienne devient le méthane de la navette. Le réacteur et son laboratoire sont à l\'arrêt.',
+    msg: 'Le réacteur tourne. Plein de méthane programmé.' },
+  { key: 'fourier', fn: 'Habitat', name: 'Fourier', x: 905, full: 'Habitat Fourier',
+    desc: 'Le dôme où vit l\'équipage. Dehors, il fait soixante degrés sous zéro. Le chauffage a lâché et la température intérieure commence à tomber.',
+    msg: 'Habitat stabilisé. Vous pouvez tenir jusqu\'au décollage.' },
+  { key: 'newton', fn: 'Pas de tir', name: 'Newton', x: 1410, full: 'Pas de tir Newton',
+    desc: 'La navette Du Châtelet attend sur son aire. Avant tout décollage, l\'ordinateur de vol exige des vérifications que la tempête a effacées.',
+    msg: 'Profil d\'ascension chargé. Le pas de tir est prêt.' }
+];
+
+const THEMES = {
+  M: 'Constitution et transformations de la matière',
+  MV: 'Mouvement et interactions',
+  E: 'L\'énergie : conversions et transferts',
+  O: 'Ondes et signaux'
+};
+
+/* formules chimiques courantes (syntaxe du mini-langage) */
+const CH = { H2O: 'H_{2}O', O2: 'O_{2}', CO2: 'CO_{2}', H2: 'H_{2}', CH4: 'CH_{4}', HCO3: 'HCO_{3}^{−}', H3O: 'H_{3}O^{+}', H2O2: 'H_{2}O_{2}' };
+
+/* ---------- schémas ---------- */
+const FIG = {
+  doppler: '<svg viewBox="0 0 560 160" class="schema" role="img" aria-label="Le Galilée se rapproche de la base : les fronts d\'onde sont plus serrés vers l\'avant."><g fill="none" stroke="currentColor" stroke-width="1.1" opacity=".5"><circle cx="196" cy="80" r="20"/><circle cx="178" cy="80" r="44"/><circle cx="160" cy="80" r="68"/><circle cx="142" cy="80" r="92"/><circle cx="124" cy="80" r="116"/></g><path d="M186 80l26-10v20z" fill="currentColor"/><path d="M222 80h54m-9-6l9 6-9 6" fill="none" stroke="currentColor" stroke-width="2"/><text x="248" y="68" text-anchor="middle" font-style="italic">v</text><text x="150" y="152" text-anchor="middle">Galilée</text><path d="M500 118v-34m-16 0a16 16 0 0 0 32 0z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M484 118h32" stroke="currentColor" stroke-width="2"/><text x="500" y="152" text-anchor="middle">base Kepler</text></svg>',
+  diffraction: '<svg viewBox="0 0 560 194" class="schema" role="img" aria-label="Le faisceau laser éclaire la fibre ; sur l\'écran, la tache centrale a une largeur L."><rect x="10" y="80" width="70" height="30" fill="none" stroke="currentColor" stroke-width="2"/><text x="45" y="100" text-anchor="middle" font-size="14">laser</text><path d="M80 95h110" stroke="currentColor" stroke-width="2"/><path d="M190 62v66" stroke="currentColor" stroke-width="4"/><text x="190" y="50" text-anchor="middle">fibre</text><path d="M190 95L480 45M190 95L480 145" stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 4" fill="none"/><path d="M190 95H480" stroke="currentColor" opacity=".45"/><path d="M480 15v150" stroke="currentColor" stroke-width="3"/><text x="480" y="184" text-anchor="middle">écran</text><path d="M502 45v100m-5-92l5-8 5 8m-10 92l5 8 5-8" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="516" y="100" font-style="italic">L</text><text x="262" y="91" font-size="14">θ</text><path d="M190 172h290m-282-5l-8 5 8 5m274-10l8 5-8 5" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="335" y="166" text-anchor="middle" font-style="italic">D</text></svg>',
+  fringes(N, d) {
+    const w = 520 / (N + 1.2); let s = '';
+    for (let i = 0; i <= N; i++) s += '<rect x="' + (20 + i * w - w * 0.22).toFixed(1) + '" y="30" width="' + (w * 0.44).toFixed(1) + '" height="50" rx="' + (w * 0.2).toFixed(1) + '" fill="currentColor" opacity=".8"/>';
+    const x0 = 20, x1 = 20 + N * w, dx = (x1 - x0).toFixed(1);
+    return '<svg viewBox="0 0 560 130" class="schema" role="img" aria-label="Franges d\'interférences sur l\'écran : ' + N + ' interfranges mesurent ' + d + ' mm."><rect x="4" y="22" width="552" height="66" fill="none" stroke="currentColor" opacity=".35"/>' + s + '<path d="M' + x0 + ' 104h' + dx + 'm-' + dx + ' -7v14m' + dx + ' -14v14" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="' + ((x0 + x1) / 2).toFixed(1) + '" y="125" text-anchor="middle">' + N + ' interfranges : ' + d + ' mm</text></svg>';
+  },
+  cooling: '<svg viewBox="0 0 560 210" class="schema" role="img" aria-label="La température décroît de sa valeur initiale vers la température extérieure, de plus en plus lentement."><path d="M60 14v168h480" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M60 36C150 120 280 150 536 156" fill="none" style="stroke:var(--rust)" stroke-width="2.6"/><path d="M60 160h480" stroke="currentColor" stroke-dasharray="6 5" opacity=".6"/><text x="50" y="40" text-anchor="end">θ<tspan dy="4" font-size="11">0</tspan></text><text x="50" y="164" text-anchor="end">θ<tspan dy="4" font-size="11">ext</tspan></text><text x="540" y="202" text-anchor="end" font-style="italic">t</text><text x="68" y="20">θ</text></svg>',
+  venturi: '<svg viewBox="0 0 560 176" class="schema" role="img" aria-label="Conduite horizontale dont la section se resserre de S1 à S2, avec un capteur de pression sur chaque partie."><path d="M20 50h170l70 30h110l70-30h100M20 140h170l70-30h110l70 30h100" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M40 95h70m-10-6l10 6-10 6" fill="none" stroke="currentColor" stroke-width="2"/><text x="72" y="86" text-anchor="middle"><tspan font-style="italic">v</tspan><tspan dy="4" font-size="11">1</tspan></text><path d="M272 95h86m-10-6l10 6-10 6" fill="none" stroke="currentColor" stroke-width="2"/><text x="315" y="90" text-anchor="middle"><tspan font-style="italic">v</tspan><tspan dy="4" font-size="11">2</tspan></text><text x="150" y="160" text-anchor="middle"><tspan font-style="italic">S</tspan><tspan dy="4" font-size="11">1</tspan></text><text x="315" y="130" text-anchor="middle"><tspan font-style="italic">S</tspan><tspan dy="4" font-size="11">2</tspan></text><path d="M150 50v-24M315 80v-54" stroke="currentColor" stroke-width="1.5"/><circle cx="150" cy="20" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="315" cy="20" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="162" y="25"><tspan font-style="italic">P</tspan><tspan dy="4" font-size="11">1</tspan></text><text x="327" y="25"><tspan font-style="italic">P</tspan><tspan dy="4" font-size="11">2</tspan></text></svg>',
+  orbit: '<svg viewBox="0 0 560 230" class="schema" role="img" aria-label="Le Galilée décrit une orbite circulaire de rayon r égal à R plus h autour de Mars."><circle cx="280" cy="115" r="62" style="fill:var(--rust)" fill-opacity=".25" stroke="currentColor" stroke-width="1.5"/><circle cx="280" cy="115" r="100" fill="none" stroke="currentColor" stroke-dasharray="6 5"/><circle cx="366.6" cy="65" r="6" fill="currentColor"/><path d="M280 115L366.6 65M280 115h62" stroke="currentColor" stroke-width="1.2"/><text x="270" y="110" text-anchor="end">Mars</text><text x="306" y="131" font-style="italic">R</text><text x="346" y="96" font-style="italic">h</text><text x="380" y="62">Galilée</text><text x="400" y="150"><tspan font-style="italic">r</tspan> = <tspan font-style="italic">R</tspan> + <tspan font-style="italic">h</tspan></text></svg>',
+  grids: '<svg viewBox="0 0 560 176" class="schema" role="img" aria-label="Un ion xénon est accéléré entre deux grilles soumises à la tension U, puis éjecté."><path d="M200 20v124M360 20v124" stroke="currentColor" stroke-width="3" stroke-dasharray="10 5"/><text x="200" y="166" text-anchor="middle">grille +</text><text x="360" y="166" text-anchor="middle">grille −</text><circle cx="216" cy="88" r="8" fill="none" stroke="currentColor" stroke-width="2"/><text x="216" y="72" text-anchor="middle" font-size="13">Xe<tspan dy="-5" font-size="10">+</tspan></text><path d="M230 88h106m-10-6l10 6-10 6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M240 40h80m-9-5l9 5-9 5" fill="none" style="stroke:var(--blue-ink)" stroke-width="1.5"/><text x="280" y="32" text-anchor="middle" font-style="italic" style="fill:var(--blue-ink)">E</text><path d="M384 88h116m-10-6l10 6-10 6" fill="none" stroke="currentColor" stroke-width="2" opacity=".5"/><text x="442" y="76" text-anchor="middle" font-style="italic">v</text><path d="M204 128h152" stroke="currentColor"/><text x="280" y="122" text-anchor="middle" font-style="italic">U</text></svg>'
+};
+
+const PZ = [];
+
+/* ================= Module 1 : Centrale Curie (version bac, avec mode guidé) ================= */
+/* Chaque panne : plusieurs questions enchaînées (steps), version guidée (guide) utilisée après un échec.
+   Types de question : num (valeur), qcm (choix unique), slots (équation à compléter). */
+
+const OPT = (arr, ok) => arr.map((t, i) => ({ t: tex(t), ok: i === ok }));
+
+PZ.push({ id: '1A', mod: 0, dev: 'Contrôleur du générateur', title: 'Signature du générateur', th: 'M', notion: 'Désintégration et activité',
+  src: 'Adapté du bac 2025 Métropole, jour 1, exercice 2 « Datation d\'une roche » (Q1 à Q3 : isotopes, équation de désintégration, type de désintégration). La question sur l\'activité est ajoutée pour le contexte martien.',
+  tip: 'Entraînez-vous à écrire des équations de désintégration et à relier l\'activité (en becquerels) à une puissance.',
+  vars: [
+    { el: 'plutonium 238', par: [238, 94, 'Pu'], kid: [[234, 92, 'U'], [234, 90, 'Th'], [238, 93, 'Np'], [238, 95, 'Am']], ki: 0, iso: 239, E: 5.59, P: 2000, tab: '_{90}Th, _{91}Pa, _{92}U, _{93}Np, _{94}Pu, _{95}Am',
+      ctx: 'Le générateur thermoélectrique de la base Kepler fonctionne comme celui du rover Perseverance : la désintégration α du plutonium 238 chauffe des thermocouples qui produisent de l\'électricité.' },
+    { el: 'américium 241', par: [241, 95, 'Am'], kid: [[241, 96, 'Cm'], [237, 93, 'Np'], [237, 91, 'Pa'], [241, 94, 'Pu']], ki: 1, iso: 243, E: 5.64, P: 600, tab: '_{91}Pa, _{92}U, _{93}Np, _{94}Pu, _{95}Am, _{96}Cm',
+      ctx: 'Le générateur de secours de la base Kepler utilise de l\'américium 241, comme ceux que l\'Agence spatiale européenne développe pour ses futures missions : sa désintégration α chauffe des thermocouples.' },
+    { el: 'polonium 210', par: [210, 84, 'Po'], kid: [[210, 85, 'At'], [206, 82, 'Pb'], [206, 80, 'Hg'], [210, 83, 'Bi']], ki: 1, iso: 209, E: 5.41, P: 900, tab: '_{80}Hg, _{81}Tl, _{82}Pb, _{83}Bi, _{84}Po, _{85}At',
+      ctx: 'Le réchauffeur du rover de la base Kepler utilise du polonium 210, comme les rovers lunaires Lunokhod : sa désintégration α maintient l\'électronique au chaud pendant la nuit martienne.' }
+  ],
+  make(p) {
+    const N = (a) => '\\nuc{' + a[0] + '}{' + a[1] + '}{' + a[2] + '}', kid = p.kid[p.ki];
+    const Ej = p.E * 1e6 * 1.60e-19, A = p.P / Ej;
+    const sym = p.par[2], ZZ = p.par[1];
+    const parts = [['\\nuc{4}{2}{He}', 'noyau d\'hélium'], ['\\nuc{0}{−1}{e}', 'électron'], ['\\nuc{0}{+1}{e}', 'positon']];
+    const slots = { kind: 'slots', ask: T`Complétez l'équation de la désintégration α du ${p.el}.`, eq: T`${N(p.par)} →`,
+      slots: [{ label: 'Noyau fils', opts: p.kid.map((a) => T`${N(a)}`), ok: p.ki }, { label: 'Particule émise', opts: parts.map((a) => T`${a[0]} (${a[1]})`), ok: 0 }],
+      okmsg: T`${N(p.par)} → ${N(kid)} + \nuc{4}{2}{He}.` };
+    const isoQ = { kind: 'qcm', ask: T`Le ${p.el} (\nuc{${p.par[0]}}{${ZZ}}{${sym}}) et le noyau \nuc{${p.iso}}{${ZZ}}{${sym}} sont isotopes. Pourquoi ?`,
+      opts: OPT(['Ils ont le même nombre de protons mais pas le même nombre de neutrons.', 'Ils ont le même nombre de nucléons mais pas le même nombre de protons.', 'Ils ont le même nombre de neutrons mais pas le même nombre de protons.', 'Ils ont la même masse.'], 0),
+      okmsg: T`Même numéro atomique *Z* = ${ZZ} (même élément), mais ${p.par[0] - ZZ} et ${p.iso - ZZ} neutrons.` };
+    const actQ = { kind: 'num', ask: T`Chaque désintégration libère une énergie *E* = ${fx(p.E, 2)} MeV, entièrement convertie en chaleur. Le générateur fournit une puissance thermique *P* = ${fx(p.P)} W. Calculez l'activité *A* de la source radioactive, en becquerels.`,
+      unit: 'Bq', ans: A, tol: 0.02,
+      errs: [{ v: p.P / (p.E * 1.60e-19), m: T`L'énergie est en mégaélectronvolts : 1 MeV = 10^{6} eV.` }, { v: p.P / (p.E * 1e6), m: T`Convertissez l'énergie en joules : 1 eV = 1,60 × 10^{−19} J.` }, { v: p.P * Ej, m: T`L'activité est un nombre de désintégrations par seconde : *A* = \frac{*P*}{*E*}, pas *P* × *E*.` }],
+      okmsg: T`*A* = \frac{*P*}{*E*} = ${Q(A, 3, 'Bq')} : plus d'un million de milliards de désintégrations par seconde.` };
+    return {
+      story: T`${p.ctx} Pendant la tempête, son contrôleur s'est réinitialisé. Pour redémarrer, il exige qu'on lui confirme l'identité de la source et son activité.`,
+      data: [T`Extrait de la classification : ${p.tab}.`, T`1 eV = 1,60 × 10^{−19} J. Un becquerel (Bq) correspond à une désintégration par seconde.`],
+      steps: [isoQ, slots, actQ],
+      guide: [
+        { kind: 'qcm', help: T`Une particule α est éjectée par le noyau père.`, ask: T`Qu'est-ce qu'une particule α ?`, opts: OPT(['Un noyau d\'hélium \\nuc{4}{2}{He}', 'Un électron \\nuc{0}{−1}{e}', 'Un neutron \\nuc{1}{0}{n}', 'Un photon'], 0) },
+        { kind: 'num', help: T`Le nombre de masse *A* se conserve : ${p.par[0]} = *A*_{fils} + 4.`, ask: T`Quel est le nombre de masse *A* du noyau fils ?`, unit: '', ans: kid[0], tolAbs: 0.4 },
+        { kind: 'num', help: T`Le nombre de charge *Z* se conserve : ${ZZ} = *Z*_{fils} + 2.`, ask: T`Quel est le numéro atomique *Z* du noyau fils ?`, unit: '', ans: kid[1], tolAbs: 0.4 },
+        { kind: 'qcm', help: T`Le symbole se lit dans la classification à partir de *Z*.`, ask: T`Quel est donc le noyau fils ?`, opts: p.kid.map((a, i) => ({ t: T`${N(a)}`, ok: i === p.ki })) },
+        { kind: 'num', help: T`*E* = ${fx(p.E, 2)} MeV = ${fx(p.E, 2)} × 10^{6} eV, et 1 eV = 1,60 × 10^{−19} J.`, ask: T`Convertissez l'énergie d'une désintégration en joules.`, unit: 'J', ans: Ej, tol: 0.02 },
+        { kind: 'num', help: T`Chaque seconde, la source fournit *P* joules. Chaque désintégration en apporte *E*. Le nombre de désintégrations par seconde vaut donc \frac{*P*}{*E*}.`, ask: T`Calculez l'activité *A* = \frac{*P*}{*E*}.`, unit: 'Bq', ans: A, tol: 0.02 }
+      ],
+      hints: [T`Isotopes : même élément, donc même *Z*. Dans une désintégration, *A* et *Z* se conservent. Activité : nombre de désintégrations par seconde.`,
+        T`Pour l'activité : convertissez *E* en joules (×10^{6} puis ×1,60 × 10^{−19}), puis *A* = \frac{*P*}{*E*}.`],
+      sol: T`Les deux noyaux ont *Z* = ${ZZ} : ce sont des isotopes, qui ne diffèrent que par leur nombre de neutrons. Équation : ${N(p.par)} → ${N(kid)} + \nuc{4}{2}{He}, avec conservation de *A* (${p.par[0]} = ${kid[0]} + 4) et de *Z* (${ZZ} = ${kid[1]} + 2). Énergie d'une désintégration : *E* = ${fx(p.E, 2)} × 10^{6} × 1,60 × 10^{−19} = ${Q(Ej, 3, 'J')}. Activité : *A* = \frac{*P*}{*E*} = \frac{${fx(p.P)}}{${sci(Ej, 3)}} = ${Q(A, 3, 'Bq')}.`,
+      keep: T`Désintégration α : émission d'un noyau \nuc{4}{2}{He} ; *A* et *Z* se conservent. L'activité *A* (en Bq) est le nombre de désintégrations par seconde. Si chaque désintégration libère *E*, la puissance vaut *P* = *A* × *E*.` };
+  } });
+
+PZ.push({ id: '1B', mod: 0, dev: 'Générateur à radioisotope', title: 'Puissance du générateur', th: 'M', notion: 'Décroissance radioactive',
+  src: 'Adapté du bac 2025 Métropole, jour 1, exercice 2 « Datation d\'une roche » (Q4 et Q7 à Q9 : demi-vie, loi de décroissance, expression puis calcul d\'une durée limite).',
+  tip: 'Entraînez-vous à isoler *t* dans une loi exponentielle avec un logarithme népérien.',
+  vars: [{ P0: 2000, Pm: 1500, age: 12 }, { P0: 2400, Pm: 1600, age: 20 }, { P0: 1800, Pm: 1500, age: 9 }],
+  make(p) {
+    const th = 87.7, lam = Math.LN2 / th, tf = Math.log(p.P0 / p.Pm) / lam, left = tf - p.age, r = p.Pm / p.P0;
+    return {
+      story: T`À sa fabrication, le générateur de la base fournissait une puissance thermique *P*_{0} = ${fx(p.P0)} W. Cette puissance est proportionnelle au nombre de noyaux de plutonium 238 restants : elle diminue au fil des années. En dessous de *P*_{min} = ${fx(p.Pm)} W, la base ne peut plus être chauffée pendant la nuit martienne. Le générateur a aujourd'hui ${p.age} ans. Le Galilée veut savoir combien de temps la base pourra encore compter sur lui.`,
+      data: [T`Demi-vie du plutonium 238 : *t*_{1/2} = 87,7 ans.`, T`Loi de décroissance : *N*(*t*) = *N*_{0} × e^{−λ*t*}, donc *P*(*t*) = *P*_{0} × e^{−λ*t*}.`],
+      steps: [
+        { kind: 'num', ask: T`Calculez la constante radioactive λ du plutonium 238, en an^{−1}.`, unit: 'an^{−1}', ans: lam, tol: 0.015,
+          errs: [{ v: 1 / th, m: T`Il manque ln 2 : λ = \frac{ln 2}{*t*_{1/2}}.` }, { v: th / Math.LN2, m: T`Vous avez inversé la relation : λ = \frac{ln 2}{*t*_{1/2}}.` }, { v: lam / 365.25 / 86400, m: T`La réponse est attendue en an^{−1}, pas en s^{−1}.` }],
+          okmsg: T`λ = \frac{ln 2}{87,7} = ${Q(lam, 3, 'an^{−1}')}.` },
+        { kind: 'qcm', ask: T`On note *t*_{f} la date à laquelle la puissance atteint *P*_{min}. Quelle expression est correcte ?`,
+          opts: OPT(['*t*_{f} = \\frac{1}{λ} × ln(\\frac{*P*_{0}}{*P*_{min}})', '*t*_{f} = \\frac{1}{λ} × ln(\\frac{*P*_{min}}{*P*_{0}})', '*t*_{f} = λ × ln(\\frac{*P*_{0}}{*P*_{min}})', '*t*_{f} = \\frac{1}{λ} × \\frac{*P*_{0}}{*P*_{min}}'], 0),
+          why: T`De *P*_{min} = *P*_{0} e^{−λ*t*_{f}}, on tire −λ*t*_{f} = ln(\frac{*P*_{min}}{*P*_{0}}), donc *t*_{f} = \frac{1}{λ} ln(\frac{*P*_{0}}{*P*_{min}}). Une durée doit être positive.`,
+          okmsg: T`On isole l'exponentielle puis on prend le logarithme népérien.` },
+        { kind: 'num', ask: T`Combien d'années le générateur pourra-t-il encore chauffer la base, à partir d'aujourd'hui ?`, unit: 'ans', ans: left, tol: 0.03,
+          errs: [{ v: tf, tol: 0.02, m: T`${n(tf, 3)} ans, c'est la durée depuis la fabrication. Le générateur a déjà ${p.age} ans.` }, { v: (p.P0 - p.Pm) / p.P0 * th * 2 - p.age, m: T`La décroissance n'est pas linéaire : utilisez la loi exponentielle.` }],
+          okmsg: T`*t*_{f} = ${Q(tf, 3, 'ans')} après la fabrication, soit encore ${Q(left, 3, 'ans')}.` }
+      ],
+      guide: [
+        { kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Que représente la demi-vie *t*_{1/2} ?`, opts: OPT(['La durée au bout de laquelle la moitié des noyaux initialement présents se sont désintégrés', 'La moitié de la durée de vie d\'un noyau', 'La durée au bout de laquelle tous les noyaux se sont désintégrés', 'La durée d\'une désintégration'], 0) },
+        { kind: 'num', help: T`λ = \frac{ln 2}{*t*_{1/2}}, avec *t*_{1/2} en années.`, ask: T`Calculez λ, en an^{−1}.`, unit: 'an^{−1}', ans: lam, tol: 0.015 },
+        { kind: 'num', help: T`À la date *t*_{f}, \frac{*P*}{*P*_{0}} = \frac{${fx(p.Pm)}}{${fx(p.P0)}}, et ce rapport vaut aussi e^{−λ*t*_{f}}.`, ask: T`Calculez le rapport \frac{*P*_{min}}{*P*_{0}}.`, unit: '', ans: r, tol: 0.01 },
+        { kind: 'num', help: T`On prend le logarithme népérien des deux côtés : ln(\frac{*P*_{min}}{*P*_{0}}) = −λ*t*_{f}. Le résultat est négatif.`, ask: T`Calculez ln(\frac{*P*_{min}}{*P*_{0}}).`, unit: '', ans: Math.log(r), tol: 0.015 },
+        { kind: 'num', help: T`*t*_{f} = \frac{−ln(*P*_{min}/*P*_{0})}{λ}.`, ask: T`Calculez *t*_{f}, la durée depuis la fabrication.`, unit: 'ans', ans: tf, tol: 0.02 },
+        { kind: 'num', help: T`Le générateur a déjà ${p.age} ans.`, ask: T`Combien d'années reste-t-il à partir d'aujourd'hui ?`, unit: 'ans', ans: left, tol: 0.03 }
+      ],
+      hints: [T`Loi de décroissance : *P*(*t*) = *P*_{0} e^{−λ*t*}, avec λ = \frac{ln 2}{*t*_{1/2}}. Pour isoler *t*, on utilise ln(e^{*x*}) = *x*.`, T`*t*_{f} = \frac{1}{λ} ln(\frac{*P*_{0}}{*P*_{min}}) est compté depuis la fabrication : retranchez l'âge actuel du générateur.`],
+      sol: T`λ = \frac{ln 2}{*t*_{1/2}} = \frac{ln 2}{87,7} = ${Q(lam, 3, 'an^{−1}')}. À la date *t*_{f} : *P*_{min} = *P*_{0} e^{−λ*t*_{f}}, d'où *t*_{f} = \frac{1}{λ} ln(\frac{*P*_{0}}{*P*_{min}}) = \frac{1}{${sci(lam, 3)}} × ln(\frac{${fx(p.P0)}}{${fx(p.Pm)}}) = ${Q(tf, 3, 'ans')}. Le générateur ayant ${p.age} ans, il reste ${n(tf, 3)} − ${p.age} = ${Q(left, 3, 'ans')}.`,
+      keep: T`*N*(*t*) = *N*_{0} e^{−λ*t*} et *t*_{1/2} = \frac{ln 2}{λ}. Pour trouver la date où une grandeur atteint une valeur donnée : isoler l'exponentielle, puis prendre le logarithme népérien.` };
+  } });
+
+PZ.push({ id: '1C', mod: 0, dev: 'Pile de secours', title: 'Autonomie de la pile de secours', th: 'M', notion: 'Pile : réactif limitant et capacité',
+  src: 'Adapté du bac 2022 Liban, jour 2, exercice C « Défibrillateur cardiaque implantable » (pile au lithium : électrodes, réactif limitant, capacité) et du bac 2024 Métropole, jour 2, exercice 3 « Batterie lithium-soufre » (capacité et durée de fonctionnement).',
+  tip: 'Refaites un calcul de capacité de pile complet : quantités de matière, réactif limitant, charge, durée.',
+  vars: [{ mLi: 0.50, mMn: 5.0, I: 20 }, { mLi: 0.30, mMn: 6.0, I: 25 }, { mLi: 0.70, mMn: 7.5, I: 40 }],
+  make(p) {
+    const MLi = 6.9, MMn = 86.9, F = 96500, nLi = p.mLi / MLi, nMn = p.mMn / MMn, li = nLi < nMn, nl = Math.min(nLi, nMn), Qc = nl * F, dt = Qc / (p.I * 1e-3), h = dt / 3600;
+    const limOpts = OPT(['Le lithium Li', 'Le dioxyde de manganèse MnO_{2}'], li ? 0 : 1);
+    return {
+      story: T`Pendant la coupure, les pupitres de la base sont alimentés par une pile au lithium, comme celles des défibrillateurs implantables. Elle contient *m*(Li) = ${n(p.mLi, 2)} g de lithium et *m*(MnO_{2}) = ${n(p.mMn, 2)} g de dioxyde de manganèse. Les pupitres consomment un courant d'intensité constante *I* = ${p.I} mA. Il faut savoir s'ils tiendront jusqu'au retour du Galilée.`,
+      data: [T`Électrode de lithium : Li(s) → Li^{+} + e^{−}.`, T`Électrode de dioxyde de manganèse : MnO_{2}(s) + Li^{+} + e^{−} → LiMnO_{2}(s).`, T`*M*(Li) = 6,9 g·mol^{−1} ; *M*(MnO_{2}) = 86,9 g·mol^{−1} ; *F* = 96 500 C·mol^{−1}.`],
+      steps: [
+        { kind: 'qcm', ask: T`Quelle électrode constitue le pôle négatif de la pile ?`, opts: OPT(['L\'électrode de lithium, siège d\'une oxydation', 'L\'électrode de lithium, siège d\'une réduction', 'L\'électrode de MnO_{2}, siège d\'une oxydation', 'L\'électrode de MnO_{2}, siège d\'une réduction'], 0),
+          why: T`Le lithium perd un électron : c'est une oxydation. Les électrons partent de cette électrode vers le circuit extérieur : c'est le pôle négatif.`, okmsg: T`Le lithium cède des électrons : oxydation, pôle négatif.` },
+        { kind: 'qcm', ask: T`Quel est le réactif limitant ?`, opts: limOpts,
+          why: T`*n*(Li) = \frac{${n(p.mLi, 2)}}{6,9} = ${Q(nLi, 3, 'mol')} et *n*(MnO_{2}) = \frac{${n(p.mMn, 2)}}{86,9} = ${Q(nMn, 3, 'mol')}. Les deux réagissent mole à mole : le plus petit est limitant.`,
+          okmsg: T`*n*(Li) = ${Q(nLi, 3, 'mol')}, *n*(MnO_{2}) = ${Q(nMn, 3, 'mol')} : ${li ? 'le lithium' : 'MnO_{2}'} est limitant.` },
+        { kind: 'num', ask: T`Calculez la durée de fonctionnement Δ*t* de la pile, en heures.`, unit: 'h', ans: h, tol: 0.02,
+          errs: [{ v: Math.max(nLi, nMn) * F / (p.I * 1e-3) / 3600, m: T`La pile s'arrête quand le réactif limitant est épuisé : utilisez la plus petite quantité de matière.` }, { v: dt, m: T`Votre valeur est en secondes : divisez par 3 600.` }, { v: Qc / p.I / 3600, m: T`Convertissez l'intensité en ampères : ${p.I} mA = ${fx(p.I / 1000, 3)} A.` }, { v: nl * F / p.I * 1000, m: T`Votre valeur est en secondes : divisez par 3 600.` }],
+          okmsg: T`*Q* = ${Q(Qc, 3, 'C')}, d'où Δ*t* = ${Q(h, 3, 'h')}.` }
+      ],
+      guide: [
+        { kind: 'qcm', help: T`Une oxydation est une perte d'électrons. Le pôle négatif est l'électrode d'où partent les électrons.`, ask: T`Dans Li(s) → Li^{+} + e^{−}, que subit le lithium ?`, opts: OPT(['Une oxydation : il cède un électron', 'Une réduction : il gagne un électron'], 0) },
+        { kind: 'num', help: T`*n* = \frac{*m*}{*M*}.`, ask: T`Calculez la quantité de matière de lithium *n*(Li).`, unit: 'mol', ans: nLi, tol: 0.02 },
+        { kind: 'num', help: T`Même méthode avec *M*(MnO_{2}) = 86,9 g·mol^{−1}.`, ask: T`Calculez *n*(MnO_{2}).`, unit: 'mol', ans: nMn, tol: 0.02 },
+        { kind: 'qcm', help: T`Une mole de Li réagit avec une mole de MnO_{2}. Le réactif limitant est celui dont la quantité est la plus petite.`, ask: T`Quel est le réactif limitant ?`, opts: limOpts },
+        { kind: 'num', help: T`Chaque mole de réactif limitant échange une mole d'électrons : *Q* = *n*(e^{−}) × *F*.`, ask: T`Calculez la capacité *Q* de la pile, en coulombs.`, unit: 'C', ans: Qc, tol: 0.02 },
+        { kind: 'num', help: T`*Q* = *I* × Δ*t*, avec *I* en ampères (${p.I} mA = ${fx(p.I / 1000, 3)} A) : Δ*t* sort en secondes, puis 1 h = 3 600 s.`, ask: T`Calculez la durée de fonctionnement, en heures.`, unit: 'h', ans: h, tol: 0.02 }
+      ],
+      hints: [T`Pile : l'oxydation a lieu au pôle négatif. La pile s'arrête quand le réactif limitant est épuisé. Capacité : *Q* = *n*(e^{−}) × *F* = *I* × Δ*t*.`, T`Comparez *n*(Li) et *n*(MnO_{2}) (même coefficient 1), puis *Q* = *n*_{lim} × *F*, puis Δ*t* = \frac{*Q*}{*I*}, avec *I* en ampères.`],
+      sol: T`Au pôle négatif, le lithium est oxydé : Li → Li^{+} + e^{−}. *n*(Li) = \frac{${n(p.mLi, 2)}}{6,9} = ${Q(nLi, 3, 'mol')} et *n*(MnO_{2}) = \frac{${n(p.mMn, 2)}}{86,9} = ${Q(nMn, 3, 'mol')} : ${li ? 'le lithium' : 'MnO_{2}'} est limitant. Une mole d'électrons par mole de réactif limitant : *Q* = ${n(nl, 3)} × 96 500 = ${Q(Qc, 3, 'C')}. Δ*t* = \frac{*Q*}{*I*} = \frac{${n(Qc, 3)}}{${fx(p.I / 1000, 3)}} = ${Q(dt, 3, 's')}, soit ${Q(h, 3, 'h')}.`,
+      keep: T`Dans une pile, l'électrode négative est le siège de l'oxydation. Capacité : *Q* = *n*(e^{−}) × *F* = *I* × Δ*t*, calculée à partir du réactif limitant. 1 mA·h = 3,6 C.` };
+  } });
+
+PZ.push({ id: '1D', mod: 0, dev: 'Supercondensateurs', title: 'Capacité du banc', th: 'O', notion: 'Circuit RC',
+  src: 'Adapté du bac 2025 Asie, jour 2, exercice 3 « Paiement sans contact » (Q2, Q5, Q6 : équation différentielle, lecture de τ à 63 %, comparaison à un cahier des charges) et du bac 2022 Nouvelle-Calédonie, jour 2, exercice C « Anatomie d\'un condensateur ».',
+  tip: 'Entraînez-vous à établir l\'équation différentielle d\'un circuit RC et à lire τ sur une courbe.',
+  vars: [{ R: 2.0, C: 50, E: 48, lim: 10 }, { R: 4.0, C: 30, E: 48, lim: 8 }, { R: 5.0, C: 16, E: 24, lim: 5 }],
+  make(p) {
+    const tau = p.R * p.C, big = p.E > 30, ok = 5 * tau <= p.lim * 60;
+    const fig = { kind: 'graph', x: { min: 0, max: 600, major: 100, minor: 20, label: T`*t* (s)` },
+      y: big ? { min: 0, max: 52, major: 8, minor: 2, label: T`*u*_{C} (V)` } : { min: 0, max: 26, major: 4, minor: 1, label: T`*u*_{C} (V)` },
+      fn: (t) => p.E * (1 - Math.exp(-t / tau)), asym: p.E, cap: 'Charge du banc de supercondensateurs.' };
+    const cmp = OPT(['Oui, le banc est chargé à temps', 'Non, la charge est trop lente'], ok ? 0 : 1);
+    return {
+      story: T`Les vérins qui maintiennent la navette sur son aire sont alimentés par un banc de supercondensateurs. On le charge à travers une résistance *R* = ${Q(p.R, 2, 'Ω')} avec une source de tension constante *E* = ${p.E} V, et on enregistre la tension *u*_{C}. Le cahier des charges impose une charge pratiquement complète (on admet qu'elle l'est au bout de 5τ) en moins de ${p.lim} minutes.`,
+      data: [T`Le condensateur est initialement déchargé. Loi des mailles : *E* = *u*_{R} + *u*_{C}, avec *u*_{R} = *R* × *i* et *i* = *C* × \frac{d*u*_{C}}{d*t*}.`],
+      fig,
+      steps: [
+        { kind: 'qcm', ask: T`Quelle équation différentielle vérifie la tension *u*_{C} ?`, opts: OPT(['\\frac{d*u*_{C}}{d*t*} + \\frac{*u*_{C}}{*RC*} = \\frac{*E*}{*RC*}', '\\frac{d*u*_{C}}{d*t*} − \\frac{*u*_{C}}{*RC*} = \\frac{*E*}{*RC*}', '\\frac{d*u*_{C}}{d*t*} + *RC* × *u*_{C} = *E*', '*RC* × \\frac{d*u*_{C}}{d*t*} = *u*_{C} + *E*'], 0),
+          why: T`*E* = *RC* \frac{d*u*_{C}}{d*t*} + *u*_{C}, puis on divise par *RC*.`, okmsg: T`On pose τ = *RC* : \frac{d*u*_{C}}{d*t*} + \frac{*u*_{C}}{τ} = \frac{*E*}{τ}.` },
+        { kind: 'num', ask: T`Déterminez graphiquement la constante de temps τ, puis calculez la capacité *C* du banc.`, unit: 'F', ans: p.C, tol: 0.08,
+          errs: [{ range: [tau * 0.9, tau * 1.1], m: T`Ceci est τ, en secondes. Il reste à calculer *C* = \frac{τ}{*R*}.` }, { v: tau * Math.LN2 / p.R, tol: 0.08, m: T`Vous avez lu le temps où *u*_{C} vaut 50 % de *E*. La constante de temps se lit à 63 % de *E*.` }, { v: tau * p.R, tol: 0.1, m: T`τ = *R* × *C*, donc *C* = \frac{τ}{*R*}.` }],
+          okmsg: T`τ ≈ ${Q(tau, 2, 's')}, donc *C* = \frac{τ}{*R*} = ${Q(p.C, 2, 'F')}.` },
+        { kind: 'qcm', ask: T`Le cahier des charges est-il respecté ?`, opts: cmp,
+          why: T`5τ = ${Q(5 * tau, 3, 's')}, soit ${Q(5 * tau / 60, 2, 'min')}, à comparer à ${p.lim} min.`, okmsg: T`5τ = ${Q(5 * tau / 60, 2, 'min')} ${ok ? '&lt;' : '&gt;'} ${p.lim} min.` }
+      ],
+      guide: [
+        { kind: 'qcm', help: T`Pendant la charge, *u*_{C}(τ) = 0,63 × *E*.`, ask: T`À l'instant *t* = τ, que vaut *u*_{C} ?`, opts: OPT(['63 % de *E*', '50 % de *E*', '37 % de *E*', '99 % de *E*'], 0) },
+        { kind: 'num', help: T`0,63 × ${p.E}.`, ask: T`Calculez la tension atteinte à *t* = τ.`, unit: 'V', ans: 0.63 * p.E, tol: 0.02 },
+        { kind: 'num', help: T`Sur le graphique, cherchez l'abscisse du point d'ordonnée ${n(0.63 * p.E, 3)} V.`, ask: T`Lisez la constante de temps τ.`, unit: 's', ans: tau, tol: 0.08 },
+        { kind: 'num', help: T`τ = *R* × *C*, donc *C* = \frac{τ}{*R*}.`, ask: T`Calculez la capacité *C*.`, unit: 'F', ans: p.C, tol: 0.08 },
+        { kind: 'num', help: T`Multipliez τ par 5 puis convertissez en minutes (÷ 60).`, ask: T`Calculez la durée de charge 5τ, en minutes.`, unit: 'min', ans: 5 * tau / 60, tol: 0.08 },
+        { kind: 'qcm', help: T`Comparez avec ${p.lim} min.`, ask: T`Le cahier des charges est-il respecté ?`, opts: cmp }
+      ],
+      hints: [T`Loi des mailles avec *u*_{R} = *Ri* et *i* = *C* \frac{d*u*_{C}}{d*t*}. Graphiquement, τ correspond à *u*_{C} = 0,63 × *E*.`, T`*C* = \frac{τ}{*R*}. La charge est considérée comme terminée au bout de 5τ.`],
+      sol: T`Loi des mailles : *E* = *RC* \frac{d*u*_{C}}{d*t*} + *u*_{C}, soit \frac{d*u*_{C}}{d*t*} + \frac{*u*_{C}}{*RC*} = \frac{*E*}{*RC*}. Sur le graphique, *u*_{C} = 0,63 × ${p.E} = ${Q(0.63 * p.E, 3, 'V')} pour τ ≈ ${Q(tau, 2, 's')}. *C* = \frac{τ}{*R*} = \frac{${n(tau, 2)}}{${n(p.R, 2)}} = ${Q(p.C, 2, 'F')}. Durée de charge : 5τ = ${Q(5 * tau, 3, 's')} = ${Q(5 * tau / 60, 2, 'min')}, ${ok ? 'inférieure' : 'supérieure'} à ${p.lim} min : le cahier des charges ${ok ? 'est respecté' : 'n\'est pas respecté, il faudrait une résistance de charge plus faible'}.`,
+      keep: T`Circuit *RC* : \frac{d*u*_{C}}{d*t*} + \frac{*u*_{C}}{τ} = \frac{*E*}{τ} avec τ = *RC*. Solution : *u*_{C} = *E*(1 − e^{−*t*/τ}). À τ, 63 % de la charge ; au bout de 5τ, la charge est pratiquement terminée.` };
+  } });
+
+PZ.push({ id: '1E', mod: 0, dev: 'Capteur de jour', title: 'Le capteur qui croit qu\'il fait nuit', th: 'O', notion: 'Effet photoélectrique',
+  src: 'Adapté du bac 2026 Amérique du Nord, jour 1, exercice 2 « L\'effet photoélectrique et ses applications » (Q2 à Q6 : seuil, condition d\'émission, vitesse des électrons émis).',
+  tip: 'Refaites un bilan d\'énergie photoélectrique complet : énergie du photon, travail d\'extraction, énergie cinétique, vitesse.',
+  vars: [{ met: 'césium', W: 2.14 }, { met: 'potassium', W: 2.29 }, { met: 'sodium', W: 2.36 }],
+  make(p) {
+    const h = 6.63e-34, c = 3.00e8, e = 1.60e-19, me = 9.11e-31, WJ = p.W * e, ls = h * c / WJ * 1e9;
+    const Eph = h * c / 450e-9, Ec = Eph - WJ, v = Math.sqrt(2 * Ec / me);
+    const cond = OPT(['Non : chaque photon a une énergie inférieure au travail d\'extraction', 'Oui, si l\'éclairement est assez intense', 'Oui, car λ est supérieure à λ_{s}', 'Non, car λ est inférieure à λ_{s}'], 0);
+    return {
+      story: T`Le champ de panneaux solaires de la base s'est mis en veille : son capteur de jour, une cellule photoémissive à cathode de ${p.met}, ne détecte plus rien. Pourtant il fait jour. La poussière en suspension absorbe le bleu et le vert et ne laisse passer que les radiations de longueur d'onde supérieure à 600 nm.`,
+      data: [T`Travail d'extraction du ${p.met} : *W* = ${Q(p.W, 3, 'eV')}.`, T`*h* = 6,63 × 10^{−34} J·s ; *c* = 3,00 × 10^{8} m·s^{−1} ; 1 eV = 1,60 × 10^{−19} J ; *m*_{e} = 9,11 × 10^{−31} kg.`],
+      steps: [
+        { kind: 'num', ask: T`Calculez la longueur d'onde seuil λ_{s} de la cathode, en nanomètres.`, unit: 'nm', ans: ls, tol: 0.01,
+          errs: [{ v: h * c / p.W * 1e9, m: T`Convertissez d'abord *W* en joules.` }, { v: WJ / h, m: T`Ceci est la fréquence seuil, en hertz. λ_{s} = \frac{*c*}{ν_{s}}.` }, { v: ls * 1e-9, m: T`Votre valeur est en mètres : convertissez en nanomètres.` }],
+          okmsg: T`λ_{s} = \frac{*hc*}{*W*} = ${Q(ls, 3, 'nm')}.` },
+        { kind: 'qcm', ask: T`Sous le ciel poussiéreux (λ &gt; 600 nm), des électrons sont-ils émis ?`, opts: cond,
+          why: T`λ &gt; 600 nm &gt; λ_{s} : l'énergie d'un photon, \frac{*hc*}{λ}, est inférieure à *W*. Augmenter l'éclairement augmente le nombre de photons, pas l'énergie de chacun.`,
+          okmsg: T`Aucun photon n'a assez d'énergie : le capteur croit qu'il fait nuit.` },
+        { kind: 'num', ask: T`Quand la poussière retombe, le capteur reçoit à nouveau de la lumière bleue, de longueur d'onde 450 nm. Calculez la vitesse maximale des électrons émis.`, unit: 'km·s^{−1}', ans: v / 1e3, tol: 0.02,
+          errs: [{ v: v, m: T`Votre valeur est en m·s^{−1} : convertissez en km·s^{−1}.` }, { v: Math.sqrt(2 * Eph / me) / 1e3, m: T`Une partie de l'énergie du photon sert à arracher l'électron : *E*_{c} = *E*_{photon} − *W*.` }, { v: Math.sqrt(Ec / me) / 1e3, m: T`*E*_{c} = ½ *m*_{e} *v*^{2} : il manque le facteur 2.` }],
+          okmsg: T`*E*_{c} = ${Q(Ec, 3, 'J')}, d'où *v* = ${Q(v / 1e3, 3, 'km·s^{−1}')}.` }
+      ],
+      guide: [
+        { kind: 'qcm', help: T`Un électron n'est arraché que si un seul photon lui apporte assez d'énergie.`, ask: T`À quelle condition un photon arrache-t-il un électron ?`, opts: OPT(['Si son énergie est au moins égale au travail d\'extraction *W*', 'Si l\'éclairement est intense', 'Si sa longueur d\'onde est supérieure à 600 nm', 'Toujours'], 0) },
+        { kind: 'num', help: T`*W* = ${n(p.W, 3)} × 1,60 × 10^{−19}.`, ask: T`Convertissez *W* en joules.`, unit: 'J', ans: WJ, tol: 0.01 },
+        { kind: 'num', help: T`Au seuil, \frac{*hc*}{λ_{s}} = *W*, donc λ_{s} = \frac{*hc*}{*W*} (en mètres, puis ×10^{9}).`, ask: T`Calculez λ_{s}, en nanomètres.`, unit: 'nm', ans: ls, tol: 0.01 },
+        { kind: 'qcm', help: T`Plus la longueur d'onde est grande, plus l'énergie du photon est faible.`, ask: T`Sous la poussière (λ &gt; 600 nm), des électrons sont-ils émis ?`, opts: cond },
+        { kind: 'num', help: T`*E* = \frac{*hc*}{λ}, avec λ = 450 × 10^{−9} m.`, ask: T`Calculez l'énergie d'un photon de 450 nm.`, unit: 'J', ans: Eph, tol: 0.01 },
+        { kind: 'num', help: T`Bilan d'énergie : *E*_{photon} = *W* + *E*_{c}.`, ask: T`Calculez l'énergie cinétique maximale *E*_{c} de l'électron.`, unit: 'J', ans: Ec, tol: 0.03 },
+        { kind: 'num', help: T`*E*_{c} = ½ *m*_{e} *v*^{2}, donc *v* = \sqrt{\frac{2 *E*_{c}}{*m*_{e}}}. Le résultat est en m·s^{−1}.`, ask: T`Calculez la vitesse maximale *v*, en km·s^{−1}.`, unit: 'km·s^{−1}', ans: v / 1e3, tol: 0.02 }
+      ],
+      hints: [T`Un photon d'énergie \frac{*hc*}{λ} arrache un électron si cette énergie est au moins égale à *W*. Bilan : *E*_{photon} = *W* + *E*_{c}.`, T`λ_{s} = \frac{*hc*}{*W*} avec *W* en joules. Puis *v* = \sqrt{\frac{2 (*E*_{photon} − *W*)}{*m*_{e}}}.`],
+      sol: T`*W* = ${n(p.W, 3)} × 1,60 × 10^{−19} = ${Q(WJ, 3, 'J')}, d'où λ_{s} = \frac{*hc*}{*W*} = ${Q(ls, 3, 'nm')}. Sous la poussière, λ &gt; 600 nm &gt; λ_{s} : chaque photon a une énergie inférieure à *W*, aucun électron n'est émis, quel que soit l'éclairement. À 450 nm : *E*_{photon} = \frac{*hc*}{λ} = ${Q(Eph, 3, 'J')}, *E*_{c} = *E*_{photon} − *W* = ${Q(Ec, 3, 'J')}, et *v* = \sqrt{\frac{2*E*_{c}}{*m*_{e}}} = ${Q(v, 3, 'm·s^{−1}')} = ${Q(v / 1e3, 3, 'km·s^{−1}')}.`,
+      keep: T`Effet photoélectrique : un électron n'est arraché que si *E*_{photon} = \frac{*hc*}{λ} ≥ *W*, soit λ ≤ λ_{s}. Bilan d'énergie : *E*_{photon} = *W* + *E*_{c}. L'éclairement change le nombre d'électrons émis, pas leur vitesse.` };
+  } });
+
+/* ================= Module 2 : Transmissions Fresnel ================= */
+
+PZ.push({ id: '2A', mod: 1, dev: 'Récepteur radio', title: 'Verrouillage de la balise', icon: 'doppler', th: 'O', notion: 'Effet Doppler',
+  tip: 'Retenez le sens du décalage, puis entraînez-vous à isoler la vitesse dans la relation fournie.',
+  vars: [{ v: 2.40, q: 'df' }, { v: 1.80, q: 'df' }, { v: 3.00, q: 'v' }],
+  make(p) {
+    const f = 437.10e6, c = 3.00e8, df = f * p.v * 1e3 / c;
+    const data = [T`Pour un émetteur qui se rapproche, avec *v* très petit devant *c* : *f*_{R} = *f*_{E} × (1 + \frac{*v*}{*c*}).`, T`*c* = 3,00 × 10^{8} m·s^{−1}.`];
+    const keep = T`Effet Doppler : la fréquence reçue est plus grande que la fréquence émise quand l'émetteur et le récepteur se rapprochent, plus petite quand ils s'éloignent. Le décalage est proportionnel à la vitesse relative.`;
+    if (p.q === 'df') return { type: 'num', unit: 'kHz', ans: df / 1e3, tol: 0.015, data, keep, fig: { kind: 'svg', html: FIG.doppler },
+      story: T`Le vaisseau Galilée émet une balise radio de fréquence *f*_{E} = 437,10 MHz. En ce moment, il se rapproche de la base à la vitesse *v* = ${Q(p.v, 3, 'km·s^{−1}')}, mesurée le long de la ligne de visée. Le récepteur ne se verrouille sur la balise que si on lui indique le décalage Doppler attendu.`,
+      ask: T`Calculez le décalage Doppler Δ*f* = *f*_{R} − *f*_{E}.`,
+      hints: [
+        T`D'après la relation donnée, Δ*f* = *f*_{R} − *f*_{E} = *f*_{E} × \frac{*v*}{*c*}.`,
+        T`Travaillez en unités SI : *f*_{E} = 437,10 × 10^{6} Hz et *v* = ${n(p.v, 3)} × 10^{3} m·s^{−1}. Le résultat est en hertz : convertissez en kilohertz.`
+      ],
+      errs: [],
+      sol: T`Δ*f* = *f*_{E} × \frac{*v*}{*c*} = \frac{437,10 × 10^{6} × ${n(p.v, 3)} × 10^{3}}{3,00 × 10^{8}} = ${Q(df, 3, 'Hz')} = ${Q(df / 1e3, 3, 'kHz')}. Le Galilée se rapproche : la fréquence reçue est plus grande que la fréquence émise.` };
+    const dfk = Math.round(df / 10) / 100, vv = dfk * 1e3 * c / f;
+    return { type: 'num', unit: 'km·s^{−1}', ans: vv / 1e3, tol: 0.015, data, keep, fig: { kind: 'svg', html: FIG.doppler },
+      story: T`Le vaisseau Galilée émet une balise radio de fréquence *f*_{E} = 437,10 MHz. Le récepteur de la base capte cette balise à une fréquence plus élevée : le décalage mesuré vaut Δ*f* = *f*_{R} − *f*_{E} = ${Q(dfk, 3, 'kHz')}. Pour caler le rendez-vous, le pupitre demande la vitesse à laquelle le Galilée se rapproche.`,
+      ask: T`Calculez la vitesse *v* du Galilée le long de la ligne de visée.`,
+      hints: [
+        T`D'après la relation donnée, Δ*f* = *f*_{E} × \frac{*v*}{*c*}, donc *v* = *c* × \frac{Δ*f*}{*f*_{E}}.`,
+        T`Travaillez en unités SI : Δ*f* = ${n(dfk, 3)} × 10^{3} Hz et *f*_{E} = 437,10 × 10^{6} Hz. Le résultat est en mètres par seconde : convertissez en kilomètres par seconde.`
+      ],
+      errs: [],
+      sol: T`*v* = *c* × \frac{Δ*f*}{*f*_{E}} = 3,00 × 10^{8} × \frac{${n(dfk, 3)} × 10^{3}}{437,10 × 10^{6}} = ${Q(vv, 3, 'm·s^{−1}')} = ${Q(vv / 1e3, 3, 'km·s^{−1}')}. La fréquence reçue est plus grande que la fréquence émise : le Galilée se rapproche.` };
+  } });
+
+PZ.push({ id: '2B', mod: 1, dev: 'Lidar', title: 'Une fibre dans le lidar', icon: 'diffraction', th: 'O', notion: 'Diffraction',
+  tip: 'Refaites la construction géométrique qui relie θ, la largeur de la tache centrale et la distance à l\'écran.',
+  vars: [{ lam: 532, D: 1.50, L: 16.0 }, { lam: 650, D: 2.00, L: 40.0 }, { lam: 532, D: 2.00, L: 26.6 }],
+  make(p) {
+    const th = p.L * 1e-3 / (2 * p.D), a = p.lam * 1e-9 / th, ans = a * 1e6;
+    return { type: 'num', unit: 'µm', ans, tol: 0.02,
+      story: T`Une fibre arrachée à une combinaison s'est coincée dans l'optique du lidar qui surveille la tempête. Pour choisir la bonne pince, il faut connaître son diamètre *a* sans la toucher. On l'éclaire avec le laser du lidar, de longueur d'onde λ = ${p.lam} nm. Sur un écran placé à la distance *D* = ${Q(p.D, 3, 'm')}, la tache centrale de diffraction a une largeur *L* = ${Q(p.L, 3, 'mm')}.`,
+      data: [T`Une fibre de diamètre *a* diffracte comme une fente de largeur *a*. Angle caractéristique de diffraction : θ = \frac{λ}{*a*}, avec θ petit, en radians.`],
+      fig: { kind: 'svg', html: FIG.diffraction },
+      ask: T`Calculez le diamètre *a* de la fibre.`,
+      hints: [
+        T`Sur l'écran, la tache centrale s'étend de part et d'autre de l'axe : sa demi-largeur vaut \frac{*L*}{2}, donc tan θ ≈ θ = \frac{*L*}{2 *D*}.`,
+        T`\frac{λ}{*a*} = \frac{*L*}{2 *D*}, donc *a* = \frac{2 λ *D*}{*L*}, avec toutes les longueurs en mètres.`
+      ],
+      errs: [{ v: ans / 2, m: T`La tache centrale s'étend des deux côtés de l'axe : θ = \frac{*L*}{2 *D*}, et non \frac{*L*}{*D*}.` }],
+      sol: T`θ = \frac{*L*}{2 *D*} = \frac{${sci(p.L * 1e-3, 3)}}{2 × ${n(p.D, 3)}} = ${Q(th, 3, 'rad')}. Or θ = \frac{λ}{*a*}, donc *a* = \frac{λ}{θ} = \frac{${sci(p.lam * 1e-9, 3)}}{${sci(th, 3)}} = ${Q(a, 3, 'm')} = ${Q(ans, 3, 'µm')}.`,
+      keep: T`Diffraction par une fente ou un fil de largeur *a* : θ = \frac{λ}{*a*}. Plus l'obstacle est fin, plus la tache centrale est large.` };
+  } });
+
+PZ.push({ id: '2C', mod: 1, dev: 'Antenne de secours', title: 'Écart des deux fentes', icon: 'interf', th: 'O', notion: 'Interférences',
+  tip: 'Revoyez les conditions d\'interférences constructives et destructives, et la mesure d\'un interfrange sur plusieurs franges.',
+  vars: [{ lam: 632.8, D: 2.00, N: 10, d: 25.3 }, { lam: 532, D: 1.50, N: 8, d: 21.3 }, { lam: 650, D: 2.50, N: 10, d: 40.6 }],
+  make(p) {
+    const i = p.d / p.N * 1e-3, b = p.lam * 1e-9 * p.D / i, ans = b * 1e3, lam = fx(p.lam, p.lam % 1 ? 1 : 0);
+    return { type: 'num', unit: 'mm', ans, tol: 0.02,
+      story: T`L'antenne de secours combine les signaux de deux capteurs à travers un masque percé de deux fentes fines et parallèles. Les rafales l'ont peut-être déformé. Pour contrôler l'écart *b* entre les fentes, on éclaire le masque avec un laser de longueur d'onde λ = ${lam} nm et on observe les franges d'interférences sur un écran placé à *D* = ${Q(p.D, 3, 'm')} : ${p.N} interfranges mesurent ${Q(p.d, 3, 'mm')}.`,
+      data: [T`Interfrange : *i* = \frac{λ *D*}{*b*}.`],
+      fig: { kind: 'svg', html: FIG.fringes(p.N, fx(p.d, 1)) },
+      ask: T`Calculez l'écart *b* entre les deux fentes.`,
+      hints: [
+        T`L'interfrange *i* est la distance entre deux franges brillantes voisines. Mesurer plusieurs interfranges à la fois réduit l'incertitude : *i* = \frac{${n(p.d, 3)}}{${p.N}} mm.`,
+        T`*b* = \frac{λ *D*}{*i*}, avec toutes les longueurs en mètres.`
+      ],
+      errs: [{ v: ans / p.N, m: T`${n(p.d, 3)} mm est la longueur de ${p.N} interfranges : commencez par calculer *i*.` }],
+      sol: T`*i* = \frac{${n(p.d, 3)}}{${p.N}} = ${Q(p.d / p.N, 3, 'mm')} = ${Q(i, 3, 'm')}. Donc *b* = \frac{λ *D*}{*i*} = \frac{${sci(p.lam * 1e-9, 3)} × ${n(p.D, 3)}}{${sci(i, 3)}} = ${Q(b, 3, 'm')} = ${Q(ans, 3, 'mm')}.`,
+      keep: T`Interférences de deux ondes cohérentes : interfrange *i* = \frac{λ *D*}{*b*}. Les franges sont brillantes là où la différence de marche vaut *k*λ, sombres là où elle vaut (*k* + ½)λ.` };
+  } });
+
+PZ.push({ id: '2D', mod: 1, dev: 'Lunette de visée', title: 'Phobos dans la lunette', icon: 'lunette', th: 'O', notion: 'Lunette astronomique',
+  tip: 'Refaites le schéma de la lunette afocale avec la marche d\'un faisceau, puis retrouve le grossissement à partir des angles.',
+  vars: [{ f1: 1200, f2: 25 }, { f1: 900, f2: 20 }, { f1: 1000, f2: 40 }],
+  make(p) {
+    const th = 22 / 6000, G = p.f1 / p.f2, thp = G * th, ans = thp * 180 / Math.PI;
+    return { type: 'num', unit: '°', ans, tol: 0.02,
+      story: T`Pour vérifier que l'optique de visée n'a pas bougé pendant les rafales, on pointe la lunette afocale de la base sur Phobos, la plus grosse lune de Mars. Phobos mesure 22 km de diamètre et passe en ce moment à 6 000 km de la base. La lunette est formée d'un objectif de distance focale *f*′_{1} = ${fx(p.f1)} mm et d'un oculaire de distance focale *f*′_{2} = ${p.f2} mm.`,
+      data: [T`Pour les petits angles, tan θ ≈ θ, en radians. 180° = π rad.`],
+      ask: T`Sous quel angle θ′ voit-on Phobos dans la lunette ? Réponse en degrés.`,
+      hints: [
+        T`À l'œil nu, Phobos est vu sous l'angle θ ≈ \frac{diamètre}{distance}, en radians. Grossissement d'une lunette afocale : *G* = \frac{θ′}{θ} = \frac{*f*′_{1}}{*f*′_{2}}.`,
+        T`θ = \frac{22}{6 000} rad et *G* = \frac{${fx(p.f1)}}{${p.f2}}, donc θ′ = *G* × θ. Terminez par la conversion en degrés.`
+      ],
+      errs: [
+        { v: thp, m: T`Votre valeur est en radians : convertissez en degrés, en multipliant par \frac{180}{π}.` },
+        { v: th * 180 / Math.PI, m: T`C'est l'angle sous lequel on voit Phobos à l'œil nu. Dans la lunette, il est multiplié par le grossissement.` },
+        { v: G, m: T`C'est le grossissement *G*. Il reste à calculer θ′ = *G* × θ.` },
+        { v: th / G * 180 / Math.PI, m: T`Vous avez inversé le grossissement : *G* = \frac{*f*′_{1}}{*f*′_{2}} est supérieur à 1.` }
+      ],
+      sol: T`À l'œil nu : θ = \frac{22}{6 000} = ${Q(th, 3, 'rad')}. Grossissement : *G* = \frac{*f*′_{1}}{*f*′_{2}} = \frac{${fx(p.f1)}}{${p.f2}} = ${n(G, 2)}. Dans la lunette : θ′ = *G* × θ = ${Q(thp, 3, 'rad')} = ${n(ans, 3)}°. C'est ${n(ans / 0.5, 2)} fois le diamètre apparent de la Lune vue de la Terre à l'œil nu.`,
+      keep: T`Lunette afocale : le foyer image de l'objectif coïncide avec le foyer objet de l'oculaire. Grossissement : *G* = \frac{θ′}{θ} = \frac{*f*′_{1}}{*f*′_{2}}.` };
+  } });
+
+PZ.push({ id: '2E', mod: 1, dev: 'Sirène', title: 'Sirène d\'évacuation', icon: 'siren', th: 'O', notion: 'Niveau d\'intensité sonore',
+  tip: 'Entraînez-vous à passer du niveau à l\'intensité et de l\'intensité au niveau, puis à traiter l\'atténuation avec la distance.',
+  vars: [{ L1: 100, d: 8.0 }, { L1: 110, d: 5.0 }, { L1: 96, d: 4.0 }],
+  make(p) {
+    const ans = p.L1 - 20 * Math.log10(p.d), I1 = 1e-12 * Math.pow(10, p.L1 / 10), I2 = I1 / (p.d * p.d), ok = ans <= 85;
+    return { type: 'num', unit: 'dB', ans, tolAbs: 0.3,
+      story: T`La sirène d'évacuation doit rester audible sans blesser : au poste de repos de l'habitat, le niveau d'intensité sonore ne doit pas dépasser 85 dB. La sirène est assimilée à une source ponctuelle qui émet de la même façon dans toutes les directions. À 1,0 m, elle produit un niveau *L*_{1} = ${p.L1} dB. Le poste de repos se trouve à ${Q(p.d, 2, 'm')} de la sirène.`,
+      data: [T`*L* = 10 log(\frac{*I*}{*I*_{0}}), avec *I*_{0} = 1,0 × 10^{−12} W·m^{−2}.`, T`Source ponctuelle de puissance *P*, sans absorption : *I* = \frac{*P*}{4π *d*^{2}}.`],
+      ask: T`Calculez le niveau d'intensité sonore *L*_{2} au poste de repos.`,
+      hints: [
+        T`L'intensité sonore *I* est inversement proportionnelle au carré de la distance : quand la distance est multipliée par *k*, l'intensité est divisée par *k*^{2}.`,
+        T`*L*_{2} = 10 log(\frac{*I*_{2}}{*I*_{0}}) avec *I*_{2} = \frac{*I*_{1}}{*k*^{2}}, soit *L*_{2} = *L*_{1} − 20 log *k*, avec *k* = ${n(p.d, 2)}.`
+      ],
+      errs: [
+        { v: p.L1 - 10 * Math.log10(p.d), tolAbs: 0.3, m: T`L'intensité est divisée par *d*^{2}, pas par *d* : le niveau baisse de 20 log *k*, pas de 10 log *k*.` },
+        { v: p.L1 / p.d, m: T`Les niveaux en décibels ne se divisent pas : repassez par l'intensité sonore *I*.` },
+        { v: p.L1 / (p.d * p.d), m: T`Les niveaux en décibels ne se divisent pas : repassez par l'intensité sonore *I*.` }
+      ],
+      sol: T`*I*_{1} = *I*_{0} × 10^{*L*_{1}/10} = ${Q(I1, 2, 'W·m^{−2}')}. La distance est multipliée par ${n(p.d, 2)}, donc l'intensité est divisée par ${n(p.d * p.d, 2)} : *I*_{2} = ${Q(I2, 3, 'W·m^{−2}')}. *L*_{2} = 10 log(\frac{*I*_{2}}{*I*_{0}}) = ${Q(ans, 3, 'dB')}. ${ok ? 'Le seuil de 85 dB est respecté : la sirène est validée.' : 'Le seuil de 85 dB est dépassé : le pupitre réduit automatiquement la puissance de la sirène.'}`,
+      keep: T`*L* = 10 log(\frac{*I*}{*I*_{0}}). Doubler la distance à une source ponctuelle divise l'intensité par 4 et retire 6 dB. Ce sont les intensités qui s'ajoutent, pas les niveaux.` };
+  } });
+
+/* ================= Module 3 : Support de vie Lavoisier ================= */
+
+PZ.push({ id: '3A', mod: 2, dev: 'Électrolyseur', title: 'Réserve de dioxygène', icon: 'electro', th: 'M', notion: 'Électrolyse',
+  tip: 'Entraînez-vous à relier la charge, la quantité d\'électrons et la quantité de produit à l\'aide de la demi-équation.',
+  vars: [{ nO: 6.0, I: 800 }, { nO: 4.0, I: 500 }, { nO: 5.0, I: 1000 }],
+  make(p) {
+    const F = 96500, dt = 4 * F * p.nO / p.I, ans = dt / 60;
+    return { type: 'num', unit: 'min', ans, tol: 0.015,
+      story: T`Il manque ${Q(p.nO, 2, 'mol')} de dioxygène dans la réserve de la navette. L'électrolyseur de la base le produit à partir de l'eau extraite du sous-sol, sous un courant d'intensité *I* = ${fx(p.I)} A.`,
+      data: [T`À l'anode : 2 ${CH.H2O}(l) → ${CH.O2}(g) + 4 H^{+}(aq) + 4 e^{−}.`, T`Constante de Faraday : *F* = 96 500 C·mol^{−1}.`],
+      ask: T`Pendant combien de minutes l'électrolyseur doit-il fonctionner ?`,
+      hints: [
+        T`La charge qui traverse l'électrolyseur vaut *Q* = *I* × Δ*t*, et aussi *Q* = *n*(e^{−}) × *F*.`,
+        T`D'après la demi-équation, *n*(e^{−}) = 4 *n*(${CH.O2}). Donc Δ*t* = \frac{4 *n*(${CH.O2}) × *F*}{*I*}, en secondes.`
+      ],
+      errs: [
+        { v: ans / 4, m: T`Il faut 4 moles d'électrons pour former 1 mole de dioxygène : relisez la demi-équation.` },
+        { v: ans / 2, m: T`Relisez la demi-équation : 4 électrons par molécule de dioxygène, pas 2.` },
+        { v: dt, m: T`Votre valeur est en secondes : divisez par 60.` },
+        { v: dt / 3600, m: T`Votre valeur est en heures : la réponse est attendue en minutes.` }
+      ],
+      sol: T`*n*(e^{−}) = 4 *n*(${CH.O2}) = ${Q(4 * p.nO, 2, 'mol')}. *Q* = *n*(e^{−}) × *F* = ${Q(4 * p.nO * F, 3, 'C')}. Δ*t* = \frac{*Q*}{*I*} = ${Q(dt, 3, 's')}, soit ${Q(ans, 3, 'min')}. L'électrolyse est une transformation forcée : c'est le générateur qui impose le sens de circulation des électrons.`,
+      keep: T`Électrolyse : *Q* = *I* × Δ*t* = *n*(e^{−}) × *F*. Oxydation à l'anode, réduction à la cathode. La demi-équation relie *n*(e^{−}) à la quantité de produit formé.` };
+  } });
+
+PZ.push({ id: '3B', mod: 2, dev: 'Recycleur d\'air', title: 'pH de la boucle d\'eau', icon: 'ph', th: 'M', notion: 'Constante d\'acidité, prédominance',
+  tip: 'Tracez un diagramme de prédominance, puis entraînez-vous avec la relation entre le pH, le pKA et le rapport des concentrations.',
+  vars: [{ pH: 7.9 }, { pH: 7.6 }, { pH: 8.2 }],
+  make(p) {
+    const pKa = 6.4, r = Math.pow(10, p.pH - pKa), rap = '\\frac{[' + CH.HCO3 + ']}{[' + CH.CO2 + ',' + CH.H2O + ']}';
+    return { type: 'num', unit: '', ans: r, tol: 0.03,
+      story: T`Le dioxyde de carbone expiré par l'équipage se dissout dans la boucle d'eau du recycleur d'air. La sonde indique pH = ${fx(p.pH, 1)}. L'épurateur ne se réarme que si on lui donne la composition de l'eau.`,
+      data: [T`Couple ${CH.CO2},${CH.H2O}(aq) / ${CH.HCO3}(aq) : p*K*_{A} = 6,4.`],
+      ask: T`Calculez le rapport ${rap} dans l'eau de la boucle.`,
+      hints: [
+        T`Pour un couple acide/base : pH = p*K*_{A} + log(\frac{[base]}{[acide]}).`,
+        T`${rap} = 10^{pH − p*K*_{A}}.`
+      ],
+      errs: [
+        { v: 1 / r, m: T`Vous avez inversé le rapport : on demande \frac{[base]}{[acide]}.` },
+        { v: p.pH - pKa, tol: 0.02, m: T`${fx(p.pH - pKa, 1)} est le logarithme du rapport. Le rapport vaut 10^{${fx(p.pH - pKa, 1)}}.` }
+      ],
+      sol: T`pH = p*K*_{A} + log(${rap}), donc ${rap} = 10^{${fx(p.pH, 1)} − 6,4} = ${n(r, 2)}. Le pH est supérieur au p*K*_{A} : la base ${CH.HCO3} prédomine. Elle représente ${n(100 * r / (1 + r), 2)} % du carbone dissous.`,
+      keep: T`*K*_{A} = \frac{[base] × [${CH.H3O}]}{[acide] × *c*°}, soit pH = p*K*_{A} + log(\frac{[base]}{[acide]}). Si pH &gt; p*K*_{A}, la base prédomine. Si pH &lt; p*K*_{A}, l'acide prédomine.` };
+  } });
+
+PZ.push({ id: '3C', mod: 2, dev: 'Burette automatique', title: 'Dosage de l\'eau recyclée', icon: 'burette', th: 'M', notion: 'Titrage pH-métrique',
+  tip: 'Refaites un titrage complet : équation support, repérage de l\'équivalence, relation entre les quantités de matière.',
+  vars: [{ Ca: 6.0 }, { Ca: 4.5 }, { Ca: 7.5 }],
+  make(p) {
+    const Va = 20.0, Cb = 1.00e-2, Ve = p.Ca * 1e-3 * Va / Cb, ok = p.Ca < 5;
+    return { type: 'num', unit: 'mmol·L^{−1}', ans: p.Ca, tol: 0.045,
+      story: T`Avant de remplir les réservoirs de la navette, il faut contrôler l'acidité de l'eau recyclée. Elle contient de l'acide méthanoïque HCOOH, formé par la dégradation des filtres. On titre un volume *V*_{A} = 20,0 mL d'eau recyclée par une solution d'hydroxyde de sodium de concentration *C*_{B} = 1,00 × 10^{−2} mol·L^{−1}. L'eau est acceptée si sa concentration en acide est inférieure à 5,0 mmol·L^{−1}.`,
+      data: [T`Réaction support du titrage : HCOOH(aq) + HO^{−}(aq) → HCOO^{−}(aq) + ${CH.H2O}(l).`],
+      fig: { kind: 'titr', Ca: p.Ca * 1e-3, Va, Cb, pKa: 3.75 },
+      ask: T`Réalisez le titrage avec la burette, repérez le volume à l'équivalence, puis calculez la concentration *C*_{A} en acide méthanoïque de l'eau recyclée.`,
+      hints: [
+        T`L'équivalence correspond au saut de pH : c'est le volume pour lequel le pH augmente le plus vite. Versez par 0,2 mL dans cette zone pour la repérer précisément.`,
+        T`À l'équivalence, les réactifs ont été introduits dans les proportions stœchiométriques : *C*_{A} × *V*_{A} = *C*_{B} × *V*_{E}.`
+      ],
+      errs: [
+        { v: Ve, tol: 0.05, m: T`C'est le volume à l'équivalence, en millilitres. Il reste à calculer *C*_{A} = \frac{*C*_{B} × *V*_{E}}{*V*_{A}}.` },
+        { v: Cb * Va / Ve * 1e3, tol: 0.05, m: T`Vous avez inversé *V*_{A} et *V*_{E} dans la relation à l'équivalence.` }
+      ],
+      sol: T`Le saut de pH est centré sur *V*_{E} = ${Q(Ve, 3, 'mL')}. À l'équivalence : *C*_{A} = \frac{*C*_{B} × *V*_{E}}{*V*_{A}} = \frac{1,00 × 10^{−2} × ${n(Ve, 3)}}{20,0} = ${sci(p.Ca * 1e-3, 2)} mol·L^{−1} = ${Q(p.Ca, 2, 'mmol·L^{−1}')}. ${ok ? 'La concentration est inférieure à 5,0 mmol·L^{−1} : l\'eau est acceptée.' : 'La concentration dépasse 5,0 mmol·L^{−1} : l\'eau est refusée et le pupitre commande le remplacement des filtres.'}`,
+      keep: T`Titrage : à l'équivalence, le réactif titré et le réactif titrant ont été introduits dans les proportions stœchiométriques. Avec un suivi pH-métrique, l'équivalence se repère au saut de pH (méthode des tangentes ou maximum de la dérivée).` };
+  } });
+
+PZ.push({ id: '3D', mod: 2, dev: 'Spectrophotomètre', title: 'Fer dans l\'eau filtrée', icon: 'spectro', th: 'M', notion: 'Dosage par étalonnage (Beer-Lambert)',
+  tip: 'Refaites un dosage par étalonnage en étant attentifs aux dilutions.',
+  vars: [{ A: 0.62, dil: 5 }, { A: 0.45, dil: 10 }, { A: 0.78, dil: 2 }],
+  make(p) {
+    const Cd = p.A / 0.1, ans = Cd * p.dil, bad = ans > 25;
+    return { type: 'num', unit: 'mg·L^{−1}', ans, tol: 0.04,
+      story: T`L'eau pompée dans le sol martien traverse un filtre qui retient les oxydes de fer. La tempête a pu le saturer. On dose les ions fer(III) de l'eau filtrée par spectrophotométrie, après ajout d'un réactif qui forme avec eux une espèce rouge. L'échantillon étant trop concentré pour l'appareil, on l'a dilué ${p.dil} fois avant la mesure : son absorbance vaut *A* = ${fx(p.A, 2)}. Le filtre doit être remplacé si la concentration en fer de l'eau filtrée dépasse 25 mg·L^{−1}.`,
+      data: [],
+      fig: { kind: 'graph', x: { min: 0, max: 11, major: 2, minor: 0.5, label: T`*C* (mg·L^{−1})` }, y: { min: 0, max: 1.1, major: 0.2, minor: 0.05, label: T`*A*`, dec: 1 },
+        fn: (c) => 0.1 * c, pts: [[2, 0.2], [4, 0.4], [6, 0.6], [8, 0.8], [10, 1]], cap: 'Droite d\'étalonnage tracée avec cinq solutions de concentration connue.' },
+      ask: T`Déterminez la concentration en masse *C* du fer dans l'eau filtrée, avant dilution.`,
+      hints: [
+        T`Loi de Beer-Lambert : l'absorbance est proportionnelle à la concentration. Reportez *A* = ${fx(p.A, 2)} sur la droite d'étalonnage et lisez la concentration de la solution diluée.`,
+        T`La solution mesurée a été diluée ${p.dil} fois : l'eau filtrée est ${p.dil} fois plus concentrée que la valeur lue.`
+      ],
+      errs: [
+        { v: Cd, tol: 0.04, m: T`C'est la concentration de la solution diluée. L'eau filtrée est ${p.dil} fois plus concentrée.` },
+        { v: Cd / p.dil, tol: 0.04, m: T`Une dilution diminue la concentration : pour remonter à l'eau filtrée, il faut multiplier par ${p.dil}, pas diviser.` }
+      ],
+      sol: T`Sur la droite d'étalonnage, *A* = ${fx(p.A, 2)} correspond à *C*_{diluée} = ${Q(Cd, 2, 'mg·L^{−1}')}. L'eau filtrée est ${p.dil} fois plus concentrée : *C* = ${p.dil} × ${n(Cd, 2)} = ${Q(ans, 2, 'mg·L^{−1}')}. ${bad ? 'La limite de 25 mg·L^{−1} est dépassée : le filtre est saturé, le pupitre commande son remplacement.' : 'La concentration reste sous 25 mg·L^{−1} : le filtre tient encore.'}`,
+      keep: T`Loi de Beer-Lambert : *A* = *k* × *C* pour une solution diluée, à longueur d'onde fixée. Dosage par étalonnage : on trace *A* en fonction de *C* avec des solutions étalons, puis on lit la concentration inconnue.` };
+  } });
+
+PZ.push({ id: '3E', mod: 2, dev: 'Bouteille de secours', title: 'Autonomie de la bouteille', icon: 'gas', th: 'E', notion: 'Gaz parfait',
+  tip: 'Entraînez-vous avec l\'équation d\'état du gaz parfait en surveillant les unités : pascals, mètres cubes, kelvins.',
+  vars: [{ V: 12.0, P: 150, th: 15 }, { V: 10.0, P: 200, th: 20 }, { V: 15.0, P: 120, th: 10 }],
+  make(p) {
+    const R = 8.314, Tk = p.th + 273, nn = p.P * 1e5 * p.V * 1e-3 / (R * Tk), ans = nn / 3.3;
+    return { type: 'num', unit: 'h', ans, tol: 0.02,
+      story: T`Si l'électrolyseur lâche, l'équipage respirera sur la bouteille de secours : volume *V* = ${Q(p.V, 3, 'L')}, pression *P* = ${p.P} bar, température ${p.th} °C. Chaque membre d'équipage consomme 1,1 mol de dioxygène par heure, et vous êtes trois.`,
+      data: [T`Le dioxygène est assimilé à un gaz parfait : *P* *V* = *n* *R* *T*, avec *R* = 8,314 J·mol^{−1}·K^{−1}.`, T`1 bar = 10^{5} Pa. *T*(K) = θ(°C) + 273.`],
+      ask: T`Calculez l'autonomie que la bouteille offre à l'équipage.`,
+      hints: [
+        T`*n* = \frac{*P* *V*}{*R* *T*}, avec *P* en pascals, *V* en mètres cubes et *T* en kelvins.`,
+        T`*P* = ${p.P} × 10^{5} Pa ; *V* = ${n(p.V, 3)} × 10^{−3} m^{3} ; *T* = ${Tk} K. Autonomie : \frac{*n*}{3 × 1,1} heures.`
+      ],
+      errs: [
+        { v: p.P * 1e5 * p.V * 1e-3 / (R * p.th) / 3.3, m: T`La température doit être exprimée en kelvins.` },
+        { v: nn / 1.1, m: T`Vous êtes trois à respirer sur la bouteille.` },
+        { v: nn, m: T`C'est la quantité de dioxygène, en moles. Divisez par la consommation horaire de l'équipage.` }
+      ],
+      sol: T`*T* = ${p.th} + 273 = ${Tk} K. *n* = \frac{*P* *V*}{*R* *T*} = \frac{${p.P} × 10^{5} × ${n(p.V, 3)} × 10^{−3}}{8,314 × ${Tk}} = ${Q(nn, 3, 'mol')}. L'équipage consomme 3 × 1,1 = 3,3 mol·h^{−1}. Autonomie : \frac{${n(nn, 3)}}{3,3} = ${Q(ans, 3, 'h')}.`,
+      keep: T`Équation d'état du gaz parfait : *P* *V* = *n* *R* *T*, en unités SI (Pa, m^{3}, mol, K).` };
+  } });
+
+/* ================= Module 4 : Usine Sabatier ================= */
+
+PZ.push({ id: '4A', mod: 3, dev: 'Vanne du réacteur', title: 'Purge du circuit', icon: 'kin', th: 'M', notion: 'Cinétique : ordre 1, demi-réaction',
+  tip: 'Entraînez-vous à lire un temps de demi-réaction et à reconnaître une loi d\'ordre 1 sur un graphique.',
+  vars: [{ C0: 8.0, th: 6.0, Cf: 1.0 }, { C0: 12.0, th: 5.0, Cf: 0.75 }, { C0: 8.0, th: 8.0, Cf: 1.2 }],
+  make(p) {
+    const k = Math.LN2 / p.th, ans = Math.log(p.C0 / p.Cf) / k, nh = Math.log2(p.C0 / p.Cf), int = Math.abs(nh - Math.round(nh)) < 1e-9;
+    const lu = T`Sur le graphique, la concentration passe de ${n(p.C0, 2)} à ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')} en *t*_{1/2} = ${Q(p.th, 2, 'min')}.`;
+    return { type: 'num', unit: 'min', ans, tol: 0.06,
+      story: T`Le circuit du réacteur a été désinfecté à l'eau oxygénée. Au contact du catalyseur, elle se décompose : 2 ${CH.H2O2}(aq) → 2 ${CH.H2O}(l) + ${CH.O2}(g). On ne peut rouvrir la vanne d'alimentation que lorsque la concentration [${CH.H2O2}] est passée sous ${Q(p.Cf, 2, 'mmol·L^{−1}')}. Le capteur a enregistré le début de la décomposition, puis la tempête l'a coupé. La transformation suit une loi de vitesse d'ordre 1.`,
+      data: [],
+      fig: { kind: 'graph', x: { min: 0, max: Math.ceil(p.th * 2.3 / 2) * 2, major: 2, minor: 0.5, label: T`*t* (min)` }, y: { min: 0, max: p.C0 + 1, major: 2, minor: 0.5, label: T`[${CH.H2O2}] (mmol·L^{−1})` },
+        fn: (t) => p.C0 * Math.exp(-k * t), xEnd: p.th * 2.2, cap: 'Début de la décomposition, enregistré par le capteur.' },
+      ask: T`Au bout de combien de minutes après le début de la décomposition pourra-t-on rouvrir la vanne ?`,
+      hints: [
+        T`Lisez sur le graphique le temps de demi-réaction *t*_{1/2} : la durée au bout de laquelle la concentration du réactif a été divisée par 2.`,
+        T`Pour une loi d'ordre 1, *t*_{1/2} est constant : la concentration est divisée par 2 à chaque durée *t*_{1/2}. On peut aussi écrire [${CH.H2O2}] = *C*_{0} × e^{−*k**t*}, avec *k* = \frac{ln 2}{*t*_{1/2}}.`
+      ],
+      errs: [{ v: p.th, tol: 0.06, m: T`C'est le temps de demi-réaction. La concentration vaut alors encore ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')} : il faut attendre davantage.` }],
+      sol: int
+        ? T`${lu} La loi est d'ordre 1 : la concentration est divisée par 2 toutes les ${n(p.th, 2)} min. Pour passer de ${n(p.C0, 2)} à ${Q(p.Cf, 2, 'mmol·L^{−1}')}, il faut la diviser par ${n(p.C0 / p.Cf, 2)} = 2^{${Math.round(nh)}}, soit ${Math.round(nh)} demi-réactions : *t* = ${Math.round(nh)} × ${n(p.th, 2)} = ${Q(ans, 2, 'min')}.`
+        : T`${lu} Pour une loi d'ordre 1 : *k* = \frac{ln 2}{*t*_{1/2}} = ${Q(k, 3, 'min^{−1}')} et [${CH.H2O2}] = *C*_{0} × e^{−*k**t*}. Donc *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}) = \frac{1}{${n(k, 3)}} × ln(\frac{${n(p.C0, 2)}}{${n(p.Cf, 2)}}) = ${Q(ans, 3, 'min')}.`,
+      keep: T`Temps de demi-réaction : durée au bout de laquelle l'avancement atteint la moitié de sa valeur finale. Loi d'ordre 1 : *v* = *k* × [A], [A] = [A]_{0} × e^{−*k**t*}, et *t*_{1/2} = \frac{ln 2}{*k*} ne dépend pas de la concentration initiale.` };
+  } });
+
+PZ.push({ id: '4B', mod: 3, dev: 'Bain de régénération', title: 'Sens d\'évolution du bain', icon: 'equi', th: 'M', notion: 'Quotient de réaction, sens d\'évolution',
+  tip: 'Entraînez-vous à écrire un quotient de réaction, à le comparer à la constante d\'équilibre et à conclure sur le sens d\'évolution.',
+  vars: [{ c: [10, 20, 20, 25] }, { c: [5.0, 10, 40, 50] }, { c: [10, 20, 50, 40] }],
+  make(p) {
+    const K = 10, [a, b, c, d] = p.c, Qr = c * d / (a * b), sens = Math.abs(Qr - K) < 1e-9 ? 2 : (Qr < K ? 0 : 1);
+    const concl = ['*Q*_{r,i} &lt; *K* : le système évolue spontanément dans le sens direct, jusqu\'à ce que *Q*_{r} atteigne *K*.',
+      '*Q*_{r,i} &gt; *K* : le système évolue spontanément dans le sens inverse, jusqu\'à ce que *Q*_{r} redescende à *K*.',
+      '*Q*_{r,i} = *K* : le système est déjà à l\'équilibre, sa composition n\'évolue plus.'][sens];
+    return { type: 'num', unit: '', ans: Qr, tol: 0.02,
+      story: T`Le catalyseur du réacteur de Sabatier se régénère dans un bain qui contient de l'acide méthanoïque, des ions éthanoate, des ions méthanoate et de l'acide éthanoïque. Pour régler le dosage, l'automate doit savoir dans quel sens ce mélange va évoluer.`,
+      data: [
+        T`HCOOH(aq) + CH_{3}COO^{−}(aq) ⇌ HCOO^{−}(aq) + CH_{3}COOH(aq), de constante d'équilibre *K* = 10 à la température du bain.`,
+        T`Concentrations initiales, en mmol·L^{−1} : [HCOOH] = ${n(a, 2)} ; [CH_{3}COO^{−}] = ${n(b, 2)} ; [HCOO^{−}] = ${n(c, 2)} ; [CH_{3}COOH] = ${n(d, 2)}.`
+      ],
+      ask: T`Calculez le quotient de réaction initial *Q*_{r,i}, puis indiquez le sens d'évolution spontanée du mélange.`,
+      choice: { label: 'Sens d\'évolution spontanée', ok: sens, no: T`La comparaison de *Q*_{r,i} avec *K* n'est pas la bonne : revoyez le critère d'évolution.`,
+        opts: [T`Sens direct : il se forme HCOO^{−} et CH_{3}COOH`, T`Sens inverse : il se forme HCOOH et CH_{3}COO^{−}`, T`Aucune évolution : le système est à l'équilibre`] },
+      hints: [
+        T`*Q*_{r} = \frac{[HCOO^{−}] × [CH_{3}COOH]}{[HCOOH] × [CH_{3}COO^{−}]} : les produits au numérateur, les réactifs au dénominateur.`,
+        T`Comparez *Q*_{r,i} à *K*. Si *Q*_{r,i} &lt; *K*, le système évolue dans le sens direct. Si *Q*_{r,i} &gt; *K*, dans le sens inverse. Si *Q*_{r,i} = *K*, il est à l'équilibre.`
+      ],
+      errs: [{ v: 1 / Qr, m: T`Les produits de la réaction vont au numérateur, les réactifs au dénominateur.` }],
+      sol: T`*Q*_{r,i} = \frac{[HCOO^{−}] × [CH_{3}COOH]}{[HCOOH] × [CH_{3}COO^{−}]} = \frac{${n(c, 2)} × ${n(d, 2)}}{${n(a, 2)} × ${n(b, 2)}} = ${n(Qr, 2)}. ${concl}`,
+      keep: T`Critère d'évolution : on compare le quotient de réaction *Q*_{r} à la constante d'équilibre *K*. Le système évolue dans le sens qui rapproche *Q*_{r} de *K*.` };
+  } });
+
+PZ.push({ id: '4C', mod: 3, dev: 'Réacteur de Sabatier', title: 'Rendement du réacteur', icon: 'yield', th: 'M', notion: 'Rendement d\'une synthèse',
+  tip: 'Refaites un calcul de rendement en identifiant d\'abord le réactif limitant.',
+  vars: [{ nH: 600, m: 2.04 }, { nH: 800, m: 2.56 }, { nH: 500, m: 1.80 }],
+  make(p) {
+    const nmax = p.nH / 4, mmax = nmax * 16.0 / 1000, ans = 100 * p.m / mmax;
+    return { type: 'num', unit: '%', ans, tol: 0.015,
+      story: T`Le réacteur de Sabatier fabrique le méthane qui alimente la navette, à partir du dioxyde de carbone de l'atmosphère martienne. Pendant son dernier cycle, il a consommé ${p.nH} mol de dihydrogène, le dioxyde de carbone étant en excès, et le réservoir a reçu ${Q(p.m, 3, 'kg')} de méthane. L'ordinateur de bord refuse de programmer le plein tant qu'il ne connaît pas le rendement réel du réacteur.`,
+      data: [T`${CH.CO2}(g) + 4 ${CH.H2}(g) → ${CH.CH4}(g) + 2 ${CH.H2O}(g).`, T`*M*(${CH.CH4}) = 16,0 g·mol^{−1}.`],
+      ask: T`Calculez le rendement du réacteur.`,
+      hints: [
+        T`Le rendement est le rapport entre la quantité de produit obtenue et la quantité maximale attendue. Ici, le dihydrogène est le réactif limitant.`,
+        T`*n*_{max}(${CH.CH4}) = \frac{*n*(${CH.H2})}{4}, puis *m*_{max} = *n*_{max} × *M*, puis η = \frac{*m*_{obtenue}}{*m*_{max}}.`
+      ],
+      errs: [
+        { v: ans / 4, m: T`Il faut 4 moles de dihydrogène pour former 1 mole de méthane.` },
+        { v: ans / 100, m: T`Exprimez le rendement en pourcentage.` },
+        { v: 1e4 / ans, m: T`Un rendement ne dépasse pas 100 % : c'est la masse obtenue divisée par la masse maximale.` }
+      ],
+      sol: T`Le dihydrogène est limitant : *n*_{max}(${CH.CH4}) = \frac{${p.nH}}{4} = ${Q(nmax, 3, 'mol')}. *m*_{max} = *n*_{max} × *M* = ${n(nmax, 3)} × 16,0 = ${Q(nmax * 16, 3, 'g')} = ${Q(mmax, 3, 'kg')}. Rendement : η = \frac{${n(p.m, 3)}}{${n(mmax, 3)}} = ${n(ans / 100, 2)}, soit ${n(ans, 2)} %.`,
+      keep: T`Rendement : η = \frac{quantité de produit obtenue}{quantité maximale attendue}. La quantité maximale se calculez à partir du réactif limitant et des nombres stœchiométriques.` };
+  } });
+
+PZ.push({ id: '4D', mod: 3, dev: 'Spectromètre infrarouge', title: 'Le fût sans étiquette', icon: 'ir', th: 'M', notion: 'Spectroscopie infrarouge',
+  tip: 'Entraînez-vous à identifier les groupes caractéristiques sur des spectres infrarouges à l\'aide d\'une table de bandes.',
+  vars: [{ k: 0 }, { k: 1 }, { k: 2 }],
+  make(p) {
+    const bands = [
+      [[2980, 45, 22], [1742, 16, 82], [1375, 14, 30], [1240, 28, 78], [1048, 20, 50]],
+      [[3350, 190, 74], [2972, 42, 48], [1380, 18, 24], [1090, 22, 60], [1050, 20, 80], [880, 14, 30]],
+      [[3000, 330, 70], [1712, 18, 85], [1412, 20, 38], [1292, 26, 62], [935, 28, 34]]
+    ][p.k];
+    const opts = [['éthanoate d\'éthyle', 'ester', 'CH_{3}–COO–CH_{2}–CH_{3}'], ['éthanol', 'alcool', 'CH_{3}–CH_{2}–OH'], ['acide éthanoïque', 'acide carboxylique', 'CH_{3}–COOH'], ['éthanamide', 'amide', 'CH_{3}–CO–NH_{2}']];
+    const why = [
+      [null, 'L\'éthanol n\'a pas de liaison C=O : il ne donnerait pas la bande forte à 1 742 cm^{−1}. Et sa liaison O–H produirait une bande large vers 3 300 cm^{−1}, absente ici.', 'Un acide carboxylique présenterait une bande très large entre 2 500 et 3 200 cm^{−1}, due à sa liaison O–H. Sa bande C=O serait aussi plus basse, vers 1 710 cm^{−1}.', 'Un amide présenterait des bandes N–H entre 3 100 et 3 500 cm^{−1}, et sa bande C=O serait vers 1 670 cm^{−1}.'],
+      ['Un ester présenterait une bande forte et fine vers 1 740 cm^{−1}, due à sa liaison C=O : elle est absente de ce spectre.', null, 'Un acide carboxylique présenterait une bande C=O forte vers 1 710 cm^{−1} : elle est absente. Et sa bande O–H serait encore plus large, entre 2 500 et 3 200 cm^{−1}.', 'Un amide présenterait une bande C=O forte vers 1 670 cm^{−1} : elle est absente de ce spectre.'],
+      ['Un ester n\'a pas de liaison O–H : il ne donnerait pas la bande très large entre 2 500 et 3 200 cm^{−1}. Sa bande C=O serait vers 1 740 cm^{−1}.', 'L\'éthanol n\'a pas de liaison C=O : il ne donnerait pas la bande forte à 1 712 cm^{−1}.', null, 'Un amide présenterait une bande C=O plus basse, vers 1 670 cm^{−1}, et des bandes N–H plus fines que cette bande très large.']
+    ];
+    const sol = [
+      'Aucune bande au-dessus de 3 100 cm^{−1} : pas de liaison O–H ni N–H. Une bande forte et fine à 1 742 cm^{−1} : liaison C=O d\'un ester. Une bande forte à 1 240 cm^{−1} : liaison C–O. Le fût contient l\'éthanoate d\'éthyle : c\'est le solvant recherché.',
+      'Une bande forte et large centrée sur 3 350 cm^{−1} : liaison O–H d\'un alcool. Aucune bande forte entre 1 650 et 1 750 cm^{−1} : pas de liaison C=O. Le fût contient de l\'éthanol. Ce n\'est pas le solvant recherché : le pupitre l\'écarte et lance l\'analyse du fût suivant.',
+      'Une bande très large entre 2 500 et 3 200 cm^{−1} : liaison O–H d\'un acide carboxylique. Une bande forte à 1 712 cm^{−1} : liaison C=O d\'un acide. Le fût contient de l\'acide éthanoïque. Ce n\'est pas le solvant recherché : le pupitre l\'écarte et lance l\'analyse du fût suivant.'
+    ][p.k];
+    return { type: 'qcm',
+      story: T`La tempête a arraché les étiquettes de trois fûts du laboratoire. L'un d'eux contient le solvant qui sert à nettoyer les injecteurs de la navette, l'éthanoate d'éthyle. Le spectromètre infrarouge vient d'analyser le premier fût.`,
+      data: [
+        T`Liaison O–H d'un alcool : 3 200 à 3 400 cm^{−1}, bande forte et large.`,
+        T`Liaison O–H d'un acide carboxylique : 2 500 à 3 200 cm^{−1}, bande forte et très large.`,
+        T`Liaison N–H : 3 100 à 3 500 cm^{−1}, bande moyenne.`,
+        T`Liaison C–H : 2 800 à 3 000 cm^{−1}.`,
+        T`Liaison C=O, bande forte et fine : 1 735 à 1 750 cm^{−1} pour un ester, 1 700 à 1 725 cm^{−1} pour un acide carboxylique, 1 650 à 1 690 cm^{−1} pour un amide.`,
+        T`Liaison C–O : 1 050 à 1 300 cm^{−1}.`
+      ],
+      fig: { kind: 'ir', bands },
+      ask: T`Quelle espèce ce fût contient-il ?`,
+      opts: opts.map((o, i) => ({ t: T`${o[0]} (${o[1]}), ${o[2]}`, ok: i === p.k, why: i === p.k ? null : tex(why[p.k][i]) })),
+      hints: [
+        T`Regardez d'abord au-dessus de 2 500 cm^{−1} : y a-t-il une bande large, signe d'une liaison O–H ou N–H ?`,
+        T`Cherchez ensuite une bande forte et fine entre 1 650 et 1 750 cm^{−1}, signe d'une liaison C=O, et lisez précisément sa position.`
+      ],
+      sol: tex(sol),
+      keep: T`En spectroscopie infrarouge, chaque bande d'absorption signale une liaison. On identifie les groupes caractéristiques en comparant le nombre d'onde des bandes à une table : bande O–H large au-dessus de 2 500 cm^{−1}, bande C=O forte et fine vers 1 700 cm^{−1}.` };
+  } });
+
+PZ.push({ id: '4E', mod: 3, dev: 'Poste de rinçage', title: 'Le bidon sans étiquette', icon: 'acid', th: 'M', notion: 'Acide fort, acide faible',
+  tip: 'Revoyez la distinction entre acide fort et acide faible, et le calcul du taux d\'avancement final.',
+  vars: [{ c: 1.0e-2, pH: 3.4 }, { c: 5.0e-2, pH: 3.0 }, { c: 1.0e-1, pH: 2.9 }],
+  make(p) {
+    const h = Math.pow(10, -p.pH), ans = 100 * h / p.c;
+    return { type: 'num', unit: '%', ans, tol: 0.04,
+      story: T`Un bidon d'acide a perdu son étiquette. Si c'est de l'acide chlorhydrique, un acide fort, il détruira le catalyseur. Si c'est de l'acide éthanoïque, un acide faible, on peut s'en servir pour le rinçage. Avec le contenu du bidon, on prépare une solution de concentration apportée *c* = ${sci(p.c, 2)} mol·L^{−1} : le pH-mètre indique ${fx(p.pH, 1)}.`,
+      data: [T`AH(aq) + ${CH.H2O}(l) ⇌ A^{−}(aq) + ${CH.H3O}(aq).`, T`[${CH.H3O}] = *c*° × 10^{−pH}, avec *c*° = 1 mol·L^{−1}.`],
+      ask: T`Calculez le taux d'avancement final τ de la réaction de cet acide avec l'eau, en pourcentage.`,
+      hints: [
+        T`Le taux d'avancement final est le rapport τ = \frac{*x*_{f}}{*x*_{max}}. Ici, *x*_{f} = [${CH.H3O}]_{f} × *V* et *x*_{max} = *c* × *V*.`,
+        T`τ = \frac{[${CH.H3O}]_{f}}{*c*} = \frac{10^{−pH}}{*c*}.`
+      ],
+      errs: [
+        { v: ans / 100, m: T`Exprimez le taux d'avancement en pourcentage.` },
+        { v: h, m: T`C'est la concentration [${CH.H3O}]_{f}, en mol·L^{−1}. Divisez-la par *c*.` }
+      ],
+      sol: T`[${CH.H3O}]_{f} = 10^{−${fx(p.pH, 1)}} = ${sci(h, 3)} mol·L^{−1}. τ = \frac{[${CH.H3O}]_{f}}{*c*} = \frac{${sci(h, 3)}}{${sci(p.c, 2)}} = ${n(ans / 100, 2)}, soit ${n(ans, 2)} %. Le taux d'avancement est très inférieur à 100 % : la réaction avec l'eau est très limitée, l'acide est faible. Le bidon contient de l'acide éthanoïque, utilisable pour le rinçage. Avec un acide fort de même concentration, on aurait mesuré pH = ${fx(-Math.log10(p.c), 1)}.`,
+      keep: T`Un acide est fort si sa réaction avec l'eau est totale : τ = 1 et pH = −log *c*. Il est faible si elle est limitée : τ &lt; 1. Taux d'avancement final : τ = \frac{*x*_{f}}{*x*_{max}}.` };
+  } });
+
+/* ================= Module 5 : Habitat Fourier ================= */
+
+PZ.push({ id: '5A', mod: 4, dev: 'Chauffage de secours', title: 'Pertes par la paroi', icon: 'wall', th: 'E', notion: 'Flux et résistance thermiques',
+  tip: 'Refaites un calcul de flux thermique en étant attentifs au signe de l\'écart de température et aux unités.',
+  vars: [{ S: 120, e: 15, lam: 0.020, Ti: 20, Te: -60 }, { S: 90, e: 10, lam: 0.025, Ti: 18, Te: -72 }, { S: 150, e: 20, lam: 0.020, Ti: 20, Te: -55 }],
+  make(p) {
+    const Rth = p.e / 100 / (p.lam * p.S), dT = p.Ti - p.Te, ans = dT / Rth;
+    return { type: 'num', unit: 'W', ans, tol: 0.015,
+      story: T`Pour régler le chauffage de secours, il faut connaître la puissance que l'habitat perd à travers sa paroi. Elle a une surface totale *S* = ${p.S} m^{2} et se compose d'un isolant d'épaisseur *e* = ${p.e} cm, de conductivité thermique λ = ${fx(p.lam, 3)} W·m^{−1}·K^{−1}. Il fait ${p.Ti} °C à l'intérieur et ${neg(p.Te)} °C dehors.`,
+      data: [T`Résistance thermique d'une paroi plane : *R*_{th} = \frac{*e*}{λ *S*}.`, T`Flux thermique à travers la paroi : Φ = \frac{θ_{int} − θ_{ext}}{*R*_{th}}.`],
+      ask: T`Calculez le flux thermique Φ qui traverse la paroi : c'est la puissance que le chauffage doit fournir pour maintenir la température.`,
+      hints: [
+        T`Le transfert thermique se fait du chaud vers le froid. L'écart de température vaut θ_{int} − θ_{ext} = ${p.Ti} − (${neg(p.Te)}) = ${dT} K.`,
+        T`*R*_{th} = \frac{${fx(p.e / 100, 2)}}{${fx(p.lam, 3)} × ${p.S}}, avec *e* en mètres. Ensuite Φ = \frac{${dT}}{*R*_{th}}.`
+      ],
+      errs: [{ v: (Math.abs(p.Te) - Math.abs(p.Ti)) / Rth, m: T`Attention au signe : l'écart de température vaut ${p.Ti} − (${neg(p.Te)}) = ${dT} K.` }],
+      sol: T`*R*_{th} = \frac{*e*}{λ *S*} = \frac{${fx(p.e / 100, 2)}}{${fx(p.lam, 3)} × ${p.S}} = ${Q(Rth, 3, 'K·W^{−1}')}. Écart de température : ${p.Ti} − (${neg(p.Te)}) = ${dT} K. Φ = \frac{${dT}}{${n(Rth, 3)}} = ${Q(ans, 3, 'W')}, soit ${Q(ans / 1000, 3, 'kW')}.`,
+      keep: T`Flux thermique à travers une paroi : Φ = \frac{Δθ}{*R*_{th}}, en watts. Plus la résistance thermique est grande, meilleure est l'isolation. Un écart de température a la même valeur en degrés Celsius et en kelvins.` };
+  } });
+
+PZ.push({ id: '5B', mod: 4, dev: 'Conduites d\'eau', title: 'Compte à rebours du gel', icon: 'cool', th: 'E', notion: 'Loi de Newton (refroidissement)',
+  tip: 'Entraînez-vous à résoudre une équation avec exponentielle pour trouver une durée.',
+  vars: [{ T0: 20, Te: -60, tau: 5.0, Tc: 0 }, { T0: 22, Te: -70, tau: 4.0, Tc: 5 }, { T0: 18, Te: -55, tau: 6.0, Tc: 0 }],
+  make(p) {
+    const r = (p.T0 - p.Te) / (p.Tc - p.Te), th = p.tau * Math.log(r), ans = th * 60;
+    return { type: 'num', unit: 'min', ans, tol: 0.02,
+      story: T`Le chauffage principal est coupé. La température θ de l'air de l'habitat se met à baisser, et les conduites d'eau ${p.Tc === 0 ? 'gèlent à 0 °C' : 'doivent rester au-dessus de 5 °C'}. Il faut savoir de combien de temps on dispose pour rétablir le chauffage.`,
+      data: [
+        T`Loi de Newton : \frac{dθ}{d*t*} = −\frac{θ − θ_{ext}}{τ}, dont la solution est θ(*t*) = θ_{ext} + (θ_{0} − θ_{ext}) × e^{−*t*/τ}.`,
+        T`θ_{0} = ${p.T0} °C ; θ_{ext} = ${neg(p.Te)} °C ; τ = ${Q(p.tau, 2, 'h')}.`
+      ],
+      fig: { kind: 'svg', html: FIG.cooling },
+      ask: T`Au bout de combien de minutes la température de l'air atteint-elle ${p.Tc} °C ?`,
+      hints: [
+        T`Écrivez θ(*t*) = ${p.Tc} °C et isolez l'exponentielle : e^{−*t*/τ} = \frac{θ − θ_{ext}}{θ_{0} − θ_{ext}}.`,
+        T`*t* = τ × ln(\frac{θ_{0} − θ_{ext}}{θ − θ_{ext}}) = ${n(p.tau, 2)} × ln(\frac{${p.T0 - p.Te}}{${p.Tc - p.Te}}), en heures.`
+      ],
+      errs: [
+        { v: p.tau * (p.T0 - p.Tc) / (p.T0 - p.Te) * 60, m: T`La température ne baisse pas à vitesse constante : la loi est exponentielle, pas linéaire.` },
+        { v: th, m: T`Votre valeur est en heures : multipliez par 60.` }
+      ],
+      sol: T`θ(*t*) = ${p.Tc} °C donne e^{−*t*/τ} = \frac{${p.Tc} − (${neg(p.Te)})}{${p.T0} − (${neg(p.Te)})} = \frac{${p.Tc - p.Te}}{${p.T0 - p.Te}}. Donc *t* = τ × ln(\frac{${p.T0 - p.Te}}{${p.Tc - p.Te}}) = ${n(p.tau, 2)} × ${n(Math.log(r), 3)} = ${Q(th, 3, 'h')}, soit ${Q(ans, 3, 'min')}.`,
+      keep: T`Loi de Newton : l'écart de température avec le milieu extérieur décroît exponentiellement, avec le temps caractéristique τ. C'est la même forme mathématique que la charge d'un condensateur ou la décroissance radioactive.` };
+  } });
+
+PZ.push({ id: '5C', mod: 4, dev: 'Radiateurs', title: 'Remise en température', icon: 'heat', th: 'E', notion: 'Premier principe, capacité thermique',
+  tip: 'Refaites un bilan d\'énergie : système, transferts, variation d\'énergie interne, puis durée à partir de la puissance.',
+  vars: [{ V: 300, T1: 5, T2: 20, P: 3.0 }, { V: 240, T1: 2, T2: 20, P: 2.4 }, { V: 400, T1: 8, T2: 21, P: 4.0 }],
+  make(p) {
+    const m = 1.2 * p.V, dT = p.T2 - p.T1, Qj = m * 1000 * dT, dt = Qj / (p.P * 1000), ans = dt / 60;
+    return { type: 'num', unit: 'min', ans, tol: 0.015,
+      story: T`Le chauffage est rétabli, mais l'air de l'habitat est tombé à ${p.T1} °C. Le volume d'air à réchauffer est *V* = ${p.V} m^{3} et les radiateurs fournissent une puissance *P* = ${Q(p.P, 2, 'kW')}. On néglige les pertes pendant le réchauffage.`,
+      data: [T`Masse volumique de l'air : ρ = 1,2 kg·m^{−3}.`, T`Capacité thermique massique de l'air : *c* = 1,0 × 10^{3} J·kg^{−1}·K^{−1}.`],
+      ask: T`Combien de minutes faut-il pour ramener l'air à ${p.T2} °C ?`,
+      hints: [
+        T`Premier principe appliqué à l'air, qui ne reçoit aucun travail : Δ*U* = *Q*, avec Δ*U* = *m* *c* Δθ.`,
+        T`*m* = ρ *V*, puis *Q* = *m* *c* Δθ, puis Δ*t* = \frac{*Q*}{*P*}, avec *P* en watts. Le résultat est en secondes.`
+      ],
+      errs: [
+        { v: p.V * 1000 * dT / (p.P * 1000) / 60, m: T`Il faut la masse d'air, pas son volume : *m* = ρ *V*.` },
+        { v: dt, m: T`Votre valeur est en secondes : divisez par 60.` },
+        { v: m * 1000 * p.T2 / (p.P * 1000) / 60, m: T`C'est la variation de température qui compte : Δθ = ${p.T2} − ${p.T1} = ${dT} K.` },
+        { v: m * 1000 * (p.T2 + 273) / (p.P * 1000) / 60, m: T`C'est la variation de température qui compte : Δθ = ${p.T2} − ${p.T1} = ${dT} K.` }
+      ],
+      sol: T`*m* = ρ *V* = 1,2 × ${p.V} = ${Q(m, 3, 'kg')}. *Q* = *m* *c* Δθ = ${n(m, 3)} × 1,0 × 10^{3} × ${dT} = ${Q(Qj, 3, 'J')}. Δ*t* = \frac{*Q*}{*P*} = \frac{${sci(Qj, 3)}}{${sci(p.P * 1000, 2)}} = ${Q(dt, 3, 's')}, soit ${Q(ans, 3, 'min')}.`,
+      keep: T`Premier principe : Δ*U* = *W* + *Q*. Pour un système qui ne change pas d'état, à volume constant : Δ*U* = *m* *c* Δθ. Énergie et puissance : *Q* = *P* × Δ*t*.` };
+  } });
+
+PZ.push({ id: '5D', mod: 4, dev: 'Débitmètre', title: 'Débitmètre à effet Venturi', icon: 'venturi', th: 'MV', notion: 'Débit et relation de Bernoulli',
+  tip: 'Entraînez-vous à enchaîner la conservation du débit volumique et la relation de Bernoulli.',
+  vars: [{ v1: 0.50, S1: 4.0, S2: 1.0 }, { v1: 0.40, S1: 6.0, S2: 2.0 }, { v1: 0.60, S1: 5.0, S2: 2.0 }],
+  make(p) {
+    const v2 = p.v1 * p.S1 / p.S2, dP = 500 * (v2 * v2 - p.v1 * p.v1), ans = dP / 1000;
+    return { type: 'num', unit: 'kPa', ans, tol: 0.02,
+      story: T`L'eau qui transporte la chaleur circule dans une conduite horizontale. Pour surveiller son débit, la boucle est équipée d'un débitmètre à effet Venturi : la section passe de *S*_{1} = ${Q(p.S1, 2, 'cm^{2}')} à *S*_{2} = ${Q(p.S2, 2, 'cm^{2}')}, et deux capteurs mesurent la pression avant l'étranglement et dans l'étranglement. En régime normal, l'eau arrive à la vitesse *v*_{1} = ${Q(p.v1, 2, 'm·s^{−1}')}.`,
+      data: [
+        T`L'eau est incompressible et l'écoulement est permanent : le débit volumique *D*_{V} = *v* × *S* se conserve.`,
+        T`Relation de Bernoulli le long d'une ligne de courant : *P* + ½ ρ *v*^{2} + ρ *g* *z* = constante.`,
+        T`ρ = 1,0 × 10^{3} kg·m^{−3}.`
+      ],
+      fig: { kind: 'svg', html: FIG.venturi },
+      ask: T`Quelle différence de pression *P*_{1} − *P*_{2} les capteurs doivent-ils afficher en régime normal ?`,
+      hints: [
+        T`Conservation du débit volumique : *v*_{1} × *S*_{1} = *v*_{2} × *S*_{2}. L'eau accélère dans l'étranglement.`,
+        T`La conduite est horizontale, donc *z* ne change pas : *P*_{1} − *P*_{2} = ½ ρ (*v*_{2}^{2} − *v*_{1}^{2}), en pascals.`
+      ],
+      errs: [
+        { v: 500 * (v2 - p.v1) / 1000, m: T`Dans la relation de Bernoulli, les vitesses sont au carré.` },
+        { v: 500 * v2 * v2 / 1000, m: T`N'oubliez pas le terme ½ ρ *v*_{1}^{2} du côté large de la conduite.` }
+      ],
+      sol: T`Conservation du débit : *v*_{2} = *v*_{1} × \frac{*S*_{1}}{*S*_{2}} = ${n(p.v1, 2)} × \frac{${n(p.S1, 2)}}{${n(p.S2, 2)}} = ${Q(v2, 2, 'm·s^{−1}')}. Relation de Bernoulli, à altitude constante : *P*_{1} − *P*_{2} = ½ ρ (*v*_{2}^{2} − *v*_{1}^{2}) = ½ × 1,0 × 10^{3} × (${n(v2, 2)}^{2} − ${n(p.v1, 2)}^{2}) = ${Q(dP, 3, 'Pa')} = ${Q(ans, 3, 'kPa')}. La pression est plus faible là où l'eau va plus vite : c'est l'effet Venturi.`,
+      keep: T`Fluide incompressible en régime permanent : le débit volumique *D*_{V} = *v* × *S* se conserve. Relation de Bernoulli : *P* + ½ ρ *v*^{2} + ρ *g* *z* = constante. Quand la vitesse augmente, la pression diminue.` };
+  } });
+
+PZ.push({ id: '5E', mod: 4, dev: 'Sonde extérieure', title: 'Température de Mars', icon: 'planet', th: 'E', notion: 'Bilan radiatif',
+  tip: 'Refaites le bilan radiatif d\'une planète avec la loi de Stefan-Boltzmann fournie.',
+  vars: [{ E: 586, A: 0.25, ctx: 0 }, { E: 586, A: 0.40, ctx: 1 }, { E: 715, A: 0.25, ctx: 2 }],
+  make(p) {
+    const s = 5.67e-8, Tk = Math.pow((1 - p.A) * p.E / (4 * s), 0.25), ans = Tk - 273;
+    const ctx = [
+      T`Au niveau de l'orbite de Mars, le rayonnement solaire apporte une puissance surfacique *E*_{S} = ${p.E} W·m^{−2}. Mars en réfléchit 25 % vers l'espace : son albédo vaut *A* = 0,25.`,
+      T`Pendant une tempête globale, la poussière en suspension rend la planète plus réfléchissante : son albédo monte à *A* = 0,40. Au niveau de l'orbite de Mars, le rayonnement solaire apporte une puissance surfacique *E*_{S} = ${p.E} W·m^{−2}.`,
+      T`Mars passe en ce moment au plus près du Soleil : le rayonnement solaire y apporte une puissance surfacique *E*_{S} = ${p.E} W·m^{−2}. Mars en réfléchit 25 % vers l'espace : son albédo vaut *A* = 0,25.`
+    ][p.ctx];
+    return { type: 'num', unit: '°C', ans, tolAbs: 1.5,
+      story: T`La sonde de température extérieure affiche des valeurs incohérentes. Pour la recalibrer, il faut la température moyenne attendue à la surface de Mars. On l'estime par un bilan radiatif : à l'équilibre, la planète rayonne autant d'énergie qu'elle en absorbe. ${ctx} L'effet de serre de l'atmosphère martienne, très ténue, est négligé.`,
+      data: [
+        T`Puissance absorbée par la planète, de rayon *R* : (1 − *A*) × *E*_{S} × π *R*^{2}.`,
+        T`Puissance émise, d'après la loi de Stefan-Boltzmann : σ *T*^{4} × 4π *R*^{2}, avec σ = 5,67 × 10^{−8} W·m^{−2}·K^{−4}.`,
+        T`θ(°C) = *T*(K) − 273.`
+      ],
+      ask: T`Calculez la température d'équilibre de la surface de Mars, en degrés Celsius.`,
+      hints: [
+        T`À l'équilibre, la puissance absorbée est égale à la puissance émise. Le rayon *R* se simplifie.`,
+        T`σ *T*^{4} = \frac{(1 − *A*) × *E*_{S}}{4}, donc *T* = (\frac{(1 − *A*) × *E*_{S}}{4 σ})^{1/4}, en kelvins. À la calculatrice : deux racines carrées de suite.`
+      ],
+      errs: [
+        { v: Tk, tolAbs: 1.5, m: T`Votre valeur est en kelvins : retirez 273 pour l'exprimer en degrés Celsius.` },
+        { v: Math.pow((1 - p.A) * p.E / s, 0.25) - 273, tolAbs: 1.5, m: T`La planète absorbe le rayonnement sur un disque de surface π *R*^{2}, mais elle émet par toute sa surface, 4π *R*^{2} : il manque le facteur 4.` },
+        { v: Math.pow(p.E / (4 * s), 0.25) - 273, tolAbs: 1.5, m: T`Mars n'absorbe que la fraction (1 − *A*) du rayonnement reçu.` },
+        { v: -ans, tolAbs: 1.5, m: T`Vérifiez le signe : la température est négative en degrés Celsius.` }
+      ],
+      sol: T`À l'équilibre : σ *T*^{4} × 4π *R*^{2} = (1 − *A*) × *E*_{S} × π *R*^{2}. Donc *T* = (\frac{(1 − *A*) × *E*_{S}}{4 σ})^{1/4} = (\frac{${fx(1 - p.A, 2)} × ${p.E}}{4 × 5,67 × 10^{−8}})^{1/4} = ${Q(Tk, 3, 'K')}, soit ${n(ans, 3)} °C.${p.ctx === 0 ? ' C\'est bien la température moyenne mesurée à la surface de Mars, environ −63 °C.' : ''}`,
+      keep: T`Bilan radiatif d'une planète : à l'équilibre, la puissance absorbée est égale à la puissance émise. Loi de Stefan-Boltzmann : puissance surfacique émise = σ *T*^{4}. Un albédo plus grand, ou un Soleil plus lointain, donne une planète plus froide.` };
+  } });
+
+/* ================= Module 6 : Pas de tir Newton ================= */
+
+PZ.push({ id: '6A', mod: 5, dev: 'Ordinateur de vol', title: 'Profil d\'ascension', icon: 'rocket', th: 'MV', notion: 'Deuxième loi de Newton',
+  tip: 'Refaites la méthode complète : système, référentiel, bilan des forces, projection, puis intégrations avec les conditions initiales.',
+  vars: [{ m: 18, F: 120, dt: 20 }, { m: 15, F: 90, dt: 30 }, { m: 20, F: 150, dt: 15 }],
+  make(p) {
+    const g = 3.71, a = p.F / p.m - g, ans = 0.5 * a * p.dt * p.dt;
+    return { type: 'num', unit: 'm', ans, tol: 0.02,
+      story: T`L'ordinateur de vol a perdu son profil d'ascension. La navette Du Châtelet a une masse *m* = ${p.m} t au décollage, et ses moteurs exercent une poussée verticale *F* = ${p.F} kN. Pendant les premières secondes du vol, on considère que la masse et la poussée restent constantes, et on néglige les frottements de l'atmosphère martienne.`,
+      data: [T`Intensité de la pesanteur sur Mars : *g* = 3,71 m·s^{−2}.`, T`La navette décolle sans vitesse initiale. 1 t = 10^{3} kg.`],
+      ask: T`Quelle altitude la navette atteint-elle ${p.dt} s après le décollage ?`,
+      hints: [
+        T`Système : la navette. Référentiel : le sol martien, supposé galiléen. Forces : le poids et la poussée. Deuxième loi de Newton, en projection sur un axe vertical vers le haut : *m* *a* = *F* − *m* *g*.`,
+        T`L'accélération est constante : *v*(*t*) = *a* *t*, puis *z*(*t*) = ½ *a* *t*^{2}, puisque la navette part du repos.`
+      ],
+      errs: [
+        { v: 0.5 * (p.F / p.m) * p.dt * p.dt, m: T`Votre bilan des forces est incomplet : le poids de la navette s'oppose à la poussée.` },
+        { v: a * p.dt * p.dt, m: T`*z* = ½ *a* *t*^{2} : n'oubliez pas le facteur ½.` },
+        { v: a, m: T`C'est l'accélération. Il reste à intégrer deux fois pour obtenir l'altitude.` },
+        { v: a * p.dt, m: T`C'est la vitesse atteinte. L'altitude vaut *z* = ½ *a* *t*^{2}.` },
+        { v: 0.5 * a * p.dt, m: T`Le temps est au carré : *z* = ½ *a* *t*^{2}.` }
+      ],
+      sol: T`Deuxième loi de Newton, projetée sur la verticale : *m* *a* = *F* − *m* *g*, donc *a* = \frac{*F*}{*m*} − *g* = \frac{${p.F} × 10^{3}}{${p.m} × 10^{3}} − 3,71 = ${Q(a, 3, 'm·s^{−2}')}. L'accélération est constante et la navette part du repos : *z* = ½ *a* *t*^{2} = ½ × ${n(a, 3)} × ${p.dt}^{2} = ${Q(ans, 3, 'm')}.`,
+      keep: T`Deuxième loi de Newton : dans un référentiel galiléen, la somme des forces est égale à *m* × *a*. Méthode : système, référentiel, bilan des forces, projection, puis intégrations successives avec les conditions initiales.` };
+  } });
+
+PZ.push({ id: '6B', mod: 5, dev: 'Lanceur de balises', title: 'Tir de la balise', icon: 'parab', th: 'MV', notion: 'Mouvement dans un champ de pesanteur',
+  tip: 'Rétablissez les équations horaires et l\'équation de la trajectoire d\'un projectile à partir de la deuxième loi de Newton.',
+  vars: [{ al: 45, d: 150 }, { al: 30, d: 120 }, { al: 60, d: 200 }],
+  make(p) {
+    const g = 3.71, s1 = Math.sin(p.al * Math.PI / 180), s2 = Math.sin(2 * p.al * Math.PI / 180), ans = Math.sqrt(g * p.d / s2);
+    const errs = [
+      { v: Math.sqrt(9.81 * p.d / s2), m: T`Vous êtes sur Mars : l'intensité de la pesanteur vaut 3,71 m·s^{−2}, pas 9,81.` },
+      { v: g * p.d / s2, m: T`Il manque la racine carrée : la portée dépend de *v*_{0}^{2}.` }
+    ];
+    if (Math.abs(s1 - s2) > 0.05) errs.push({ v: Math.sqrt(g * p.d / s1), m: T`La portée fait intervenir sin(2α), pas sin α.` });
+    return { type: 'num', unit: 'm·s^{−1}', ans, tol: 0.015, submit: 'Tirer la balise',
+      story: T`Avant le décollage, il faut baliser la zone de retombée des débris. Un lanceur pneumatique tire une balise lumineuse vers un repère situé à *d* = ${p.d} m, sur un terrain horizontal, avec un angle de tir α = ${p.al}° au-dessus de l'horizontale. L'atmosphère martienne est si ténue que les frottements sont négligeables. Il reste trois balises.`,
+      data: [T`Intensité de la pesanteur sur Mars : *g* = 3,71 m·s^{−2}.`, T`La balise est lancée depuis le sol, à l'origine du repère.`],
+      fig: { kind: 'shot', al: p.al, d: p.d, g },
+      ask: T`Calculez la vitesse initiale *v*_{0} qui fait retomber la balise sur le repère, puis tirez.`,
+      hints: [
+        T`Dans le champ de pesanteur uniforme, les équations horaires sont : *x*(*t*) = *v*_{0} cos α × *t* et *y*(*t*) = *v*_{0} sin α × *t* − ½ *g* *t*^{2}.`,
+        T`La balise touche le sol quand *y* = 0, à l'instant *t* = \frac{2 *v*_{0} sin α}{*g*}. La portée vaut donc *d* = \frac{*v*_{0}^{2} sin(2α)}{*g*}, d'où *v*_{0} = \sqrt{\frac{*g* *d*}{sin(2α)}}.`
+      ],
+      errs,
+      sol: T`Équations horaires : *x* = *v*_{0} cos α × *t* et *y* = *v*_{0} sin α × *t* − ½ *g* *t*^{2}. La balise retombe (*y* = 0) à l'instant *t* = \frac{2 *v*_{0} sin α}{*g*}. Portée : *d* = *v*_{0} cos α × *t* = \frac{*v*_{0}^{2} sin(2α)}{*g*}. Donc *v*_{0} = \sqrt{\frac{*g* *d*}{sin(2α)}} = \sqrt{\frac{3,71 × ${p.d}}{${n(s2, 3)}}} = ${Q(ans, 3, 'm·s^{−1}')}. Sur Terre, il aurait fallu ${Q(Math.sqrt(9.81 * p.d / s2), 3, 'm·s^{−1}')} pour la même portée.`,
+      keep: T`Mouvement dans un champ de pesanteur uniforme : l'accélération est constante et égale à *g*. Le mouvement horizontal est uniforme, le mouvement vertical est uniformément accéléré, et la trajectoire est une parabole.` };
+  } });
+
+PZ.push({ id: '6C', mod: 5, dev: 'Horloge de lancement', title: 'Prochain passage du Galilée', icon: 'orbit', th: 'MV', notion: 'Satellite, lois de Kepler',
+  tip: 'Redémontrez l\'expression de la vitesse et de la période d\'un satellite en orbite circulaire.',
+  vars: [{ h: 400 }, { h: 300 }, { h: 500 }],
+  make(p) {
+    const G = 6.67e-11, M = 6.42e23, R = 3.39e6, r = R + p.h * 1e3, v = Math.sqrt(G * M / r), Ts = 2 * Math.PI * r / v, ans = Ts / 60;
+    const per = (rr) => 2 * Math.PI * Math.sqrt(rr * rr * rr / (G * M)) / 60;
+    return { type: 'num', unit: 'min', ans, tol: 0.015,
+      story: T`Le Galilée vient de passer à la verticale de la base. Il décrit une orbite circulaire à l'altitude *h* = ${p.h} km. Pour caler le compte à rebours du décollage, l'ordinateur de vol a besoin de la durée d'une révolution du vaisseau.`,
+      data: [T`Constante de gravitation : *G* = 6,67 × 10^{−11} N·m^{2}·kg^{−2}.`, T`Masse de Mars : *M* = 6,42 × 10^{23} kg. Rayon de Mars : *R* = 3 390 km.`],
+      fig: { kind: 'svg', html: FIG.orbit },
+      ask: T`Calculez la période de révolution *T* du Galilée.`,
+      hints: [
+        T`Le mouvement est circulaire uniforme. Deuxième loi de Newton appliquée au vaisseau : \frac{*G* *M* *m*}{*r*^{2}} = \frac{*m* *v*^{2}}{*r*}, d'où *v* = \sqrt{\frac{*G* *M*}{*r*}}.`,
+        T`*T* = \frac{2π *r*}{*v*} = 2π \sqrt{\frac{*r*^{3}}{*G* *M*}}, avec *r* = *R* + *h*, en mètres.`
+      ],
+      errs: [
+        { v: per(R), m: T`*r* est la distance entre le vaisseau et le centre de Mars : *r* = *R* + *h*.` },
+        { v: per(p.h * 1e3), m: T`*r* se mesure depuis le centre de Mars : *r* = *R* + *h*, et non *h* seul.` },
+        { v: Ts, m: T`Votre valeur est en secondes : divisez par 60.` },
+        { v: Ts / 3600, m: T`Votre valeur est en heures : la réponse est attendue en minutes.` },
+        { v: per(r / 1e3), m: T`Convertissez *r* en mètres avant de calculer.` }
+      ],
+      sol: T`*r* = *R* + *h* = 3 390 + ${p.h} = ${fx(r / 1e3)} km = ${Q(r, 3, 'm')}. Deuxième loi de Newton pour un mouvement circulaire uniforme : *v* = \sqrt{\frac{*G* *M*}{*r*}} = \sqrt{\frac{6,67 × 10^{−11} × 6,42 × 10^{23}}{${sci(r, 3)}}} = ${Q(v, 3, 'm·s^{−1}')}. *T* = \frac{2π *r*}{*v*} = ${Q(Ts, 3, 's')}, soit ${Q(ans, 3, 'min')}.`,
+      keep: T`Satellite en orbite circulaire : *v* = \sqrt{\frac{*G* *M*}{*r*}} et *T* = 2π \sqrt{\frac{*r*^{3}}{*G* *M*}}. Troisième loi de Kepler : le rapport \frac{*T*^{2}}{*r*^{3}} est le même pour tous les satellites d'un même astre.` };
+  } });
+
+PZ.push({ id: '6D', mod: 5, dev: 'Liaison Galilée', title: 'Propulseur ionique', icon: 'ion', th: 'MV', notion: 'Champ électrique uniforme',
+  tip: 'Refaites un calcul de vitesse avec le théorème de l\'énergie cinétique dans un champ électrique uniforme.',
+  vars: [{ U: 1500 }, { U: 1100 }, { U: 2000 }],
+  make(p) {
+    const e = 1.60e-19, m = 2.18e-25, v = Math.sqrt(2 * e * p.U / m), ans = v / 1e3;
+    return { type: 'num', unit: 'km·s^{−1}', ans, tol: 0.015,
+      story: T`Pour venir à votre rencontre, le Galilée corrige son orbite avec son propulseur ionique. Des ions xénon Xe^{+}, de vitesse initiale négligeable, sont accélérés entre deux grilles planes et parallèles soumises à une tension *U* = ${fx(p.U)} V, puis éjectés dans l'espace. L'officier de quart vous demande de recalculer leur vitesse d'éjection pour valider la manœuvre.`,
+      data: [T`Masse d'un ion Xe^{+} : *m* = 2,18 × 10^{−25} kg. Charge : *e* = 1,60 × 10^{−19} C.`, T`Entre les grilles, le champ électrique est uniforme. Le poids de l'ion est négligeable devant la force électrique.`],
+      fig: { kind: 'svg', html: FIG.grids },
+      ask: T`Calculez la vitesse des ions à la sortie des grilles.`,
+      hints: [
+        T`Entre les grilles, la force électrique fournit à l'ion le travail *W* = *e* × *U*. Théorème de l'énergie cinétique : Δ*E*_{c} = *W*.`,
+        T`½ *m* *v*^{2} − 0 = *e* *U*, donc *v* = \sqrt{\frac{2 *e* *U*}{*m*}}, en mètres par seconde.`
+      ],
+      errs: [
+        { v: Math.sqrt(e * p.U / m) / 1e3, m: T`L'énergie cinétique vaut ½ *m* *v*^{2} : il manque le facteur 2 sous la racine.` },
+        { v: 2 * e * p.U / m / 1e3, m: T`Il manque la racine carrée : c'est *v*^{2} que vous avez calculé.` },
+        { v: 2 * e * p.U / m, m: T`Il manque la racine carrée : c'est *v*^{2} que vous avez calculé.` }
+      ],
+      sol: T`Théorème de l'énergie cinétique entre les deux grilles : ½ *m* *v*^{2} = *e* *U*. Donc *v* = \sqrt{\frac{2 *e* *U*}{*m*}} = \sqrt{\frac{2 × 1,60 × 10^{−19} × ${fx(p.U)}}{2,18 × 10^{−25}}} = ${Q(v, 3, 'm·s^{−1}')} = ${Q(ans, 3, 'km·s^{−1}')}. C'est une dizaine de fois la vitesse d'éjection d'un moteur chimique : la poussée est faible, mais la consommation aussi.`,
+      keep: T`Particule chargée dans un champ électrique uniforme : la force électrique est constante et le mouvement est uniformément accéléré. Entre deux plaques soumises à la tension *U*, son travail vaut *q* × *U* : ½ *m* *v*^{2} = *q* *U* pour une particule partie du repos.` };
+  } });
+
+PZ.push({ id: '6E', mod: 5, dev: 'Ballon-sonde', title: 'Volume du ballon', icon: 'balloon', th: 'MV', notion: 'Poussée d\'Archimède',
+  tip: 'Refaites un bilan des forces avec la poussée d\'Archimède pour un corps qui flotte ou qui s\'élève.',
+  vars: [{ m: 1.8, ra: 0.020, rh: 0.0020 }, { m: 2.7, ra: 0.020, rh: 0.0020 }, { m: 1.4, ra: 0.016, rh: 0.0016 }],
+  make(p) {
+    const ans = p.m / (p.ra - p.rh);
+    return { type: 'num', unit: 'm^{3}', ans, tol: 0.02,
+      story: T`Dernière vérification avant le tir : mesurer le vent en altitude avec un ballon-sonde gonflé à l'hélium. Sur Mars, l'atmosphère est une soixantaine de fois moins dense que sur Terre. La nacelle et l'enveloppe du ballon ont une masse totale *m* = ${Q(p.m, 2, 'kg')}.`,
+      data: [T`Masse volumique de l'atmosphère martienne au sol : ρ_{atm} = ${fx(p.ra, 3)} kg·m^{−3}.`, T`Masse volumique de l'hélium dans le ballon : ρ_{He} = ${fx(p.rh, 4)} kg·m^{−3}.`],
+      ask: T`Quel volume minimal *V* le ballon doit-il avoir pour décoller ?`,
+      hints: [
+        T`Le ballon décolle si la poussée d'Archimède, de valeur ρ_{atm} × *V* × *g*, est au moins égale au poids total : nacelle, enveloppe et hélium.`,
+        T`À la limite du décollage : ρ_{atm} *V* *g* = (*m* + ρ_{He} *V*) *g*. L'intensité de la pesanteur se simplifie : *V* = \frac{*m*}{ρ_{atm} − ρ_{He}}.`
+      ],
+      errs: [
+        { v: p.m / p.ra, m: T`Le ballon doit aussi soulever l'hélium qu'il contient, de masse ρ_{He} × *V*.` },
+        { v: p.m / p.rh, m: T`La poussée d'Archimède dépend du fluide déplacé, c'est-à-dire de l'atmosphère, pas du gaz contenu dans le ballon.` },
+        { v: p.m / (p.ra + p.rh), m: T`Le poids de l'hélium s'oppose à la poussée d'Archimède : c'est la différence ρ_{atm} − ρ_{He} qui intervient.` }
+      ],
+      sol: T`À la limite du décollage, la poussée d'Archimède compense le poids total : ρ_{atm} *V* *g* = (*m* + ρ_{He} *V*) *g*. Donc *V* = \frac{*m*}{ρ_{atm} − ρ_{He}} = \frac{${n(p.m, 2)}}{${fx(p.ra, 3)} − ${fx(p.rh, 4)}} = ${Q(ans, 3, 'm^{3}')}. Sur Terre, où l'air est bien plus dense, ${Q(p.m / (1.2 - 0.17), 2, 'm^{3}')} suffiraient.`,
+      keep: T`Poussée d'Archimède : force verticale, vers le haut, de valeur ρ_{fluide} × *V*_{immergé} × *g*. Elle dépend du fluide déplacé, pas de la nature de l'objet.` };
+  } });
+
+const IDS = PZ.map((p) => p.id);
