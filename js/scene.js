@@ -392,7 +392,7 @@ const Scene = (() => {
     pause(b) { running = !b; if (running) kick(); },
     launch(cb) { st.mode = 'launch'; st.launch = { time: 0, lift: 0, cb, done: false }; running = true; kick(); },
     reset() { st.launch = null; smoke = []; rep = []; },
-    repair(m, big) { if (reduce) return; addRepair(m, big); kick(); },
+    repair(m, big) { Sound.repair(big); if (reduce) return; addRepair(m, big); kick(); },
     redraw() { draw(); },
     get reduce() { return reduce; }
   };
@@ -413,6 +413,32 @@ const Sound = (() => {
       wind = { g, f };
     } catch (e) { ac = null; }
   }
+  /* sons de réparation, calés sur l'animation de scene.js : soudure (0,5 s après l'appel, 1,2 s),
+     puis remise sous tension (à 1,1 s), plus longue et plus haute quand le module entier est rétabli */
+  let noiseBuf = null;
+  function noise() {
+    if (!noiseBuf) { const len = ac.sampleRate; noiseBuf = ac.createBuffer(1, len, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; }
+    return noiseBuf;
+  }
+  function weld(t0, dur) {
+    const s = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise(); s.loop = true; bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 0.9;
+    g.gain.setValueAtTime(0.0001, t0);
+    for (let t = t0; t < t0 + dur; t += 0.03 + 0.07 * Math.random()) {   /* crépitement : salves brèves et irrégulières */
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05 + 0.12 * Math.random(), t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03 + 0.04 * Math.random());
+    }
+    s.connect(bp); bp.connect(g); g.connect(ac.destination); s.start(t0); s.stop(t0 + dur + 0.2);
+  }
+  function powerUp(t0, big) {
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain(), d = big ? 1.1 : 0.6;
+    o.type = 'sawtooth'; o2.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = 900;
+    o.frequency.setValueAtTime(70, t0); o.frequency.exponentialRampToValueAtTime(big ? 220 : 160, t0 + d);
+    o2.frequency.setValueAtTime(140, t0); o2.frequency.exponentialRampToValueAtTime(big ? 440 : 320, t0 + d);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.08); g.gain.setValueAtTime(0.09, t0 + d); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.35);
+    o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(ac.destination);
+    o.start(t0); o2.start(t0); o.stop(t0 + d + 0.4); o2.stop(t0 + d + 0.4);
+  }
   function tone(freqs, dur, type) {
     if (!on || !ac) return;
     const t0 = ac.currentTime;
@@ -428,6 +454,7 @@ const Sound = (() => {
     ok() { tone([660, 880], 0.11); },
     no() { tone([300, 220], 0.14, 'triangle'); },
     fix() { tone([523, 659, 784], 0.12); },
+    repair(big) { if (!on || !ac) return; try { const t0 = ac.currentTime; weld(t0 + 0.5, 1.2); powerUp(t0 + 1.1, big); } catch (e) { /* son indisponible */ } },
     thunder() { if (!on || !ac) return; const t0 = ac.currentTime, len = ac.sampleRate * 1.6, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < len; i++) { b = 0.995 * b + 0.005 * (Math.random() * 2 - 1); d[i] = b * 9 * Math.exp(-i / len * 3); } const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = 0.25; s.connect(g); g.connect(ac.destination); s.start(t0); },
     get on() { return on; }
   };
