@@ -91,6 +91,7 @@ PZ.push({ id: '1A', mod: 0, dev: 'Contrôleur du générateur', title: 'Signatur
       okmsg: T`${N(p.par)} → ${N(kid)} + \nuc{4}{2}{He}.` };
     const isoQ = { kind: 'qcm', ask: T`Le ${p.el} (\nuc{${p.par[0]}}{${ZZ}}{${sym}}) et le noyau \nuc{${p.iso}}{${ZZ}}{${sym}} sont isotopes. Pourquoi ?`,
       opts: OPT(['Ils ont le même nombre de protons mais pas le même nombre de neutrons.', 'Ils ont le même nombre de nucléons mais pas le même nombre de protons.', 'Ils ont le même nombre de neutrons mais pas le même nombre de protons.', 'Ils ont la même masse.'], 0),
+      why: T`Deux isotopes sont des noyaux d'un même élément : même numéro atomique *Z* (nombre de protons), mais nombres de masse *A* différents, donc nombres de neutrons *N* = *A* − *Z* différents.`,
       okmsg: T`Même numéro atomique *Z* = ${ZZ} (même élément), mais ${p.par[0] - ZZ} et ${p.iso - ZZ} neutrons.` };
     const actQ = { kind: 'num', ask: T`Chaque désintégration libère une énergie *E* = ${fx(p.E, 2)} MeV, entièrement convertie en chaleur. Le générateur fournit une puissance thermique *P* = ${fx(p.P)} W. Calculez l'activité *A* de la source radioactive, en becquerels.`,
       unit: 'Bq', ans: A, tol: 0.02,
@@ -172,7 +173,7 @@ PZ.push({ id: '1C', mod: 0, dev: 'Pile de secours', title: 'Autonomie de la pile
           why: T`*n*(Li) = \frac{${n(p.mLi, 2)}}{6,9} = ${Q(nLi, 3, 'mol')} et *n*(MnO_{2}) = \frac{${n(p.mMn, 2)}}{86,9} = ${Q(nMn, 3, 'mol')}. Les deux réagissent mole à mole : le plus petit est limitant.`,
           okmsg: T`*n*(Li) = ${Q(nLi, 3, 'mol')}, *n*(MnO_{2}) = ${Q(nMn, 3, 'mol')} : ${li ? 'le lithium' : 'MnO_{2}'} est limitant.` },
         { kind: 'num', ask: T`Calculez la durée de fonctionnement Δ*t* de la pile, en heures.`, unit: 'h', ans: h, tol: 0.02,
-          errs: [{ v: Math.max(nLi, nMn) * F / (p.I * 1e-3) / 3600, m: T`La pile s'arrête quand le réactif limitant est épuisé : utilisez la plus petite quantité de matière.` }, { v: dt, m: T`Votre valeur est en secondes : divisez par 3 600.` }, { v: Qc / p.I / 3600, m: T`Convertissez l'intensité en ampères : ${p.I} mA = ${fx(p.I / 1000, 3)} A.` }, { v: nl * F / p.I * 1000, m: T`Votre valeur est en secondes : divisez par 3 600.` }],
+          errs: [{ v: Math.max(nLi, nMn) * F / (p.I * 1e-3) / 3600, m: T`La pile s'arrête quand le réactif limitant est épuisé : utilisez la plus petite quantité de matière.` }, { v: dt, m: T`Votre valeur est en secondes : divisez par 3 600.` }, { v: Qc / p.I / 3600, m: T`Convertissez l'intensité en ampères : ${p.I} mA = ${fx(p.I / 1000, 3)} A.` }],
           okmsg: T`*Q* = ${Q(Qc, 3, 'C')}, d'où Δ*t* = ${Q(h, 3, 'h')}.` }
       ],
       guide: [
@@ -522,7 +523,7 @@ PZ.push({ id: '3B', mod: 2, dev: 'Recycleur d\'air', title: 'pH de la boucle d\'
           why: T`pH = ${fx(p.pH, 1)} est supérieur au p*K*_{A} = 6,4 : sur le diagramme de prédominance, on est dans le domaine de la base ${CH.HCO3}.`,
           okmsg: T`pH &gt; p*K*_{A} : la base ${CH.HCO3} prédomine.` },
         { kind: 'num', ask: T`Calculez le rapport ${rap} dans l'eau de la boucle.`, unit: '', ans: r, tol: 0.03,
-          errs: [{ v: 1 / r, m: T`Vous avez inversé le rapport : on demande \frac{[base]}{[acide]}, et la base prédomine.` }, { v: d, tol: 0.02, m: T`${fx(d, 1)} est le logarithme du rapport. Le rapport vaut 10^{${fx(d, 1)}}.` }, { v: Math.pow(10, -d), m: T`Le rapport est supérieur à 1, puisque la base prédomine : vérifiez le signe de l'exposant.` }],
+          errs: [{ v: 1 / r, m: T`Le rapport est supérieur à 1, puisque la base prédomine : vous avez calculé \frac{[acide]}{[base]}, ou pris l'exposant avec le mauvais signe.` }, { v: d, tol: 0.02, m: T`${fx(d, 1)} est le logarithme du rapport. Le rapport vaut 10^{${fx(d, 1)}}.` }],
           okmsg: T`${rap} = 10^{${fx(p.pH, 1)} − 6,4} = ${n(r, 3)}.` }
       ],
       guide: [
