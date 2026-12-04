@@ -45,7 +45,7 @@ const FIG = {
     const w = 520 / (N + 1.2); let s = '';
     for (let i = 0; i <= N; i++) s += '<rect x="' + (20 + i * w - w * 0.22).toFixed(1) + '" y="30" width="' + (w * 0.44).toFixed(1) + '" height="50" rx="' + (w * 0.2).toFixed(1) + '" fill="currentColor" opacity=".8"/>';
     const x0 = 20, x1 = 20 + N * w, dx = (x1 - x0).toFixed(1);
-    return '<svg viewBox="0 0 560 130" class="schema" role="img" aria-label="Franges d\'interférences sur l\'écran : ' + N + ' interfranges mesurent ' + d + ' mm."><rect x="4" y="22" width="552" height="66" fill="none" stroke="currentColor" opacity=".35"/>' + s + '<path d="M' + x0 + ' 104h' + dx + 'm-' + dx + ' -7v14m' + dx + ' -14v14" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="' + ((x0 + x1) / 2).toFixed(1) + '" y="125" text-anchor="middle">' + N + ' interfranges : ' + d + ' mm</text></svg>';
+    return '<svg viewBox="0 0 560 130" class="schema" role="img" aria-label="Franges d\'interférences sur l\'écran : ' + (N + 1) + ' franges brillantes, ' + d + ' mm entre les centres de la première et de la dernière."><rect x="4" y="22" width="552" height="66" fill="none" stroke="currentColor" opacity=".35"/>' + s + '<path d="M' + x0 + ' 104h' + dx + 'm-' + dx + ' -7v14m' + dx + ' -14v14" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="' + ((x0 + x1) / 2).toFixed(1) + '" y="125" text-anchor="middle">' + d + ' mm entre la première et la dernière frange brillante</text></svg>';
   },
   cooling: '<svg viewBox="0 0 560 210" class="schema" role="img" aria-label="La température décroît de sa valeur initiale vers la température extérieure, de plus en plus lentement."><path d="M60 14v168h480" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M60 36C150 120 280 150 536 156" fill="none" style="stroke:var(--rust)" stroke-width="2.6"/><path d="M60 160h480" stroke="currentColor" stroke-dasharray="6 5" opacity=".6"/><text x="50" y="40" text-anchor="end">θ<tspan dy="4" font-size="11">0</tspan></text><text x="50" y="164" text-anchor="end">θ<tspan dy="4" font-size="11">ext</tspan></text><text x="540" y="202" text-anchor="end" font-style="italic">t</text><text x="68" y="20">θ</text></svg>',
   venturi: '<svg viewBox="0 0 560 176" class="schema" role="img" aria-label="Conduite horizontale dont la section se resserre de S1 à S2, avec un capteur de pression sur chaque partie."><path d="M20 50h170l70 30h110l70-30h100M20 140h170l70-30h110l70 30h100" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M40 95h70m-10-6l10 6-10 6" fill="none" stroke="currentColor" stroke-width="2"/><text x="72" y="86" text-anchor="middle"><tspan font-style="italic">v</tspan><tspan dy="4" font-size="11">1</tspan></text><path d="M272 95h86m-10-6l10 6-10 6" fill="none" stroke="currentColor" stroke-width="2"/><text x="315" y="90" text-anchor="middle"><tspan font-style="italic">v</tspan><tspan dy="4" font-size="11">2</tspan></text><text x="150" y="160" text-anchor="middle"><tspan font-style="italic">S</tspan><tspan dy="4" font-size="11">1</tspan></text><text x="315" y="130" text-anchor="middle"><tspan font-style="italic">S</tspan><tspan dy="4" font-size="11">2</tspan></text><path d="M150 50v-24M315 80v-54" stroke="currentColor" stroke-width="1.5"/><circle cx="150" cy="20" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="315" cy="20" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="162" y="25"><tspan font-style="italic">P</tspan><tspan dy="4" font-size="11">1</tspan></text><text x="327" y="25"><tspan font-style="italic">P</tspan><tspan dy="4" font-size="11">2</tspan></text></svg>',
@@ -244,117 +244,204 @@ PZ.push({ id: '1E', mod: 0, dev: 'Capteur de jour', title: 'Le capteur qui croit
       keep: T`Effet photoélectrique : un électron n'est arraché que si *E*_{photon} = \frac{*hc*}{λ} ≥ *W*, soit λ ≤ λ_{s}. Bilan d'énergie : *E*_{photon} = *W* + *E*_{c}. L'éclairement change le nombre d'électrons émis, pas leur vitesse.` };
   } });
 
-/* ================= Module 2 : Transmissions Fresnel ================= */
+/* ================= Module 2 : Transmissions Fresnel (version bac, avec mode guidé) ================= */
 
 PZ.push({ id: '2A', mod: 1, dev: 'Récepteur radio', title: 'Verrouillage de la balise', icon: 'doppler', th: 'O', notion: 'Effet Doppler',
-  tip: 'Retenez le sens du décalage, puis entraînez-vous à isoler la vitesse dans la relation fournie.',
-  vars: [{ v: 2.40, q: 'df' }, { v: 1.80, q: 'df' }, { v: 3.00, q: 'v' }],
+  src: 'Adapté du bac 2025 Centres étrangers 1, jour 1, exercice 2 « Radar pédagogique équipé d\'un panneau solaire » (Q3, Q7 et Q8 : description de l\'effet Doppler, détermination de la fréquence reçue, calcul d\'une vitesse).',
+  tip: 'Retenez le sens du décalage (rapprochement : fréquence reçue plus grande), puis entraînez-vous à isoler la vitesse dans la relation fournie.',
+  vars: [{ df: 3500, dir: 1 }, { df: 2620, dir: 1 }, { df: 3000, dir: -1 }],
   make(p) {
-    const f = 437.10e6, c = 3.00e8, df = f * p.v * 1e3 / c;
-    const data = [T`Pour un émetteur qui se rapproche, avec *v* très petit devant *c* : *f*_{R} = *f*_{E} × (1 + \frac{*v*}{*c*}).`, T`*c* = 3,00 × 10^{8} m·s^{−1}.`];
-    const keep = T`Effet Doppler : la fréquence reçue est plus grande que la fréquence émise quand l'émetteur et le récepteur se rapprochent, plus petite quand ils s'éloignent. Le décalage est proportionnel à la vitesse relative.`;
-    if (p.q === 'df') return { type: 'num', unit: 'kHz', ans: df / 1e3, tol: 0.015, data, keep, fig: { kind: 'svg', html: FIG.doppler },
-      story: T`Le vaisseau Galilée émet une balise radio de fréquence *f*_{E} = 437,10 MHz. En ce moment, il se rapproche de la base à la vitesse *v* = ${Q(p.v, 3, 'km·s^{−1}')}, mesurée le long de la ligne de visée. Le récepteur ne se verrouille sur la balise que si on lui indique le décalage Doppler attendu.`,
-      ask: T`Calculez le décalage Doppler Δ*f* = *f*_{R} − *f*_{E}.`,
-      hints: [
-        T`D'après la relation donnée, Δ*f* = *f*_{R} − *f*_{E} = *f*_{E} × \frac{*v*}{*c*}.`,
-        T`Travaillez en unités SI : *f*_{E} = 437,10 × 10^{6} Hz et *v* = ${n(p.v, 3)} × 10^{3} m·s^{−1}. Le résultat est en hertz : convertissez en kilohertz.`
+    const fE = 437.10e6, c = 3.00e8, near = p.dir > 0, fR = fE + p.dir * p.df, v = c * p.df / fE, vk = v / 1e3;
+    const s = String(Math.round(fR)), fRtxt = s.slice(0, 3) + ',' + s.slice(3, 6) + NN + s.slice(6) + NN + 'MHz';
+    const sens = OPT(['Il se rapproche de la base : *f*_{R} &gt; *f*_{E}', 'Il s\'éloigne de la base : *f*_{R} &lt; *f*_{E}'], near ? 0 : 1);
+    const expr = OPT(['*v* = *c* × \\frac{|Δ*f*|}{*f*_{E}}', '*v* = *f*_{E} × \\frac{|Δ*f*|}{*c*}', '*v* = *c* × \\frac{*f*_{E}}{|Δ*f*|}', '*v* = \\frac{|Δ*f*|}{*c* × *f*_{E}}'], 0);
+    const verdict = near ? 'Le Galilée se rapproche : le rendez-vous peut être calé sur ce passage.' : 'Le Galilée s\'éloigne : le rendez-vous est reporté à son prochain passage.';
+    return {
+      story: T`Le vaisseau Galilée, en orbite autour de Mars, émet une balise radio de fréquence *f*_{E} = 437,100${NN}000 MHz. Depuis la tempête, le récepteur de la base ne se verrouille plus sur elle. Il capte la balise à la fréquence *f*_{R} = ${fRtxt}. Pour se verrouiller et caler le rendez-vous, il exige le sens du mouvement du Galilée et sa vitesse le long de la ligne de visée.`,
+      data: [T`Effet Doppler, avec *v* très petit devant *c* : *f*_{R} = *f*_{E} × (1 + \frac{*v*}{*c*}) si l'émetteur se rapproche du récepteur ; *f*_{R} = *f*_{E} × (1 − \frac{*v*}{*c*}) s'il s'en éloigne.`, T`*c* = 3,00 × 10^{8} m·s^{−1}.`],
+      steps: [
+        { kind: 'qcm', ask: T`Le Galilée se rapproche-t-il de la base ou s'en éloigne-t-il ?`, opts: sens,
+          why: T`Quand l'émetteur se rapproche, les fronts d'onde arrivent plus serrés : la fréquence reçue est plus grande que la fréquence émise. Comparez *f*_{R} = ${fRtxt} à *f*_{E}.`,
+          okmsg: T`*f*_{R} ${near ? '&gt;' : '&lt;'} *f*_{E} : le Galilée ${near ? 'se rapproche' : 's\'éloigne'}.` },
+        { kind: 'num', ask: T`Calculez l'écart de fréquence |Δ*f*| = |*f*_{R} − *f*_{E}|, en hertz.`, unit: 'Hz', ans: p.df, tolAbs: 5,
+          okmsg: T`|Δ*f*| = ${fx(p.df)} Hz, soit ${Q(p.df / 1e3, 3, 'kHz')}.` },
+        { kind: 'qcm', ask: T`Quelle expression donne la vitesse *v* du Galilée ?`, opts: expr,
+          why: T`D'après la relation donnée, |*f*_{R} − *f*_{E}| = *f*_{E} × \frac{*v*}{*c*}. On multiplie par *c* et on divise par *f*_{E}.`,
+          okmsg: T`|Δ*f*| = *f*_{E} × \frac{*v*}{*c*}, donc *v* = *c* × \frac{|Δ*f*|}{*f*_{E}}.` },
+        { kind: 'num', ask: T`Calculez la vitesse *v* du Galilée, en km·s^{−1}.`, unit: 'km·s^{−1}', ans: vk, tol: 0.02,
+          errs: [{ v: fE * p.df / c / 1e3, m: T`Vérifiez votre expression : la vitesse est proportionnelle à *c*, pas à *f*_{E}.` }, { v: c * fE / p.df / 1e3, m: T`Vous avez inversé le rapport : *v* = *c* × \frac{|Δ*f*|}{*f*_{E}}, et le décalage est très petit devant *f*_{E}.` }],
+          okmsg: T`*v* = ${Q(v, 3, 'm·s^{−1}')} = ${Q(vk, 3, 'km·s^{−1}')}. ${verdict}` }
       ],
-      errs: [],
-      sol: T`Δ*f* = *f*_{E} × \frac{*v*}{*c*} = \frac{437,10 × 10^{6} × ${n(p.v, 3)} × 10^{3}}{3,00 × 10^{8}} = ${Q(df, 3, 'Hz')} = ${Q(df / 1e3, 3, 'kHz')}. Le Galilée se rapproche : la fréquence reçue est plus grande que la fréquence émise.` };
-    const dfk = Math.round(df / 10) / 100, vv = dfk * 1e3 * c / f;
-    return { type: 'num', unit: 'km·s^{−1}', ans: vv / 1e3, tol: 0.015, data, keep, fig: { kind: 'svg', html: FIG.doppler },
-      story: T`Le vaisseau Galilée émet une balise radio de fréquence *f*_{E} = 437,10 MHz. Le récepteur de la base capte cette balise à une fréquence plus élevée : le décalage mesuré vaut Δ*f* = *f*_{R} − *f*_{E} = ${Q(dfk, 3, 'kHz')}. Pour caler le rendez-vous, le pupitre demande la vitesse à laquelle le Galilée se rapproche.`,
-      ask: T`Calculez la vitesse *v* du Galilée le long de la ligne de visée.`,
-      hints: [
-        T`D'après la relation donnée, Δ*f* = *f*_{E} × \frac{*v*}{*c*}, donc *v* = *c* × \frac{Δ*f*}{*f*_{E}}.`,
-        T`Travaillez en unités SI : Δ*f* = ${n(dfk, 3)} × 10^{3} Hz et *f*_{E} = 437,10 × 10^{6} Hz. Le résultat est en mètres par seconde : convertissez en kilomètres par seconde.`
+      guide: [
+        { kind: 'qcm', help: T`Un émetteur qui se rapproche « rattrape » les ondes qu'il vient d'émettre : elles arrivent plus serrées.`, ask: T`Quand un émetteur se rapproche du récepteur, comment est la fréquence reçue ?`, opts: OPT(['Plus grande que la fréquence émise', 'Plus petite que la fréquence émise', 'Égale à la fréquence émise'], 0) },
+        { kind: 'qcm', help: T`Comparez *f*_{R} = ${fRtxt} et *f*_{E} = 437,100${NN}000 MHz chiffre par chiffre.`, ask: T`Le Galilée se rapproche-t-il ou s'éloigne-t-il ?`, opts: sens },
+        { kind: 'num', help: T`Faites la soustraction en mégahertz, puis convertissez : 1 MHz = 10^{6} Hz.`, ask: T`Calculez l'écart |*f*_{R} − *f*_{E}|, en hertz.`, unit: 'Hz', ans: p.df, tolAbs: 5 },
+        { kind: 'num', help: T`La relation donne |Δ*f*| = *f*_{E} × \frac{*v*}{*c*}, donc *v* = *c* × \frac{|Δ*f*|}{*f*_{E}}, avec *f*_{E} = 437,10 × 10^{6} Hz.`, ask: T`Calculez la vitesse *v*, en m·s^{−1}.`, unit: 'm·s^{−1}', ans: v, tol: 0.02 },
+        { kind: 'num', help: T`1 km = 10^{3} m : divisez par 1 000.`, ask: T`Convertissez cette vitesse en km·s^{−1}.`, unit: 'km·s^{−1}', ans: vk, tol: 0.02 }
       ],
-      errs: [],
-      sol: T`*v* = *c* × \frac{Δ*f*}{*f*_{E}} = 3,00 × 10^{8} × \frac{${n(dfk, 3)} × 10^{3}}{437,10 × 10^{6}} = ${Q(vv, 3, 'm·s^{−1}')} = ${Q(vv / 1e3, 3, 'km·s^{−1}')}. La fréquence reçue est plus grande que la fréquence émise : le Galilée se rapproche.` };
+      hints: [T`Rapprochement : fréquence reçue plus grande que la fréquence émise ; éloignement : plus petite. Dans les deux cas, |*f*_{R} − *f*_{E}| = *f*_{E} × \frac{*v*}{*c*}.`,
+        T`Écrivez les deux fréquences en hertz avant de les soustraire, puis *v* = *c* × \frac{|Δ*f*|}{*f*_{E}}, et terminez par la conversion en km·s^{−1}.`],
+      sol: T`*f*_{R} = ${fRtxt} est ${near ? 'supérieure' : 'inférieure'} à *f*_{E} = 437,100${NN}000 MHz : le Galilée ${near ? 'se rapproche de' : 's\'éloigne de'} la base. Écart : |Δ*f*| = ${fx(p.df)} Hz. D'après la relation, |Δ*f*| = *f*_{E} × \frac{*v*}{*c*}, donc *v* = *c* × \frac{|Δ*f*|}{*f*_{E}} = 3,00 × 10^{8} × \frac{${fx(p.df)}}{437,10 × 10^{6}} = ${Q(v, 3, 'm·s^{−1}')} = ${Q(vk, 3, 'km·s^{−1}')}. ${verdict}`,
+      keep: T`Effet Doppler : la fréquence reçue est plus grande que la fréquence émise quand l'émetteur et le récepteur se rapprochent, plus petite quand ils s'éloignent. Pour *v* ≪ *c*, le décalage |Δ*f*| = *f*_{E} × \frac{*v*}{*c*} est proportionnel à la vitesse relative.` };
   } });
 
 PZ.push({ id: '2B', mod: 1, dev: 'Lidar', title: 'Une fibre dans le lidar', icon: 'diffraction', th: 'O', notion: 'Diffraction',
-  tip: 'Refaites la construction géométrique qui relie θ, la largeur de la tache centrale et la distance à l\'écran.',
+  src: 'Adapté du bac 2022 Métropole (septembre), jour 1, exercice C « Contrôle de la largeur d\'un fil de suture » (Q1 à Q3 et Q6 : influence du diamètre, relation géométrique, expression de la largeur de la tache, mesure d\'un diamètre).',
+  tip: 'Refaites la construction géométrique qui relie θ, la largeur de la tache centrale et la distance à l\'écran, puis isolez le diamètre de l\'obstacle.',
   vars: [{ lam: 532, D: 1.50, L: 16.0 }, { lam: 650, D: 2.00, L: 40.0 }, { lam: 532, D: 2.00, L: 26.6 }],
   make(p) {
-    const th = p.L * 1e-3 / (2 * p.D), a = p.lam * 1e-9 / th, ans = a * 1e6;
-    return { type: 'num', unit: 'µm', ans, tol: 0.02,
-      story: T`Une fibre arrachée à une combinaison s'est coincée dans l'optique du lidar qui surveille la tempête. Pour choisir la bonne pince, il faut connaître son diamètre *a* sans la toucher. On l'éclaire avec le laser du lidar, de longueur d'onde λ = ${p.lam} nm. Sur un écran placé à la distance *D* = ${Q(p.D, 3, 'm')}, la tache centrale de diffraction a une largeur *L* = ${Q(p.L, 3, 'mm')}.`,
-      data: [T`Une fibre de diamètre *a* diffracte comme une fente de largeur *a*. Angle caractéristique de diffraction : θ = \frac{λ}{*a*}, avec θ petit, en radians.`],
+    const Lm = p.L * 1e-3, th = Lm / (2 * p.D), a = p.lam * 1e-9 / th, ans = a * 1e6;
+    return {
+      story: T`Une fibre arrachée à une combinaison s'est coincée dans l'optique du lidar qui surveille la tempête. Pour choisir la bonne pince, il faut connaître son diamètre *a* sans la toucher. On l'éclaire avec le laser du lidar, de longueur d'onde λ = ${p.lam} nm. Sur un écran placé à la distance *D* = ${Q(p.D, 3, 'm')} de la fibre, la tache centrale de diffraction a une largeur *L* = ${Q(p.L, 3, 'mm')}.`,
+      data: [T`Une fibre de diamètre *a* diffracte comme une fente de largeur *a*. Angle caractéristique de diffraction (demi-angle de la tache centrale) : θ = \frac{λ}{*a*}, en radians.`, T`Pour les angles petits devant 1 rad : tan θ ≈ θ, en radians.`],
       fig: { kind: 'svg', html: FIG.diffraction },
-      ask: T`Calculez le diamètre *a* de la fibre.`,
-      hints: [
-        T`Sur l'écran, la tache centrale s'étend de part et d'autre de l'axe : sa demi-largeur vaut \frac{*L*}{2}, donc tan θ ≈ θ = \frac{*L*}{2 *D*}.`,
-        T`\frac{λ}{*a*} = \frac{*L*}{2 *D*}, donc *a* = \frac{2 λ *D*}{*L*}, avec toutes les longueurs en mètres.`
+      steps: [
+        { kind: 'qcm', ask: T`Si la fibre était plus fine, comment serait la tache centrale de diffraction ?`, opts: OPT(['Plus large, car θ augmente quand *a* diminue', 'Moins large, car θ diminue quand *a* diminue', 'Identique, car θ ne dépend que de λ'], 0),
+          why: T`θ = \frac{λ}{*a*} : l'angle est inversement proportionnel au diamètre. La diffraction est d'autant plus marquée que l'obstacle est fin.`,
+          okmsg: T`θ = \frac{λ}{*a*} : plus l'obstacle est fin, plus la diffraction est marquée.` },
+        { kind: 'qcm', ask: T`D'après le schéma, quelle relation lie θ, *L* et *D* ?`, opts: OPT(['θ = \\frac{*L*}{2*D*}', 'θ = \\frac{*L*}{*D*}', 'θ = \\frac{2*L*}{*D*}', 'θ = \\frac{*D*}{*L*}'], 0),
+          why: T`θ est l'angle entre l'axe et la première extinction. Dans le triangle rectangle, le côté opposé est la demi-largeur \frac{*L*}{2} et le côté adjacent est *D* : tan θ = \frac{*L*}{2*D*} ≈ θ.`,
+          okmsg: T`tan θ = \frac{*L*/2}{*D*} ≈ θ, d'où θ = \frac{*L*}{2*D*}.` },
+        { kind: 'qcm', ask: T`Quelle est l'expression du diamètre *a* de la fibre ?`, opts: OPT(['*a* = \\frac{2λ*D*}{*L*}', '*a* = \\frac{λ*D*}{*L*}', '*a* = \\frac{*L*}{2λ*D*}', '*a* = \\frac{2λ*L*}{*D*}'], 0),
+          why: T`On égale les deux expressions de θ : \frac{λ}{*a*} = \frac{*L*}{2*D*}, puis on isole *a*.`,
+          okmsg: T`\frac{λ}{*a*} = \frac{*L*}{2*D*}, donc *a* = \frac{2λ*D*}{*L*}.` },
+        { kind: 'num', ask: T`Calculez le diamètre *a* de la fibre, en micromètres.`, unit: 'µm', ans, tol: 0.02,
+          errs: [{ v: ans / 2, m: T`La tache centrale s'étend des deux côtés de l'axe : θ = \frac{*L*}{2*D*}, et non \frac{*L*}{*D*}.` }, { v: ans * 2, m: T`θ = \frac{*L*}{2*D*} : vous avez divisé deux fois par 2.` }],
+          okmsg: T`*a* = \frac{2 × ${sci(p.lam * 1e-9, 3)} × ${n(p.D, 3)}}{${sci(Lm, 3)}} = ${Q(ans, 3, 'µm')}.` }
       ],
-      errs: [{ v: ans / 2, m: T`La tache centrale s'étend des deux côtés de l'axe : θ = \frac{*L*}{2 *D*}, et non \frac{*L*}{*D*}.` }],
-      sol: T`θ = \frac{*L*}{2 *D*} = \frac{${sci(p.L * 1e-3, 3)}}{2 × ${n(p.D, 3)}} = ${Q(th, 3, 'rad')}. Or θ = \frac{λ}{*a*}, donc *a* = \frac{λ}{θ} = \frac{${sci(p.lam * 1e-9, 3)}}{${sci(th, 3)}} = ${Q(a, 3, 'm')} = ${Q(ans, 3, 'µm')}.`,
-      keep: T`Diffraction par une fente ou un fil de largeur *a* : θ = \frac{λ}{*a*}. Plus l'obstacle est fin, plus la tache centrale est large.` };
+      guide: [
+        { kind: 'qcm', help: T`Sur le schéma, θ est l'angle entre l'axe du faisceau et la direction de la première extinction, au bord de la tache centrale.`, ask: T`Quelle longueur de l'écran correspond à l'angle θ ?`, opts: OPT(['La demi-largeur \\frac{*L*}{2} de la tache centrale', 'La largeur *L* de la tache centrale', 'La distance *D* entre la fibre et l\'écran'], 0) },
+        { kind: 'num', help: T`*L* = ${n(p.L, 3)} mm = ${n(p.L, 3)} × 10^{−3} m, puis divisez par 2.`, ask: T`Calculez la demi-largeur \frac{*L*}{2} de la tache, en mètres.`, unit: 'm', ans: Lm / 2, tol: 0.01 },
+        { kind: 'num', help: T`tan θ = \frac{côté opposé}{côté adjacent} = \frac{*L*/2}{*D*}, et tan θ ≈ θ pour un petit angle.`, ask: T`Calculez l'angle θ, en radians.`, unit: 'rad', ans: th, tol: 0.015 },
+        { kind: 'num', help: T`θ = \frac{λ}{*a*}, donc *a* = \frac{λ}{θ}, avec λ = ${p.lam} × 10^{−9} m.`, ask: T`Calculez le diamètre *a*, en mètres.`, unit: 'm', ans: a, tol: 0.02 },
+        { kind: 'num', help: T`1 µm = 10^{−6} m : multipliez par 10^{6}.`, ask: T`Convertissez *a* en micromètres.`, unit: 'µm', ans, tol: 0.02 }
+      ],
+      hints: [T`Deux relations donnent θ : θ = \frac{λ}{*a*} (diffraction) et tan θ ≈ θ = \frac{*L*}{2*D*} (géométrie, avec la demi-largeur de la tache).`,
+        T`*a* = \frac{2λ*D*}{*L*}, avec toutes les longueurs en mètres, puis conversion en micromètres.`],
+      sol: T`θ = \frac{λ}{*a*} : plus la fibre est fine, plus θ est grand et plus la tache centrale est large. Géométrie : tan θ = \frac{*L*/2}{*D*} ≈ θ, donc θ = \frac{*L*}{2*D*} = \frac{${sci(Lm, 3)}}{2 × ${n(p.D, 3)}} = ${Q(th, 3, 'rad')}. En égalant : *a* = \frac{2λ*D*}{*L*} = \frac{λ}{θ} = \frac{${sci(p.lam * 1e-9, 3)}}{${sci(th, 3)}} = ${Q(a, 3, 'm')} = ${Q(ans, 3, 'µm')}.`,
+      keep: T`Diffraction par une fente ou un fil de largeur *a* : θ = \frac{λ}{*a*}. Sur un écran à la distance *D*, la tache centrale a une largeur *L* = \frac{2λ*D*}{*a*}. Plus l'obstacle est fin, plus la tache est large.` };
   } });
 
 PZ.push({ id: '2C', mod: 1, dev: 'Antenne de secours', title: 'Écart des deux fentes', icon: 'interf', th: 'O', notion: 'Interférences',
+  src: 'Adapté du bac 2022 Asie, jour 1, exercice C « L\'expérience des trous d\'Young » (Q4 à Q7 : position des franges brillantes, expression de l\'interfrange, mesure précise de l\'interfrange, exploitation).',
   tip: 'Revoyez les conditions d\'interférences constructives et destructives, et la mesure d\'un interfrange sur plusieurs franges.',
   vars: [{ lam: 632.8, D: 2.00, N: 10, d: 25.3 }, { lam: 532, D: 1.50, N: 8, d: 21.3 }, { lam: 650, D: 2.50, N: 10, d: 40.6 }],
   make(p) {
-    const i = p.d / p.N * 1e-3, b = p.lam * 1e-9 * p.D / i, ans = b * 1e3, lam = fx(p.lam, p.lam % 1 ? 1 : 0);
-    return { type: 'num', unit: 'mm', ans, tol: 0.02,
-      story: T`L'antenne de secours combine les signaux de deux capteurs à travers un masque percé de deux fentes fines et parallèles. Les rafales l'ont peut-être déformé. Pour contrôler l'écart *b* entre les fentes, on éclaire le masque avec un laser de longueur d'onde λ = ${lam} nm et on observe les franges d'interférences sur un écran placé à *D* = ${Q(p.D, 3, 'm')} : ${p.N} interfranges mesurent ${Q(p.d, 3, 'mm')}.`,
-      data: [T`Interfrange : *i* = \frac{λ *D*}{*b*}.`],
+    const im = p.d / p.N, i = im * 1e-3, b = p.lam * 1e-9 * p.D / i, ans = b * 1e3, lam = fx(p.lam, p.lam % 1 ? 1 : 0);
+    return {
+      story: T`L'antenne de secours combine les signaux de deux capteurs à travers un masque percé de deux fentes fines et parallèles. Les rafales l'ont peut-être déformé. Pour contrôler l'écart *b* entre les fentes, on éclaire le masque avec un laser de longueur d'onde λ = ${lam} nm et on observe les franges d'interférences sur un écran placé à *D* = ${Q(p.D, 3, 'm')} du masque (figure ci-dessous).`,
+      data: [T`En un point de l'écran d'abscisse *x*, la différence de chemin entre les deux ondes vaut δ = \frac{*b* × *x*}{*D*}.`, T`Interférences constructives : δ = *k*λ ; destructives : δ = (*k* + \frac{1}{2})λ, avec *k* entier.`],
       fig: { kind: 'svg', html: FIG.fringes(p.N, fx(p.d, 1)) },
-      ask: T`Calculez l'écart *b* entre les deux fentes.`,
-      hints: [
-        T`L'interfrange *i* est la distance entre deux franges brillantes voisines. Mesurer plusieurs interfranges à la fois réduit l'incertitude : *i* = \frac{${n(p.d, 3)}}{${p.N}} mm.`,
-        T`*b* = \frac{λ *D*}{*i*}, avec toutes les longueurs en mètres.`
+      steps: [
+        { kind: 'qcm', ask: T`Au centre d'une frange brillante, que vaut la différence de chemin δ ?`, opts: OPT(['δ = *k*λ, avec *k* entier', 'δ = (*k* + \\frac{1}{2})λ, avec *k* entier', 'δ = 0 uniquement', 'δ = \\frac{λ}{2}'], 0),
+          why: T`Une frange brillante correspond à des interférences constructives : les deux ondes arrivent en phase, avec un décalage d'un nombre entier de longueurs d'onde.`,
+          okmsg: T`Frange brillante : interférences constructives, δ = *k*λ.` },
+        { kind: 'qcm', ask: T`On en déduit la position des franges brillantes, *x*_{k} = \frac{*k*λ*D*}{*b*}. Quelle est l'expression de l'interfrange *i* ?`, opts: OPT(['*i* = \\frac{λ*D*}{*b*}', '*i* = \\frac{*b**D*}{λ}', '*i* = \\frac{λ*b*}{*D*}', '*i* = \\frac{λ}{*b**D*}'], 0),
+          why: T`L'interfrange est la distance entre deux franges brillantes consécutives : *i* = *x*_{k+1} − *x*_{k} = \frac{(*k* + 1)λ*D*}{*b*} − \frac{*k*λ*D*}{*b*}.`,
+          okmsg: T`*i* = *x*_{k+1} − *x*_{k} = \frac{λ*D*}{*b*}.` },
+        { kind: 'num', ask: T`À l'aide de la figure, déterminez la valeur de l'interfrange *i* le plus précisément possible.`, unit: 'mm', ans: im, tol: 0.02,
+          errs: [{ v: p.d / (p.N + 1), m: T`Comptez les intervalles entre franges brillantes, pas les franges : il y a une frange de plus que d'interfranges.` }, { v: p.d, m: T`${n(p.d, 3)} mm couvre plusieurs interfranges : divisez par leur nombre.` }],
+          okmsg: T`${p.N} interfranges mesurent ${Q(p.d, 3, 'mm')}, donc *i* = ${Q(im, 3, 'mm')}. Mesurer sur plusieurs interfranges rend la mesure plus précise.` },
+        { kind: 'num', ask: T`Calculez l'écart *b* entre les deux fentes, en millimètres.`, unit: 'mm', ans, tol: 0.02,
+          errs: [{ v: ans / p.N, m: T`${n(p.d, 3)} mm est la longueur de ${p.N} interfranges : utilisez la valeur de *i*.` }, { v: p.lam * 1e-9 * p.D / (p.d / (p.N + 1) * 1e-3) * 1e3, m: T`Votre interfrange est faux : il y a ${p.N} intervalles entre les ${p.N + 1} franges brillantes.` }],
+          okmsg: T`*b* = \frac{λ*D*}{*i*} = ${Q(b, 3, 'm')} = ${Q(ans, 3, 'mm')}.` }
       ],
-      errs: [{ v: ans / p.N, m: T`${n(p.d, 3)} mm est la longueur de ${p.N} interfranges : commencez par calculer *i*.` }],
-      sol: T`*i* = \frac{${n(p.d, 3)}}{${p.N}} = ${Q(p.d / p.N, 3, 'mm')} = ${Q(i, 3, 'm')}. Donc *b* = \frac{λ *D*}{*i*} = \frac{${sci(p.lam * 1e-9, 3)} × ${n(p.D, 3)}}{${sci(i, 3)}} = ${Q(b, 3, 'm')} = ${Q(ans, 3, 'mm')}.`,
-      keep: T`Interférences de deux ondes cohérentes : interfrange *i* = \frac{λ *D*}{*b*}. Les franges sont brillantes là où la différence de marche vaut *k*λ, sombres là où elle vaut (*k* + ½)λ.` };
+      guide: [
+        { kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Qu'appelle-t-on l'interfrange *i* ?`, opts: OPT(['La distance entre les centres de deux franges brillantes consécutives', 'La largeur de l\'ensemble des franges', 'La distance entre les deux fentes', 'La distance entre le masque et l\'écran'], 0) },
+        { kind: 'num', help: T`Sur la figure, comptez toutes les bandes brillantes, de la première à la dernière.`, ask: T`Combien de franges brillantes voyez-vous sur la figure ?`, unit: '', ans: p.N + 1, tolAbs: 0.4 },
+        { kind: 'num', help: T`Entre ${p.N + 1} franges brillantes, il y a ${p.N} intervalles : *i* = \frac{${n(p.d, 3)}}{${p.N}} mm.`, ask: T`Calculez l'interfrange *i*, en millimètres.`, unit: 'mm', ans: im, tol: 0.02 },
+        { kind: 'num', help: T`1 mm = 10^{−3} m.`, ask: T`Convertissez *i* en mètres.`, unit: 'm', ans: i, tol: 0.02 },
+        { kind: 'num', help: T`*i* = \frac{λ*D*}{*b*}, donc *b* = \frac{λ*D*}{*i*}, avec λ = ${lam} × 10^{−9} m.`, ask: T`Calculez l'écart *b* entre les fentes, en mètres.`, unit: 'm', ans: b, tol: 0.02 },
+        { kind: 'num', help: T`Multipliez par 10^{3}.`, ask: T`Convertissez *b* en millimètres.`, unit: 'mm', ans, tol: 0.02 }
+      ],
+      hints: [T`Frange brillante : δ = *k*λ. L'interfrange *i* est la distance entre deux franges brillantes consécutives : *i* = \frac{λ*D*}{*b*}.`,
+        T`Sur la figure, *N* + 1 franges brillantes délimitent *N* interfranges : divisez la longueur mesurée par le nombre d'intervalles. Puis *b* = \frac{λ*D*}{*i*}, en mètres.`],
+      sol: T`Au centre d'une frange brillante, les interférences sont constructives : δ = *k*λ, d'où *x*_{k} = \frac{*k*λ*D*}{*b*} et *i* = *x*_{k+1} − *x*_{k} = \frac{λ*D*}{*b*}. Sur la figure, ${p.N + 1} franges brillantes délimitent ${p.N} interfranges sur ${Q(p.d, 3, 'mm')} : *i* = \frac{${n(p.d, 3)}}{${p.N}} = ${Q(im, 3, 'mm')} = ${Q(i, 3, 'm')}. Donc *b* = \frac{λ*D*}{*i*} = \frac{${sci(p.lam * 1e-9, 3)} × ${n(p.D, 3)}}{${sci(i, 3)}} = ${Q(b, 3, 'm')} = ${Q(ans, 3, 'mm')}.`,
+      keep: T`Interférences de deux ondes cohérentes : franges brillantes pour δ = *k*λ, sombres pour δ = (*k* + ½)λ. Interfrange *i* = \frac{λ*D*}{*b*}. On mesure *i* sur plusieurs interfranges pour gagner en précision.` };
   } });
 
 PZ.push({ id: '2D', mod: 1, dev: 'Lunette de visée', title: 'Phobos dans la lunette', icon: 'lunette', th: 'O', notion: 'Lunette astronomique',
-  tip: 'Refaites le schéma de la lunette afocale avec la marche d\'un faisceau, puis retrouve le grossissement à partir des angles.',
+  src: 'Adapté du bac 2024 Polynésie, jour 1, exercice 3 « Une jeune astronome » (Q1, Q5, Q7 et Q8 : lunette afocale, grossissement, diamètre apparent à l\'œil nu puis dans la lunette).',
+  tip: 'Refaites le schéma de la lunette afocale avec la marche d\'un faisceau, puis retrouvez le grossissement à partir des angles.',
   vars: [{ f1: 1200, f2: 25 }, { f1: 900, f2: 20 }, { f1: 1000, f2: 40 }],
   make(p) {
     const th = 22 / 6000, G = p.f1 / p.f2, thp = G * th, ans = thp * 180 / Math.PI;
-    return { type: 'num', unit: '°', ans, tol: 0.02,
-      story: T`Pour vérifier que l'optique de visée n'a pas bougé pendant les rafales, on pointe la lunette afocale de la base sur Phobos, la plus grosse lune de Mars. Phobos mesure 22 km de diamètre et passe en ce moment à 6 000 km de la base. La lunette est formée d'un objectif de distance focale *f*′_{1} = ${fx(p.f1)} mm et d'un oculaire de distance focale *f*′_{2} = ${p.f2} mm.`,
-      data: [T`Pour les petits angles, tan θ ≈ θ, en radians. 180° = π rad.`],
-      ask: T`Sous quel angle θ′ voit-on Phobos dans la lunette ? Réponse en degrés.`,
-      hints: [
-        T`À l'œil nu, Phobos est vu sous l'angle θ ≈ \frac{diamètre}{distance}, en radians. Grossissement d'une lunette afocale : *G* = \frac{θ′}{θ} = \frac{*f*′_{1}}{*f*′_{2}}.`,
-        T`θ = \frac{22}{6 000} rad et *G* = \frac{${fx(p.f1)}}{${p.f2}}, donc θ′ = *G* × θ. Terminez par la conversion en degrés.`
+    const afo = OPT(['Le foyer image de l\'objectif est confondu avec le foyer objet de l\'oculaire', 'Le foyer objet de l\'objectif est confondu avec le foyer image de l\'oculaire', 'L\'objectif et l\'oculaire ont la même distance focale', 'L\'image finale se forme à 25 cm de l\'œil'], 0);
+    return {
+      story: T`Pour vérifier que l'optique de visée n'a pas bougé pendant les rafales, on pointe la lunette afocale de la base sur Phobos, la plus grosse lune de Mars. Phobos mesure 22 km de diamètre et passe en ce moment à 6${NN}000 km de la base. La lunette est formée d'un objectif de distance focale *f*′_{1} = ${fx(p.f1)} mm et d'un oculaire de distance focale *f*′_{2} = ${p.f2} mm. L'ordinateur de visée attend l'angle sous lequel Phobos doit apparaître dans la lunette.`,
+      data: [T`Grossissement d'une lunette : *G* = \frac{θ′}{θ}, où θ est le diamètre apparent de l'objet à l'œil nu et θ′ celui de son image dans la lunette.`, T`Pour les petits angles, tan θ ≈ θ, en radians. 180° = π rad.`],
+      steps: [
+        { kind: 'qcm', ask: T`Que signifie « afocale » pour cette lunette ?`, opts: afo,
+          why: T`Dans une lunette afocale, *F*′_{1} et *F*_{2} sont confondus : un objet à l'infini donne une image finale à l'infini, observée sans fatigue par un œil normal.`,
+          okmsg: T`*F*′_{1} = *F*_{2} : d'un objet à l'infini, la lunette donne une image à l'infini.` },
+        { kind: 'num', ask: T`On montre que *G* = \frac{*f*′_{1}}{*f*′_{2}}. Calculez le grossissement de la lunette.`, unit: '', ans: G, tol: 0.01,
+          errs: [{ v: p.f2 / p.f1, m: T`Vous avez inversé le rapport : le grossissement d'une lunette est supérieur à 1.` }],
+          okmsg: T`*G* = \frac{${fx(p.f1)}}{${p.f2}} = ${n(G, 3)}.` },
+        { kind: 'num', ask: T`Calculez le diamètre apparent θ de Phobos à l'œil nu, en radians.`, unit: 'rad', ans: th, tol: 0.015,
+          errs: [{ v: th * 180 / Math.PI, m: T`Votre valeur est en degrés : la réponse est attendue en radians.` }, { v: 6000 / 22, m: T`Vous avez inversé le rapport : tan θ = \frac{diamètre}{distance}.` }],
+          okmsg: T`θ ≈ \frac{22}{6${NN}000} = ${Q(th, 3, 'rad')}.` },
+        { kind: 'num', ask: T`Sous quel angle θ′ voit-on Phobos dans la lunette ? Réponse en degrés.`, unit: '°', ans, tol: 0.02,
+          errs: [
+            { v: thp, m: T`Votre valeur est en radians : convertissez en degrés, en multipliant par \frac{180}{π}.` },
+            { v: th * 180 / Math.PI, m: T`C'est l'angle sous lequel on voit Phobos à l'œil nu. Dans la lunette, il est multiplié par le grossissement.` },
+            { v: th / G * 180 / Math.PI, m: T`θ′ = *G* × θ : l'angle est multiplié par le grossissement, pas divisé.` }
+          ],
+          okmsg: T`θ′ = *G* × θ = ${Q(thp, 3, 'rad')} = ${n(ans, 3)}°.` }
       ],
-      errs: [
-        { v: thp, m: T`Votre valeur est en radians : convertissez en degrés, en multipliant par \frac{180}{π}.` },
-        { v: th * 180 / Math.PI, m: T`C'est l'angle sous lequel on voit Phobos à l'œil nu. Dans la lunette, il est multiplié par le grossissement.` },
-        { v: G, m: T`C'est le grossissement *G*. Il reste à calculer θ′ = *G* × θ.` },
-        { v: th / G * 180 / Math.PI, m: T`Vous avez inversé le grossissement : *G* = \frac{*f*′_{1}}{*f*′_{2}} est supérieur à 1.` }
+      guide: [
+        { kind: 'qcm', help: T`Une lunette afocale donne d'un objet à l'infini une image à l'infini : pour cela, deux foyers doivent coïncider.`, ask: T`Quelle condition rend la lunette afocale ?`, opts: afo },
+        { kind: 'num', help: T`Pour un petit angle, θ ≈ tan θ = \frac{diamètre}{distance}, les deux longueurs dans la même unité.`, ask: T`Calculez le diamètre apparent θ de Phobos à l'œil nu, en radians.`, unit: 'rad', ans: th, tol: 0.015 },
+        { kind: 'num', help: T`*G* = \frac{*f*′_{1}}{*f*′_{2}} = \frac{${fx(p.f1)}}{${p.f2}}.`, ask: T`Calculez le grossissement *G*.`, unit: '', ans: G, tol: 0.01 },
+        { kind: 'num', help: T`*G* = \frac{θ′}{θ}, donc θ′ = *G* × θ.`, ask: T`Calculez θ′, en radians.`, unit: 'rad', ans: thp, tol: 0.02 },
+        { kind: 'num', help: T`Pour passer des radians aux degrés, multipliez par \frac{180}{π}.`, ask: T`Convertissez θ′ en degrés.`, unit: '°', ans, tol: 0.02 }
       ],
-      sol: T`À l'œil nu : θ = \frac{22}{6 000} = ${Q(th, 3, 'rad')}. Grossissement : *G* = \frac{*f*′_{1}}{*f*′_{2}} = \frac{${fx(p.f1)}}{${p.f2}} = ${n(G, 2)}. Dans la lunette : θ′ = *G* × θ = ${Q(thp, 3, 'rad')} = ${n(ans, 3)}°. C'est ${n(ans / 0.5, 2)} fois le diamètre apparent de la Lune vue de la Terre à l'œil nu.`,
-      keep: T`Lunette afocale : le foyer image de l'objectif coïncide avec le foyer objet de l'oculaire. Grossissement : *G* = \frac{θ′}{θ} = \frac{*f*′_{1}}{*f*′_{2}}.` };
+      hints: [T`À l'œil nu, θ ≈ \frac{diamètre}{distance}, en radians. Lunette afocale : *G* = \frac{θ′}{θ} = \frac{*f*′_{1}}{*f*′_{2}}.`,
+        T`θ = \frac{22}{6${NN}000} rad et *G* = \frac{${fx(p.f1)}}{${p.f2}}, donc θ′ = *G* × θ. Terminez par la conversion en degrés.`],
+      sol: T`La lunette est afocale : le foyer image *F*′_{1} de l'objectif est confondu avec le foyer objet *F*_{2} de l'oculaire. Grossissement : *G* = \frac{*f*′_{1}}{*f*′_{2}} = \frac{${fx(p.f1)}}{${p.f2}} = ${n(G, 3)}. À l'œil nu : θ ≈ \frac{22}{6${NN}000} = ${Q(th, 3, 'rad')}. Dans la lunette : θ′ = *G* × θ = ${Q(thp, 3, 'rad')} = ${n(ans, 3)}°. C'est ${n(ans / 0.5, 2)} fois le diamètre apparent de la Lune vue de la Terre à l'œil nu.`,
+      keep: T`Lunette afocale : le foyer image de l'objectif coïncide avec le foyer objet de l'oculaire ; un objet à l'infini donne une image à l'infini. Grossissement : *G* = \frac{θ′}{θ} = \frac{*f*′_{1}}{*f*′_{2}}.` };
   } });
 
 PZ.push({ id: '2E', mod: 1, dev: 'Sirène', title: 'Sirène d\'évacuation', icon: 'siren', th: 'O', notion: 'Niveau d\'intensité sonore',
-  tip: 'Entraînez-vous à passer du niveau à l\'intensité et de l\'intensité au niveau, puis à traiter l\'atténuation avec la distance.',
-  vars: [{ L1: 100, d: 8.0 }, { L1: 110, d: 5.0 }, { L1: 96, d: 4.0 }],
+  src: 'Adapté du bac 2022 Polynésie, jour 2, exercice C « Nos oreilles on y tient ! » (Q2, Q3, Q7 et Q8 : expression et calcul de l\'atténuation géométrique, atténuation par absorption, comparaison au seuil de 85 dB).',
+  tip: 'Entraînez-vous à établir l\'atténuation géométrique (20 log du rapport des distances), puis à cumuler atténuation géométrique et atténuation par absorption.',
+  vars: [{ L1: 100, d: 8.0, Ab: 6 }, { L1: 110, d: 5.0, Ab: 9 }, { L1: 96, d: 4.0, Ab: 4 }],
   make(p) {
-    const ans = p.L1 - 20 * Math.log10(p.d), I1 = 1e-12 * Math.pow(10, p.L1 / 10), I2 = I1 / (p.d * p.d), ok = ans <= 85;
-    return { type: 'num', unit: 'dB', ans, tolAbs: 0.3,
-      story: T`La sirène d'évacuation doit rester audible sans blesser : au poste de repos de l'habitat, le niveau d'intensité sonore ne doit pas dépasser 85 dB. La sirène est assimilée à une source ponctuelle qui émet de la même façon dans toutes les directions. À 1,0 m, elle produit un niveau *L*_{1} = ${p.L1} dB. Le poste de repos se trouve à ${Q(p.d, 2, 'm')} de la sirène.`,
-      data: [T`*L* = 10 log(\frac{*I*}{*I*_{0}}), avec *I*_{0} = 1,0 × 10^{−12} W·m^{−2}.`, T`Source ponctuelle de puissance *P*, sans absorption : *I* = \frac{*P*}{4π *d*^{2}}.`],
-      ask: T`Calculez le niveau d'intensité sonore *L*_{2} au poste de repos.`,
-      hints: [
-        T`L'intensité sonore *I* est inversement proportionnelle au carré de la distance : quand la distance est multipliée par *k*, l'intensité est divisée par *k*^{2}.`,
-        T`*L*_{2} = 10 log(\frac{*I*_{2}}{*I*_{0}}) avec *I*_{2} = \frac{*I*_{1}}{*k*^{2}}, soit *L*_{2} = *L*_{1} − 20 log *k*, avec *k* = ${n(p.d, 2)}.`
+    const Ag = 20 * Math.log10(p.d), Lsans = p.L1 - Ag, ans = Lsans - p.Ab, ok = ans <= 85;
+    const absO = OPT(['Une atténuation par absorption', 'Une atténuation géométrique'], 0);
+    const verdict = ok ? 'Le seuil de 85 dB est respecté : la sirène est validée.' : 'Le seuil de 85 dB est dépassé : le pupitre réduit automatiquement la puissance de la sirène.';
+    return {
+      story: T`La sirène d'évacuation doit rester audible sans blesser : au poste de repos de l'habitat, le niveau d'intensité sonore ne doit pas dépasser 85${NN}dB. La sirène est assimilée à une source ponctuelle qui émet de la même façon dans toutes les directions. À *d*_{1} = 1,0${NN}m, elle produit un niveau *L*_{1} = ${p.L1}${NN}dB. Le poste de repos se trouve à *d*_{2} = ${Q(p.d, 2, 'm')} de la sirène, derrière une cloison qui atténue le son de ${p.Ab}${NN}dB.`,
+      data: [T`*L* = 10 log(\frac{*I*}{*I*_{0}}), avec *I*_{0} = 1,0 × 10^{−12} W·m^{−2}.`, T`Source ponctuelle de puissance *P*, sans absorption : *I* = \frac{*P*}{4π*d*^{2}}.`, T`Atténuation entre deux points : *A* = *L*_{1} − *L*_{2}, en décibels.`],
+      steps: [
+        { kind: 'qcm', ask: T`Quelle est l'expression de l'atténuation géométrique *A*_{géo} = *L*_{1} − *L*_{2} entre les distances *d*_{1} et *d*_{2} ?`, opts: OPT(['*A*_{géo} = 20 log(\\frac{*d*_{2}}{*d*_{1}})', '*A*_{géo} = 10 log(\\frac{*d*_{2}}{*d*_{1}})', '*A*_{géo} = 20 log(\\frac{*d*_{1}}{*d*_{2}})', '*A*_{géo} = \\frac{*d*_{2}^{2}}{*d*_{1}^{2}}'], 0),
+          why: T`*L*_{1} − *L*_{2} = 10 log(\frac{*I*_{1}}{*I*_{2}}) = 10 log(\frac{*d*_{2}^{2}}{*d*_{1}^{2}}) = 20 log(\frac{*d*_{2}}{*d*_{1}}).`,
+          okmsg: T`*A*_{géo} = 10 log(\frac{*I*_{1}}{*I*_{2}}) = 10 log(\frac{*d*_{2}^{2}}{*d*_{1}^{2}}) = 20 log(\frac{*d*_{2}}{*d*_{1}}).` },
+        { kind: 'num', ask: T`Calculez l'atténuation géométrique *A*_{géo} entre la sirène (à 1,0 m) et le poste de repos.`, unit: 'dB', ans: Ag, tolAbs: 0.3,
+          errs: [{ v: 10 * Math.log10(p.d), tolAbs: 0.3, m: T`L'intensité est divisée par *d*^{2}, pas par *d* : le facteur devant le logarithme est 20, pas 10.` }, { v: p.d * p.d, tolAbs: 0.5, m: T`Les décibels sont une échelle logarithmique : prenez 20 log(\frac{*d*_{2}}{*d*_{1}}).` }],
+          okmsg: T`*A*_{géo} = 20 log(${n(p.d, 2)}) = ${Q(Ag, 3, 'dB')}.` },
+        { kind: 'qcm', ask: T`De quel type est l'atténuation due à la cloison ?`, opts: absO,
+          why: T`La cloison absorbe une partie de l'énergie sonore : c'est une atténuation par absorption. L'atténuation géométrique vient seulement de la répartition de la puissance sur une sphère de plus en plus grande.`,
+          okmsg: T`La cloison absorbe de l'énergie : atténuation par absorption, qui s'ajoute à l'atténuation géométrique.` },
+        { kind: 'num', ask: T`Calculez le niveau d'intensité sonore *L*_{2} au poste de repos.`, unit: 'dB', ans, tolAbs: 0.3,
+          errs: [
+            { v: Lsans, tolAbs: 0.3, m: T`Vous avez oublié la cloison : son atténuation de ${p.Ab} dB s'ajoute à l'atténuation géométrique.` },
+            { v: p.L1 - 10 * Math.log10(p.d) - p.Ab, tolAbs: 0.3, m: T`L'intensité est divisée par *d*^{2}, pas par *d* : l'atténuation géométrique vaut 20 log(\frac{*d*_{2}}{*d*_{1}}).` },
+            { v: Lsans + p.Ab, tolAbs: 0.3, m: T`Une atténuation fait baisser le niveau : on retranche les ${p.Ab} dB de la cloison.` }
+          ],
+          okmsg: T`*L*_{2} = ${p.L1} − ${n(Ag, 3)} − ${p.Ab} = ${Q(ans, 3, 'dB')}. ${verdict}` }
       ],
-      errs: [
-        { v: p.L1 - 10 * Math.log10(p.d), tolAbs: 0.3, m: T`L'intensité est divisée par *d*^{2}, pas par *d* : le niveau baisse de 20 log *k*, pas de 10 log *k*.` },
-        { v: p.L1 / p.d, m: T`Les niveaux en décibels ne se divisent pas : repassez par l'intensité sonore *I*.` },
-        { v: p.L1 / (p.d * p.d), m: T`Les niveaux en décibels ne se divisent pas : repassez par l'intensité sonore *I*.` }
+      guide: [
+        { kind: 'qcm', help: T`*I* = \frac{*P*}{4π*d*^{2}} : l'intensité est inversement proportionnelle au carré de la distance.`, ask: T`Si la distance à la sirène est multipliée par *k*, l'intensité sonore est…`, opts: OPT(['divisée par *k*^{2}', 'divisée par *k*', 'multipliée par *k*', 'inchangée'], 0) },
+        { kind: 'num', help: T`Le niveau *L*_{1} est mesuré à 1,0 m, le poste de repos est à ${n(p.d, 2)} m.`, ask: T`Par combien la distance est-elle multipliée entre *d*_{1} et *d*_{2} ?`, unit: '', ans: p.d, tol: 0.01 },
+        { kind: 'num', help: T`*A*_{géo} = 10 log(\frac{*I*_{1}}{*I*_{2}}) = 10 log(*k*^{2}) = 20 log *k*.`, ask: T`Calculez l'atténuation géométrique *A*_{géo}.`, unit: 'dB', ans: Ag, tolAbs: 0.3 },
+        { kind: 'num', help: T`Sans la cloison, *L*_{2} = *L*_{1} − *A*_{géo}.`, ask: T`Quel serait le niveau au poste de repos sans la cloison ?`, unit: 'dB', ans: Lsans, tolAbs: 0.3 },
+        { kind: 'qcm', help: T`Le matériau de la cloison absorbe une partie de l'énergie de l'onde.`, ask: T`De quel type est l'atténuation due à la cloison ?`, opts: absO },
+        { kind: 'num', help: T`Les atténuations en décibels s'ajoutent : retranchez encore ${p.Ab} dB.`, ask: T`Calculez le niveau *L*_{2} au poste de repos, cloison comprise.`, unit: 'dB', ans, tolAbs: 0.3 }
       ],
-      sol: T`*I*_{1} = *I*_{0} × 10^{*L*_{1}/10} = ${Q(I1, 2, 'W·m^{−2}')}. La distance est multipliée par ${n(p.d, 2)}, donc l'intensité est divisée par ${n(p.d * p.d, 2)} : *I*_{2} = ${Q(I2, 3, 'W·m^{−2}')}. *L*_{2} = 10 log(\frac{*I*_{2}}{*I*_{0}}) = ${Q(ans, 3, 'dB')}. ${ok ? 'Le seuil de 85 dB est respecté : la sirène est validée.' : 'Le seuil de 85 dB est dépassé : le pupitre réduit automatiquement la puissance de la sirène.'}`,
-      keep: T`*L* = 10 log(\frac{*I*}{*I*_{0}}). Doubler la distance à une source ponctuelle divise l'intensité par 4 et retire 6 dB. Ce sont les intensités qui s'ajoutent, pas les niveaux.` };
+      hints: [T`Quand la distance est multipliée par *k*, l'intensité est divisée par *k*^{2} : le niveau baisse de 20 log *k*. Une cloison ajoute une atténuation par absorption.`,
+        T`*L*_{2} = *L*_{1} − 20 log(\frac{*d*_{2}}{*d*_{1}}) − *A*_{cloison}, avec *d*_{1} = 1,0 m et *d*_{2} = ${n(p.d, 2)} m.`],
+      sol: T`*A*_{géo} = *L*_{1} − *L*_{2} = 10 log(\frac{*I*_{1}}{*I*_{2}}) = 10 log(\frac{*d*_{2}^{2}}{*d*_{1}^{2}}) = 20 log(\frac{*d*_{2}}{*d*_{1}}) = 20 log(${n(p.d, 2)}) = ${Q(Ag, 3, 'dB')}. La cloison absorbe une partie de l'énergie sonore : atténuation par absorption de ${p.Ab} dB, qui s'ajoute. *L*_{2} = ${p.L1} − ${n(Ag, 3)} − ${p.Ab} = ${Q(ans, 3, 'dB')}. ${verdict}`,
+      keep: T`*L* = 10 log(\frac{*I*}{*I*_{0}}). Atténuation géométrique d'une source ponctuelle : 20 log(\frac{*d*_{2}}{*d*_{1}}), soit 6 dB à chaque doublement de la distance. Les atténuations en décibels s'ajoutent ; ce sont les intensités, pas les niveaux, qui s'additionnent quand plusieurs sources émettent.` };
   } });
 
 /* ================= Module 3 : Support de vie Lavoisier ================= */
