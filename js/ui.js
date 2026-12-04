@@ -731,7 +731,7 @@ function showReport() {
   html += '<div class="stats"><div><strong>' + done + ' / 30</strong><span>pannes traitées</span></div><div><strong>' + cnt[1] + '</strong><span>réussies du premier coup, sans aide</span></div><div><strong>' + (cnt[2] + cnt[4]) + '</strong><span>réussies avec aide ou à la reprise</span></div><div><strong>' + cnt[3] + '</strong><span>à revoir</span></div><div><strong>' + falseSure.length + '</strong><span>fausses certitudes</span></div></div>';
   if (falseSure.length) html += '<h3>Fausses certitudes</h3><p>Vous étiez sûrs de vous, et la première réponse était fausse. Ces erreurs-là, une fois corrigées, sont celles qu\'on retient le mieux : relisez leur correction en priorité.</p><ul>' + falseSure.map((p) => '<li>' + p.notion + ' (panne « ' + p.title + ' »)</li>').join('') + '</ul>';
   const by = (st) => PZ.filter((p) => (res[p.id] ? res[p.id].st : 0) === st);
-  const li = (arr, f) => arr.length ? '<ul>' + arr.map((p) => '<li>' + (f ? f(p) : p.tip) + '</li>').join('') + '</ul>' : '';
+  const li = (arr, f) => arr.length ? '<ul>' + arr.map((p) => '<li>' + (f ? f(p) : tex(p.tip)) + '</li>').join('') + '</ul>' : '';
   const d0 = new Date();
   const D = (k) => dateFr(new Date(d0.getTime() + k * 864e5));
   const j1 = by(3), j3 = by(2).concat(falseSure.filter((p) => res[p.id].st !== 2 && res[p.id].st !== 3)), j7 = by(0);
