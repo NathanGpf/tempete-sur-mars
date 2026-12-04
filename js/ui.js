@@ -540,7 +540,7 @@ function submit() {
     const j = judgeNum(x, s);
     ok = j.ok; msg = j.msg || ''; cur.given = { x };
     if (ok && s.choice && chosen !== s.choice.ok) { ok = false; msg = s.choice.no; }
-    if (cur.q.fig && cur.q.fig.kind === 'shot' && cur.fig && x > 0 && x < 1e4) {
+    if (s.shoot && cur.q.fig && cur.q.fig.kind === 'shot' && cur.fig && x > 0 && x < 1e4) {
       cur.lock = true; R.querySelector('#submit').disabled = true;
       cur.fig.fire(x, () => { cur.lock = false; const b = R.querySelector('#submit'); if (b) b.disabled = false; verdict(ok, msg, s); });
       return;
