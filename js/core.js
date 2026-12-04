@@ -99,12 +99,12 @@ function judgeNum(x, q) {
   for (const e of (q.errs || [])) {
     if (e.range ? (x >= e.range[0] && x <= e.range[1]) : near(x, e.v, e.tol != null ? e.tol : 0.012, e.tolAbs)) return { ok: false, msg: e.m };
   }
-  if (a !== 0 && near(-x, a, q.tol, q.tolAbs)) return { ok: false, msg: 'La valeur absolue est correcte : vérifie le signe.' };
+  if (a !== 0 && near(-x, a, q.tol, q.tolAbs)) return { ok: false, msg: 'La valeur absolue est correcte : vérifiez le signe.' };
   if (a !== 0 && x !== 0 && Math.sign(x) === Math.sign(a)) {
     const r = Math.log10(Math.abs(x / a)), k = Math.round(r);
     const w = Math.log10(1 + (q.tol != null ? q.tol : 0.02));
     if (k !== 0 && Math.abs(r - k) <= w + 1e-9) {
-      return { ok: false, msg: 'Ta valeur est juste à une puissance de dix près (facteur 10<sup>' + neg(k) + '</sup>) : vérifie les conversions d\'unités.' };
+      return { ok: false, msg: 'Votre valeur est juste à une puissance de dix près (facteur 10<sup>' + neg(k) + '</sup>) : vérifiez les conversions d\'unités.' };
     }
   }
   return { ok: false };
