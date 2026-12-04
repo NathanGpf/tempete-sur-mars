@@ -271,10 +271,13 @@ function devStatus(p) {
     (S.pend[p.id] && S.pend[p.id].mode === 'guide' ? 'Mode guidé en cours' : r.gd ? 'Mode guidé terminé : à reprendre au niveau normal' : canRetry(r) ? 'À reprendre avec de nouvelles valeurs' : 'En mode dégradé : reprise possible après une autre panne');
 }
 function showRoom(m) {
-  closeSheet(); clearUI(); S.view = 'room'; S.room = m; hud(); Scene.pause(false); Scene.view('room', m);
+  closeSheet(); clearUI(); S.view = 'room'; S.room = m; hud(); Scene.pause(false);
+  /* état des 5 appareils pour la vue en coupe dessinée par scene.js (écrans larges) */
+  Scene.set({ devs: modDevs(m).map((p) => { const r = S.res[p.id]; return { id: p.id, st: r ? r.st : 0, set: r && r.st !== 3 ? r.set || '' : '' }; }) });
+  Scene.view('room', m);
   const M = MODS[m], rd = modOk(m) ? null : recDev(m), fx = fxRepair && fxRepair.m === m ? fxRepair : null;
   fxRepair = null;
-  if (fx) Scene.repair(m, fx.big);
+  if (fx) Scene.repair(m, fx.big, fx.id, fx.from);
   const pan = h('div', { class: 'panel room' });
   pan.append(h('button', { class: 'btn small back', onclick: showHub }, 'Retour à la base'));
   pan.append(h('h2', {}, '<small>Module ' + (modOk(m) ? 'rétabli' : 'en défaut') + '</small>' + M.full), h('p', {}, M.desc));
@@ -285,17 +288,20 @@ function showRoom(m) {
     li.append(h('button', { class: 'dev' + (r ? ' s' + r.st : '') + (p.id === rd ? ' rec' : ''), 'data-id': p.id, onclick: () => openPuzzle(p.id) },
       '<b>' + p.dev + '</b><span>' + p.title + '. ' + devStatus(p) + (r && r.set && r.st !== 3 ? '. Réglé sur ' + r.set : '') + (p.id === rd ? '. Conseillé pour commencer' : '') + '</span>'));
   });
-  /* vue en coupe : les 5 baies d'appareils ; sur écran étroit, elle passe en tête du panneau */
-  const ins = insideView(m, fx && fx.id, fx && fx.big), narrow = innerWidth <= 900;
-  if (narrow) pan.append(ins);
+  /* vue en coupe : sur écran large, scene.js dessine le module ouvert et ses 5 appareils ; chaque appareil
+     dessiné s'ouvre d'un clic (la liste du panneau reste l'accès au clavier, d'où tabindex -1 et aria-hidden).
+     Sur écran étroit, le panneau couvre le décor : les 5 baies passent en tête du panneau. */
+  if (innerWidth <= 900) pan.append(insideView(m, fx && fx.id, fx && fx.big));
   else {
-    $('#spots').append(ins);
-    /* posée au sol, devant le bâtiment, sans passer sous le panneau du module */
+    const hot = modDevs(m).map((p, i) => {
+      const b = h('button', { class: 'devspot', tabindex: '-1', 'aria-hidden': 'true', title: p.dev + ' : ' + devStatus(p), onclick: () => openPuzzle(p.id) });
+      $('#spots').append(b); return { b, i };
+    });
     Scene.onFrame(() => {
-      const q = Scene.project(BEACONS[m][0], 578), w = ins.offsetWidth, pr = pan.getBoundingClientRect();
-      const right = (pr.left > innerWidth / 2 ? pr.left : innerWidth) - 12 - w / 2;
-      ins.style.left = Math.max(w / 2 + 12, Math.min(q.x, right)) + 'px';
-      ins.style.top = Math.min(q.y, innerHeight - ins.offsetHeight - 12) + 'px';
+      for (const { b, i } of hot) {
+        const r = Scene.devBox(m, i), a = Scene.project(r.x, r.y), z = Scene.project(r.x + r.w, r.y + r.h);
+        b.style.left = a.x + 'px'; b.style.top = a.y + 'px'; b.style.width = (z.x - a.x) + 'px'; b.style.height = (z.y - a.y) + 'px';
+      }
     });
   }
   Scene.redraw();
@@ -666,9 +672,9 @@ function lockAnswer() {
 function finishPanne(ok, msg) {
   let bonus = '';
   if (ok && cur.first && !cur.preview && S && S.fmt !== 'L' && cur.conf === 1 && cur.errs === 0) { S.left += 30; bonus = ' Certitude justifiée : 30 secondes gagnées.'; }
-  const wasOk = S && !cur.preview ? modOk(cur.p.mod) : true;
+  const wasOk = S && !cur.preview ? modOk(cur.p.mod) : true, wasSt = S && S.res[cur.id] ? S.res[cur.id].st : 0;   /* état avant : défaut (0) ou dégradé (3) */
   record(ok);
-  if (ok && S && !cur.preview) fxRepair = { m: cur.p.mod, id: cur.id, big: !wasOk && modOk(cur.p.mod) };
+  if (ok && S && !cur.preview) fxRepair = { m: cur.p.mod, id: cur.id, big: !wasOk && modOk(cur.p.mod), from: wasSt };
   if (ok) {
     cur.done = true;
     cur.el.R.querySelector('.stepcur') && cur.el.R.querySelector('.stepcur').remove();

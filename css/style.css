@@ -354,3 +354,7 @@ code.py { font-family: var(--mono); font-size: .92em; white-space: pre-wrap; }
   body.print-fiche .fiche { position: absolute; left: 0; top: 0; max-width: none; font-size: 11pt; }
   body.print-fiche #world, body.print-fiche #spots, body.print-fiche #hud { display: none; }
 }
+
+/* ---------- vue en coupe dessinée (écrans larges) : zones cliquables posées sur les appareils ---------- */
+.devspot { position: absolute; pointer-events: auto; cursor: pointer; background: transparent; border: 1px dashed transparent; border-radius: 4px; padding: 0; }
+.devspot:hover { border-color: rgba(241,227,211,.7); background: rgba(241,227,211,.06); }
