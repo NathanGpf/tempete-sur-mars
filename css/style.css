@@ -290,3 +290,9 @@ table.res { border-collapse: collapse; width: 100%; font-size: .92em; }
 .banner { background: #fff6dd; border: 1px solid #d9b24a; border-radius: 3px; padding: .6rem .8rem; margin-bottom: 1rem; line-height: 1.5; font-size: .95em; }
 .banner b, .help b { display: block; font-family: var(--caps); font-weight: normal; color: #7a5a0c; }
 .help { background: #fff; border-left: 4px solid #d9b24a; padding: .5rem .8rem; margin: 0 0 .8rem; line-height: 1.6; }
+
+/* ---------- programmes Python (PY dans puzzles.js) ---------- */
+.pycode { font-family: var(--mono); font-size: .86em; line-height: 1.5; background: #fff; color: var(--ink); border: 1px solid var(--ink-rule); border-left: 4px solid var(--blue-ink); padding: .5rem .8rem; margin: .6rem 0 .2rem; white-space: pre; overflow-x: auto; tab-size: 4; }
+.pycode .ln { color: var(--ink-2); user-select: none; }
+.pycode .gap { border: 1px dashed var(--warn); background: #fff6d6; padding: 0 .4em; font-style: italic; }
+code.py { font-family: var(--mono); font-size: .92em; white-space: pre-wrap; }
