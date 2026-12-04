@@ -88,7 +88,10 @@ function parseAns(str) {
 
 /* ---------- jugement d'une réponse numérique ---------- */
 function near(x, v, tol, tolAbs) {
-  return tolAbs != null ? Math.abs(x - v) <= tolAbs + 1e-12 : Math.abs(x - v) <= Math.abs(v) * tol + 1e-12;
+  /* marge d'arrondi proportionnelle aux valeurs : une marge fixe (1e-12) acceptait presque
+     n'importe quelle réponse pour des grandeurs de l'ordre de 1e-16 (énergies en joules, par exemple) */
+  const eps = 1e-9 * Math.max(Math.abs(x), Math.abs(v));
+  return tolAbs != null ? Math.abs(x - v) <= tolAbs + eps : Math.abs(x - v) <= Math.abs(v) * tol + eps;
 }
 function judgeNum(x, q) {
   const a = q.ans;
