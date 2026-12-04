@@ -631,80 +631,124 @@ PZ.push({ id: '3E', mod: 2, dev: 'Bouteille de secours', title: 'Autonomie de la
       keep: T`Équation d'état du gaz parfait : *P* *V* = *n* *R* *T*, en unités SI (Pa, m^{3}, mol, K). Le modèle est d'autant moins précis que la pression est élevée.` };
   } });
 
-/* ================= Module 4 : Usine Sabatier ================= */
+/* ================= Module 4 : Usine Sabatier (version bac, avec mode guidé) ================= */
 
 PZ.push({ id: '4A', mod: 3, dev: 'Vanne du réacteur', title: 'Purge du circuit', icon: 'kin', th: 'M', notion: 'Cinétique : ordre 1, demi-réaction',
-  tip: 'Entraînez-vous à lire un temps de demi-réaction et à reconnaître une loi d\'ordre 1 sur un graphique.',
+  src: 'Adapté du bac 2023 Asie, jour 1, exercice 2 « Contrôle de l\'ordre d\'une réaction » (dismutation du peroxyde d\'hydrogène : définition et lecture du temps de demi-réaction, relation entre k et le temps de demi-réaction, loi d\'ordre 1).',
+  tip: 'Entraînez-vous à lire un temps de demi-réaction et à utiliser une loi d\'ordre 1 pour prévoir une durée.',
   vars: [{ C0: 8.0, th: 6.0, Cf: 1.0 }, { C0: 12.0, th: 5.0, Cf: 0.75 }, { C0: 8.0, th: 8.0, Cf: 1.2 }],
   make(p) {
-    const k = Math.LN2 / p.th, ans = Math.log(p.C0 / p.Cf) / k, nh = Math.log2(p.C0 / p.Cf), int = Math.abs(nh - Math.round(nh)) < 1e-9;
-    const lu = T`Sur le graphique, la concentration passe de ${n(p.C0, 2)} à ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')} en *t*_{1/2} = ${Q(p.th, 2, 'min')}.`;
-    return { type: 'num', unit: 'min', ans, tol: 0.06,
-      story: T`Le circuit du réacteur a été désinfecté à l'eau oxygénée. Au contact du catalyseur, elle se décompose : 2 ${CH.H2O2}(aq) → 2 ${CH.H2O}(l) + ${CH.O2}(g). On ne peut rouvrir la vanne d'alimentation que lorsque la concentration [${CH.H2O2}] est passée sous ${Q(p.Cf, 2, 'mmol·L^{−1}')}. Le capteur a enregistré le début de la décomposition, puis la tempête l'a coupé. La transformation suit une loi de vitesse d'ordre 1.`,
-      data: [],
-      fig: { kind: 'graph', x: { min: 0, max: Math.ceil(p.th * 2.3 / 2) * 2, major: 2, minor: 0.5, label: T`*t* (min)` }, y: { min: 0, max: p.C0 + 1, major: 2, minor: 0.5, label: T`[${CH.H2O2}] (mmol·L^{−1})` },
-        fn: (t) => p.C0 * Math.exp(-k * t), xEnd: p.th * 2.2, cap: 'Début de la décomposition, enregistré par le capteur.' },
-      ask: T`Au bout de combien de minutes après le début de la décomposition pourra-t-on rouvrir la vanne ?`,
-      hints: [
-        T`Lisez sur le graphique le temps de demi-réaction *t*_{1/2} : la durée au bout de laquelle la concentration du réactif a été divisée par 2.`,
-        T`Pour une loi d'ordre 1, *t*_{1/2} est constant : la concentration est divisée par 2 à chaque durée *t*_{1/2}. On peut aussi écrire [${CH.H2O2}] = *C*_{0} × e^{−*k**t*}, avec *k* = \frac{ln 2}{*t*_{1/2}}.`
+    const k = Math.LN2 / p.th, r = p.C0 / p.Cf, ans = Math.log(r) / k;
+    const fig = { kind: 'graph', x: { min: 0, max: Math.ceil(p.th * 2.3 / 2) * 2, major: 2, minor: 0.5, label: T`*t* (min)` }, y: { min: 0, max: p.C0 + 1, major: 2, minor: 0.5, label: T`[${CH.H2O2}] (mmol·L^{−1})` },
+      fn: (t) => p.C0 * Math.exp(-k * t), xEnd: p.th * 2.2, cap: 'Début de la décomposition, enregistré par le capteur.' };
+    const def = OPT(['La durée au bout de laquelle l\'avancement atteint la moitié de sa valeur finale', 'La moitié de la durée totale de la réaction', 'La durée au bout de laquelle la réaction s\'arrête', 'La durée au bout de laquelle la vitesse double'], 0);
+    return {
+      story: T`Le circuit du réacteur a été désinfecté à l'eau oxygénée. Au contact du catalyseur, elle se décompose : 2 ${CH.H2O2}(aq) → 2 ${CH.H2O}(l) + ${CH.O2}(g). On ne peut rouvrir la vanne d'alimentation que lorsque la concentration [${CH.H2O2}] est passée sous ${Q(p.Cf, 2, 'mmol·L^{−1}')}. Le capteur a enregistré le début de la décomposition, puis la tempête l'a coupé.`,
+      data: [T`La transformation suit une loi de vitesse d'ordre 1 : [${CH.H2O2}](*t*) = *C*_{0} × e^{−*k**t*}, et *k* × *t*_{1/2} = ln 2.`],
+      fig,
+      steps: [
+        { kind: 'num', ask: T`Déterminez graphiquement le temps de demi-réaction *t*_{1/2}.`, unit: 'min', ans: p.th, tol: 0.06,
+          errs: [{ v: p.th / Math.LN2, tol: 0.05, m: T`À cette date, la concentration a été divisée par e, pas par 2. Cherchez la date où [${CH.H2O2}] = \frac{*C*_{0}}{2}.` }, { v: 2 * p.th, tol: 0.05, m: T`À cette date, la concentration a été divisée par 4. Le temps de demi-réaction correspond à une division par 2.` }],
+          okmsg: T`[${CH.H2O2}] passe de ${n(p.C0, 2)} à ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')} en *t*_{1/2} ≈ ${Q(p.th, 2, 'min')}.` },
+        { kind: 'num', ask: T`Calculez la constante de vitesse *k*, en min^{−1}.`, unit: 'min^{−1}', ans: k, tol: 0.06,
+          errs: [{ v: 1 / p.th, tol: 0.05, m: T`Il manque ln 2 : *k* = \frac{ln 2}{*t*_{1/2}}.` }, { v: p.th / Math.LN2, tol: 0.05, m: T`Vous avez inversé la relation : *k* = \frac{ln 2}{*t*_{1/2}}.` }],
+          okmsg: T`*k* = \frac{ln 2}{*t*_{1/2}} = ${Q(k, 3, 'min^{−1}')}.` },
+        { kind: 'num', ask: T`Au bout de combien de minutes après le début de la décomposition pourra-t-on rouvrir la vanne ?`, unit: 'min', ans, tol: 0.06,
+          errs: [{ v: p.th, tol: 0.06, m: T`C'est le temps de demi-réaction. La concentration vaut alors encore ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')} : il faut attendre davantage.` }, { v: Math.log10(r) / k, tol: 0.05, m: T`Utilisez le logarithme népérien ln, réciproque de l'exponentielle, pas le logarithme décimal.` }],
+          okmsg: T`*t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}) = ${Q(ans, 3, 'min')}.` }
       ],
-      errs: [{ v: p.th, tol: 0.06, m: T`C'est le temps de demi-réaction. La concentration vaut alors encore ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')} : il faut attendre davantage.` }],
-      sol: int
-        ? T`${lu} La loi est d'ordre 1 : la concentration est divisée par 2 toutes les ${n(p.th, 2)} min. Pour passer de ${n(p.C0, 2)} à ${Q(p.Cf, 2, 'mmol·L^{−1}')}, il faut la diviser par ${n(p.C0 / p.Cf, 2)} = 2^{${Math.round(nh)}}, soit ${Math.round(nh)} demi-réactions : *t* = ${Math.round(nh)} × ${n(p.th, 2)} = ${Q(ans, 2, 'min')}.`
-        : T`${lu} Pour une loi d'ordre 1 : *k* = \frac{ln 2}{*t*_{1/2}} = ${Q(k, 3, 'min^{−1}')} et [${CH.H2O2}] = *C*_{0} × e^{−*k**t*}. Donc *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}) = \frac{1}{${n(k, 3)}} × ln(\frac{${n(p.C0, 2)}}{${n(p.Cf, 2)}}) = ${Q(ans, 3, 'min')}.`,
+      guide: [
+        { kind: 'qcm', help: T`C'est la définition du cours. Pour un réactif totalement consommé, c'est aussi la durée au bout de laquelle sa concentration a été divisée par 2.`, ask: T`Qu'est-ce que le temps de demi-réaction *t*_{1/2} ?`, opts: def },
+        { kind: 'num', help: T`*C*_{0} = ${Q(p.C0, 2, 'mmol·L^{−1}')} se lit à *t* = 0.`, ask: T`Quelle concentration correspond à la moitié de la concentration initiale ?`, unit: 'mmol·L^{−1}', ans: p.C0 / 2, tol: 0.02 },
+        { kind: 'num', help: T`Sur la courbe, cherchez l'abscisse du point d'ordonnée ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')}.`, ask: T`Lisez le temps de demi-réaction *t*_{1/2}.`, unit: 'min', ans: p.th, tol: 0.06 },
+        { kind: 'num', help: T`*k* × *t*_{1/2} = ln 2, donc *k* = \frac{ln 2}{*t*_{1/2}}.`, ask: T`Calculez *k*, en min^{−1}.`, unit: 'min^{−1}', ans: k, tol: 0.06 },
+        { kind: 'num', help: T`À la date cherchée, *C* = ${Q(p.Cf, 2, 'mmol·L^{−1}')} et e^{*k**t*} = \frac{*C*_{0}}{*C*}.`, ask: T`Calculez le rapport \frac{*C*_{0}}{*C*}.`, unit: '', ans: r, tol: 0.01 },
+        { kind: 'num', help: T`On prend le logarithme népérien : *k**t* = ln(\frac{*C*_{0}}{*C*}), donc *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}).`, ask: T`Calculez la durée *t* avant la réouverture de la vanne.`, unit: 'min', ans, tol: 0.06 }
+      ],
+      hints: [T`Le temps de demi-réaction *t*_{1/2} est la durée au bout de laquelle la concentration du réactif a été divisée par 2. Pour une loi d'ordre 1, *k* = \frac{ln 2}{*t*_{1/2}}.`,
+        T`[${CH.H2O2}] = *C*_{0} × e^{−*k**t*}, donc *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}).`],
+      sol: T`Sur le graphique, la concentration passe de ${n(p.C0, 2)} à ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')} en *t*_{1/2} = ${Q(p.th, 2, 'min')}. Loi d'ordre 1 : *k* = \frac{ln 2}{*t*_{1/2}} = ${Q(k, 3, 'min^{−1}')}. De ${Q(p.Cf, 2, 'mmol·L^{−1}')} = *C*_{0} × e^{−*k**t*}, on tire *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}) = \frac{1}{${n(k, 3)}} × ln(\frac{${n(p.C0, 2)}}{${n(p.Cf, 2)}}) = ${Q(ans, 3, 'min')}.`,
       keep: T`Temps de demi-réaction : durée au bout de laquelle l'avancement atteint la moitié de sa valeur finale. Loi d'ordre 1 : *v* = *k* × [A], [A] = [A]_{0} × e^{−*k**t*}, et *t*_{1/2} = \frac{ln 2}{*k*} ne dépend pas de la concentration initiale.` };
   } });
 
 PZ.push({ id: '4B', mod: 3, dev: 'Bain de régénération', title: 'Sens d\'évolution du bain', icon: 'equi', th: 'M', notion: 'Quotient de réaction, sens d\'évolution',
+  src: 'Adapté du bac 2025 Asie, jour 1, exercice 3 « Arôme de poire » (critère d\'évolution spontanée : expression du quotient de réaction, comparaison à la constante d\'équilibre, sens d\'évolution).',
   tip: 'Entraînez-vous à écrire un quotient de réaction, à le comparer à la constante d\'équilibre et à conclure sur le sens d\'évolution.',
   vars: [{ c: [10, 20, 20, 25] }, { c: [5.0, 10, 40, 50] }, { c: [10, 20, 50, 40] }],
   make(p) {
     const K = 10, [a, b, c, d] = p.c, Qr = c * d / (a * b), sens = Math.abs(Qr - K) < 1e-9 ? 2 : (Qr < K ? 0 : 1);
+    const expr = OPT(['*Q*_{r} = \\frac{[HCOO^{−}] × [CH_{3}COOH]}{[HCOOH] × [CH_{3}COO^{−}]}', '*Q*_{r} = \\frac{[HCOOH] × [CH_{3}COO^{−}]}{[HCOO^{−}] × [CH_{3}COOH]}', '*Q*_{r} = \\frac{[HCOO^{−}] + [CH_{3}COOH]}{[HCOOH] + [CH_{3}COO^{−}]}', '*Q*_{r} = [HCOO^{−}] × [CH_{3}COOH]'], 0);
+    const cmp = OPT(['*Q*_{r,i} &lt; *K*', '*Q*_{r,i} &gt; *K*', '*Q*_{r,i} = *K*'], sens);
+    const sensO = OPT(['Sens direct : il se forme HCOO^{−} et CH_{3}COOH', 'Sens inverse : il se forme HCOOH et CH_{3}COO^{−}', 'Aucune évolution : le système est déjà à l\'équilibre'], sens);
     const concl = ['*Q*_{r,i} &lt; *K* : le système évolue spontanément dans le sens direct, jusqu\'à ce que *Q*_{r} atteigne *K*.',
       '*Q*_{r,i} &gt; *K* : le système évolue spontanément dans le sens inverse, jusqu\'à ce que *Q*_{r} redescende à *K*.',
       '*Q*_{r,i} = *K* : le système est déjà à l\'équilibre, sa composition n\'évolue plus.'][sens];
-    return { type: 'num', unit: '', ans: Qr, tol: 0.02,
+    return {
       story: T`Le catalyseur du réacteur de Sabatier se régénère dans un bain qui contient de l'acide méthanoïque, des ions éthanoate, des ions méthanoate et de l'acide éthanoïque. Pour régler le dosage, l'automate doit savoir dans quel sens ce mélange va évoluer.`,
       data: [
         T`HCOOH(aq) + CH_{3}COO^{−}(aq) ⇌ HCOO^{−}(aq) + CH_{3}COOH(aq), de constante d'équilibre *K* = 10 à la température du bain.`,
         T`Concentrations initiales, en mmol·L^{−1} : [HCOOH] = ${n(a, 2)} ; [CH_{3}COO^{−}] = ${n(b, 2)} ; [HCOO^{−}] = ${n(c, 2)} ; [CH_{3}COOH] = ${n(d, 2)}.`
       ],
-      ask: T`Calculez le quotient de réaction initial *Q*_{r,i}, puis indiquez le sens d'évolution spontanée du mélange.`,
-      choice: { label: 'Sens d\'évolution spontanée', ok: sens, no: T`La comparaison de *Q*_{r,i} avec *K* n'est pas la bonne : revoyez le critère d'évolution.`,
-        opts: [T`Sens direct : il se forme HCOO^{−} et CH_{3}COOH`, T`Sens inverse : il se forme HCOOH et CH_{3}COO^{−}`, T`Aucune évolution : le système est à l'équilibre`] },
-      hints: [
-        T`*Q*_{r} = \frac{[HCOO^{−}] × [CH_{3}COOH]}{[HCOOH] × [CH_{3}COO^{−}]} : les produits au numérateur, les réactifs au dénominateur.`,
-        T`Comparez *Q*_{r,i} à *K*. Si *Q*_{r,i} &lt; *K*, le système évolue dans le sens direct. Si *Q*_{r,i} &gt; *K*, dans le sens inverse. Si *Q*_{r,i} = *K*, il est à l'équilibre.`
+      steps: [
+        { kind: 'qcm', ask: T`Quelle est l'expression du quotient de réaction *Q*_{r} associé à cette équation ?`, opts: expr,
+          why: T`Les concentrations des produits figurent au numérateur, celles des réactifs au dénominateur, chacune élevée à la puissance de son nombre stœchiométrique (ici 1).`,
+          okmsg: T`Produits au numérateur, réactifs au dénominateur.` },
+        { kind: 'num', ask: T`Calculez le quotient de réaction initial *Q*_{r,i}.`, unit: '', ans: Qr, tol: 0.02,
+          errs: [{ v: 1 / Qr, m: T`Les produits de la réaction vont au numérateur, les réactifs au dénominateur.` }, { v: (c + d) / (a + b), m: T`Le quotient de réaction est un rapport de produits de concentrations, pas de sommes.` }],
+          okmsg: T`*Q*_{r,i} = \frac{${n(c, 2)} × ${n(d, 2)}}{${n(a, 2)} × ${n(b, 2)}} = ${n(Qr, 2)}.` },
+        { kind: 'qcm', ask: T`Dans quel sens le mélange évolue-t-il spontanément ?`, opts: sensO,
+          why: T`*Q*_{r,i} = ${n(Qr, 2)} et *K* = 10. Le système évolue dans le sens qui rapproche *Q*_{r} de *K* : si *Q*_{r,i} &lt; *K*, *Q*_{r} doit augmenter, donc il se forme des produits.`,
+          okmsg: tex(concl) }
       ],
-      errs: [{ v: 1 / Qr, m: T`Les produits de la réaction vont au numérateur, les réactifs au dénominateur.` }],
+      guide: [
+        { kind: 'qcm', help: T`À l'équilibre, le quotient de réaction ne varie plus.`, ask: T`Que vaut le quotient de réaction quand le système a atteint l'équilibre ?`, opts: OPT(['La constante d\'équilibre *K*', '1', '0', 'Il dépend de la composition initiale'], 0) },
+        { kind: 'qcm', help: T`Les produits (à droite de l'équation) au numérateur, les réactifs (à gauche) au dénominateur.`, ask: T`Quelle est l'expression de *Q*_{r} ?`, opts: expr },
+        { kind: 'num', help: T`Remplacez chaque concentration par sa valeur initiale : \frac{${n(c, 2)} × ${n(d, 2)}}{${n(a, 2)} × ${n(b, 2)}}. Les unités se simplifient.`, ask: T`Calculez *Q*_{r,i}.`, unit: '', ans: Qr, tol: 0.02 },
+        { kind: 'qcm', help: T`Comparez ${n(Qr, 2)} à *K* = 10.`, ask: T`Comment *Q*_{r,i} se situe-t-il par rapport à *K* ?`, opts: cmp },
+        { kind: 'qcm', help: T`Le système évolue de façon que *Q*_{r} se rapproche de *K*. Pour que *Q*_{r} augmente, il faut former des produits ; pour qu'il diminue, il faut former des réactifs.`, ask: T`Dans quel sens le mélange évolue-t-il spontanément ?`, opts: sensO }
+      ],
+      hints: [T`*Q*_{r} = \frac{[HCOO^{−}] × [CH_{3}COOH]}{[HCOOH] × [CH_{3}COO^{−}]} : les produits au numérateur, les réactifs au dénominateur.`,
+        T`Comparez *Q*_{r,i} à *K*. Si *Q*_{r,i} &lt; *K*, le système évolue dans le sens direct. Si *Q*_{r,i} &gt; *K*, dans le sens inverse. Si *Q*_{r,i} = *K*, il est à l'équilibre.`],
       sol: T`*Q*_{r,i} = \frac{[HCOO^{−}] × [CH_{3}COOH]}{[HCOOH] × [CH_{3}COO^{−}]} = \frac{${n(c, 2)} × ${n(d, 2)}}{${n(a, 2)} × ${n(b, 2)}} = ${n(Qr, 2)}. ${concl}`,
-      keep: T`Critère d'évolution : on compare le quotient de réaction *Q*_{r} à la constante d'équilibre *K*. Le système évolue dans le sens qui rapproche *Q*_{r} de *K*.` };
+      keep: T`Critère d'évolution : on compare le quotient de réaction *Q*_{r} à la constante d'équilibre *K*. Le système évolue dans le sens qui rapproche *Q*_{r} de *K* ; à l'équilibre, *Q*_{r} = *K*.` };
   } });
 
 PZ.push({ id: '4C', mod: 3, dev: 'Réacteur de Sabatier', title: 'Rendement du réacteur', icon: 'yield', th: 'M', notion: 'Rendement d\'une synthèse',
+  src: 'Adapté du bac 2025 Amérique du Nord, jour 1, exercice 1 « Étude d\'un vernis à ongles » (Q7 : rendement d\'une synthèse, l\'un des réactifs étant en excès).',
   tip: 'Refaites un calcul de rendement en identifiant d\'abord le réactif limitant.',
   vars: [{ nH: 600, m: 2.04 }, { nH: 800, m: 2.56 }, { nH: 500, m: 1.80 }],
   make(p) {
-    const nmax = p.nH / 4, mmax = nmax * 16.0 / 1000, ans = 100 * p.m / mmax;
-    return { type: 'num', unit: '%', ans, tol: 0.015,
+    const nmax = p.nH / 4, mg = nmax * 16.0, mmax = mg / 1000, ans = 100 * p.m / mmax;
+    const rel = OPT(['*n*_{max}(' + CH.CH4 + ') = \\frac{*n*(' + CH.H2 + ')}{4}', '*n*_{max}(' + CH.CH4 + ') = 4 × *n*(' + CH.H2 + ')', '*n*_{max}(' + CH.CH4 + ') = *n*(' + CH.H2 + ')', '*n*_{max}(' + CH.CH4 + ') = \\frac{*n*(' + CH.H2 + ')}{2}'], 0);
+    return {
       story: T`Le réacteur de Sabatier fabrique le méthane qui alimente la navette, à partir du dioxyde de carbone de l'atmosphère martienne. Pendant son dernier cycle, il a consommé ${p.nH} mol de dihydrogène, le dioxyde de carbone étant en excès, et le réservoir a reçu ${Q(p.m, 3, 'kg')} de méthane. L'ordinateur de bord refuse de programmer le plein tant qu'il ne connaît pas le rendement réel du réacteur.`,
       data: [T`${CH.CO2}(g) + 4 ${CH.H2}(g) → ${CH.CH4}(g) + 2 ${CH.H2O}(g).`, T`*M*(${CH.CH4}) = 16,0 g·mol^{−1}.`],
-      ask: T`Calculez le rendement du réacteur.`,
-      hints: [
-        T`Le rendement est le rapport entre la quantité de produit obtenue et la quantité maximale attendue. Ici, le dihydrogène est le réactif limitant.`,
-        T`*n*_{max}(${CH.CH4}) = \frac{*n*(${CH.H2})}{4}, puis *m*_{max} = *n*_{max} × *M*, puis η = \frac{*m*_{obtenue}}{*m*_{max}}.`
+      steps: [
+        { kind: 'qcm', ask: T`Le dioxyde de carbone est en excès. Quelle relation donne la quantité maximale de méthane que l'on pouvait obtenir ?`, opts: rel,
+          why: T`D'après l'équation, il faut 4 moles de ${CH.H2} pour former 1 mole de ${CH.CH4}. Le dihydrogène étant limitant, *n*_{max}(${CH.CH4}) = \frac{*n*(${CH.H2})}{4}.`,
+          okmsg: T`4 ${CH.H2} pour 1 ${CH.CH4} : *n*_{max} = \frac{*n*(${CH.H2})}{4}.` },
+        { kind: 'num', ask: T`Calculez la masse maximale *m*_{max} de méthane attendue, en kilogrammes.`, unit: 'kg', ans: mmax, tol: 0.015,
+          errs: [{ v: p.nH * 16 / 1000, m: T`Il faut 4 moles de dihydrogène pour former 1 mole de méthane : utilisez *n*_{max} = \frac{*n*(${CH.H2})}{4}.` }, { v: 4 * p.nH * 16 / 1000, m: T`Il se forme moins de méthane que de dihydrogène consommé : divisez par 4, ne multipliez pas.` }],
+          okmsg: T`*m*_{max} = \frac{${p.nH}}{4} × 16,0 = ${Q(mg, 3, 'g')} = ${Q(mmax, 3, 'kg')}.` },
+        { kind: 'num', ask: T`Calculez le rendement η du réacteur, en pourcentage.`, unit: '%', ans, tol: 0.015,
+          errs: [{ v: ans / 4, m: T`Il faut 4 moles de dihydrogène pour former 1 mole de méthane.` }, { v: ans / 100, m: T`Exprimez le rendement en pourcentage.` }, { v: 1e4 / ans, m: T`Un rendement ne dépasse pas 100 % : c'est la masse obtenue divisée par la masse maximale.` }],
+          okmsg: T`η = \frac{${n(p.m, 3)}}{${n(mmax, 3)}} = ${n(ans / 100, 2)}, soit ${n(ans, 2)} %.` }
       ],
-      errs: [
-        { v: ans / 4, m: T`Il faut 4 moles de dihydrogène pour former 1 mole de méthane.` },
-        { v: ans / 100, m: T`Exprimez le rendement en pourcentage.` },
-        { v: 1e4 / ans, m: T`Un rendement ne dépasse pas 100 % : c'est la masse obtenue divisée par la masse maximale.` }
+      guide: [
+        { kind: 'qcm', help: T`Le réactif limitant est celui qui est entièrement consommé. Ici, le dioxyde de carbone est en excès.`, ask: T`Quel est le réactif limitant ?`, opts: OPT(['Le dihydrogène ' + CH.H2, 'Le dioxyde de carbone ' + CH.CO2], 0) },
+        { kind: 'num', help: T`D'après l'équation, 4 moles de ${CH.H2} donnent 1 mole de ${CH.CH4} : *n*_{max} = \frac{${p.nH}}{4}.`, ask: T`Calculez la quantité maximale de méthane *n*_{max}.`, unit: 'mol', ans: nmax, tol: 0.01 },
+        { kind: 'num', help: T`*m*_{max} = *n*_{max} × *M*(${CH.CH4}).`, ask: T`Calculez la masse maximale de méthane, en grammes.`, unit: 'g', ans: mg, tol: 0.01 },
+        { kind: 'num', help: T`1 kg = 1 000 g.`, ask: T`Convertissez cette masse en kilogrammes.`, unit: 'kg', ans: mmax, tol: 0.015 },
+        { kind: 'num', help: T`η = \frac{*m*_{obtenue}}{*m*_{max}}, puis × 100 pour un pourcentage.`, ask: T`Calculez le rendement η, en pourcentage.`, unit: '%', ans, tol: 0.015 }
       ],
-      sol: T`Le dihydrogène est limitant : *n*_{max}(${CH.CH4}) = \frac{${p.nH}}{4} = ${Q(nmax, 3, 'mol')}. *m*_{max} = *n*_{max} × *M* = ${n(nmax, 3)} × 16,0 = ${Q(nmax * 16, 3, 'g')} = ${Q(mmax, 3, 'kg')}. Rendement : η = \frac{${n(p.m, 3)}}{${n(mmax, 3)}} = ${n(ans / 100, 2)}, soit ${n(ans, 2)} %.`,
-      keep: T`Rendement : η = \frac{quantité de produit obtenue}{quantité maximale attendue}. La quantité maximale se calculez à partir du réactif limitant et des nombres stœchiométriques.` };
+      hints: [T`Le rendement est le rapport entre la quantité de produit obtenue et la quantité maximale attendue. Ici, le dihydrogène est le réactif limitant.`,
+        T`*n*_{max}(${CH.CH4}) = \frac{*n*(${CH.H2})}{4}, puis *m*_{max} = *n*_{max} × *M*, puis η = \frac{*m*_{obtenue}}{*m*_{max}}.`],
+      sol: T`Le dioxyde de carbone est en excès : le dihydrogène est limitant. D'après l'équation, *n*_{max}(${CH.CH4}) = \frac{${p.nH}}{4} = ${Q(nmax, 3, 'mol')}. *m*_{max} = *n*_{max} × *M* = ${n(nmax, 3)} × 16,0 = ${Q(mg, 3, 'g')} = ${Q(mmax, 3, 'kg')}. Rendement : η = \frac{${n(p.m, 3)}}{${n(mmax, 3)}} = ${n(ans / 100, 2)}, soit ${n(ans, 2)} %.`,
+      keep: T`Rendement : η = \frac{quantité de produit obtenue}{quantité maximale attendue}. La quantité maximale se calcule à partir du réactif limitant et des nombres stœchiométriques.` };
   } });
 
 PZ.push({ id: '4D', mod: 3, dev: 'Spectromètre infrarouge', title: 'Le fût sans étiquette', icon: 'ir', th: 'M', notion: 'Spectroscopie infrarouge',
+  src: 'Adapté du bac 2025 Centres étrangers 1, jour 2, exercice 1 « Fabrication et aromatisation d\'un yaourt maison » (Q8 : identifier une molécule à partir de son spectre infrarouge et d\'une table de bandes).',
   tip: 'Entraînez-vous à identifier les groupes caractéristiques sur des spectres infrarouges à l\'aide d\'une table de bandes.',
   vars: [{ k: 0 }, { k: 1 }, { k: 2 }],
   make(p) {
@@ -724,7 +768,10 @@ PZ.push({ id: '4D', mod: 3, dev: 'Spectromètre infrarouge', title: 'Le fût san
       'Une bande forte et large centrée sur 3 350 cm^{−1} : liaison O–H d\'un alcool. Aucune bande forte entre 1 650 et 1 750 cm^{−1} : pas de liaison C=O. Le fût contient de l\'éthanol. Ce n\'est pas le solvant recherché : le pupitre l\'écarte et lance l\'analyse du fût suivant.',
       'Une bande très large entre 2 500 et 3 200 cm^{−1} : liaison O–H d\'un acide carboxylique. Une bande forte à 1 712 cm^{−1} : liaison C=O d\'un acide. Le fût contient de l\'acide éthanoïque. Ce n\'est pas le solvant recherché : le pupitre l\'écarte et lance l\'analyse du fût suivant.'
     ][p.k];
-    return { type: 'qcm',
+    const oh = OPT(['Non : aucune bande large au-dessus de 2 500 cm^{−1}, donc ni liaison O–H ni liaison N–H', 'Oui : une bande forte et large vers 3 350 cm^{−1}, liaison O–H d\'un alcool', 'Oui : une bande très large entre 2 500 et 3 200 cm^{−1}, liaison O–H d\'un acide carboxylique'], p.k);
+    const co = OPT(['Oui, vers 1 740 cm^{−1} : liaison C=O d\'un ester', 'Non : aucune bande forte entre 1 650 et 1 750 cm^{−1}', 'Oui, vers 1 710 cm^{−1} : liaison C=O d\'un acide carboxylique', 'Oui, vers 1 670 cm^{−1} : liaison C=O d\'un amide'], p.k);
+    const species = opts.map((o, i) => ({ t: T`${o[0]} (${o[1]}), ${o[2]}`, ok: i === p.k, why: i === p.k ? null : tex(why[p.k][i]) }));
+    return {
       story: T`La tempête a arraché les étiquettes de trois fûts du laboratoire. L'un d'eux contient le solvant qui sert à nettoyer les injecteurs de la navette, l'éthanoate d'éthyle. Le spectromètre infrarouge vient d'analyser le premier fût.`,
       data: [
         T`Liaison O–H d'un alcool : 3 200 à 3 400 cm^{−1}, bande forte et large.`,
@@ -735,34 +782,60 @@ PZ.push({ id: '4D', mod: 3, dev: 'Spectromètre infrarouge', title: 'Le fût san
         T`Liaison C–O : 1 050 à 1 300 cm^{−1}.`
       ],
       fig: { kind: 'ir', bands },
-      ask: T`Quelle espèce ce fût contient-il ?`,
-      opts: opts.map((o, i) => ({ t: T`${o[0]} (${o[1]}), ${o[2]}`, ok: i === p.k, why: i === p.k ? null : tex(why[p.k][i]) })),
-      hints: [
-        T`Regardez d'abord au-dessus de 2 500 cm^{−1} : y a-t-il une bande large, signe d'une liaison O–H ou N–H ?`,
-        T`Cherchez ensuite une bande forte et fine entre 1 650 et 1 750 cm^{−1}, signe d'une liaison C=O, et lisez précisément sa position.`
+      steps: [
+        { kind: 'qcm', ask: T`Le spectre présente-t-il une bande large au-dessus de 2 500 cm^{−1} ? Que signale-t-elle ?`, opts: oh,
+          why: T`Regardez la région au-dessus de 2 500 cm^{−1}, à gauche du spectre : les bandes fines vers 2 900 cm^{−1} sont dues aux liaisons C–H, elles ne comptent pas. Une bande large signale une liaison O–H ; sa position et sa largeur disent si c'est un alcool ou un acide.`,
+          okmsg: tex(['Pas de bande large : ni O–H ni N–H.', 'Bande large vers 3 350 cm^{−1} : O–H d\'un alcool.', 'Bande très large de 2 500 à 3 200 cm^{−1} : O–H d\'un acide carboxylique.'][p.k]) },
+        { kind: 'qcm', ask: T`Le spectre présente-t-il une bande forte et fine de liaison C=O ? Si oui, à quel nombre d'onde ?`, opts: co,
+          why: T`Cherchez une bande forte et fine entre 1 650 et 1 750 cm^{−1}, et lisez précisément sa position : elle distingue un ester, un acide et un amide.`,
+          okmsg: tex(['Bande C=O à 1 742 cm^{−1} : ester.', 'Pas de bande C=O.', 'Bande C=O à 1 712 cm^{−1} : acide carboxylique.'][p.k]) },
+        { kind: 'qcm', ask: T`Quelle espèce ce fût contient-il ?`, opts: species, okmsg: tex(sol) }
       ],
+      guide: [
+        { kind: 'qcm', help: T`Chaque liaison absorbe le rayonnement infrarouge dans un domaine de nombres d'onde caractéristique.`, ask: T`Que signale une bande d'absorption sur un spectre infrarouge ?`, opts: OPT(['La présence d\'un type de liaison dans la molécule', 'La masse de la molécule', 'La couleur de l\'espèce', 'La concentration de l\'espèce'], 0) },
+        { kind: 'qcm', help: T`Lisez la table des données : quelles liaisons donnent une bande large au-dessus de 2 500 cm^{−1} ?`, ask: T`Quelle liaison donne une bande forte et large au-dessus de 2 500 cm^{−1} ?`, opts: OPT(['La liaison O–H', 'La liaison C=O', 'La liaison C–O', 'La liaison C–H'], 0) },
+        { kind: 'qcm', help: T`Ignorez les bandes fines vers 2 900 cm^{−1} (liaisons C–H). Comparez la position et la largeur de la bande aux données.`, ask: T`Ce spectre présente-t-il une bande large au-dessus de 2 500 cm^{−1} ?`, opts: oh },
+        { kind: 'qcm', help: T`Cherchez une bande forte et fine entre 1 650 et 1 750 cm^{−1} et lisez sa position au trait près.`, ask: T`Ce spectre présente-t-il une bande C=O ?`, opts: co },
+        { kind: 'qcm', help: T`Rassemblez vos deux observations et comparez aux groupes caractéristiques des quatre espèces.`, ask: T`Quelle espèce ce fût contient-il ?`, opts: species }
+      ],
+      hints: [T`Regardez d'abord au-dessus de 2 500 cm^{−1} : y a-t-il une bande large, signe d'une liaison O–H ou N–H ?`,
+        T`Cherchez ensuite une bande forte et fine entre 1 650 et 1 750 cm^{−1}, signe d'une liaison C=O, et lisez précisément sa position.`],
       sol: tex(sol),
       keep: T`En spectroscopie infrarouge, chaque bande d'absorption signale une liaison. On identifie les groupes caractéristiques en comparant le nombre d'onde des bandes à une table : bande O–H large au-dessus de 2 500 cm^{−1}, bande C=O forte et fine vers 1 700 cm^{−1}.` };
   } });
 
 PZ.push({ id: '4E', mod: 3, dev: 'Poste de rinçage', title: 'Le bidon sans étiquette', icon: 'acid', th: 'M', notion: 'Acide fort, acide faible',
+  src: 'Adapté du bac 2022 Métropole (septembre), jour 1, exercice 1 « L\'acide méthanoïque » (partie 1 : taux d\'avancement final de la réaction d\'un acide avec l\'eau, caractère fort ou faible de l\'acide).',
   tip: 'Revoyez la distinction entre acide fort et acide faible, et le calcul du taux d\'avancement final.',
   vars: [{ c: 1.0e-2, pH: 3.4 }, { c: 5.0e-2, pH: 3.0 }, { c: 1.0e-1, pH: 2.9 }],
   make(p) {
-    const h = Math.pow(10, -p.pH), ans = 100 * h / p.c;
-    return { type: 'num', unit: '%', ans, tol: 0.04,
+    const h = Math.pow(10, -p.pH), tau = h / p.c, ans = 100 * tau, pHf = -Math.log10(p.c);
+    const force = OPT(['Faible : la réaction avec l\'eau est limitée, c\'est l\'acide éthanoïque, utilisable pour le rinçage', 'Fort : la réaction avec l\'eau est totale, c\'est l\'acide chlorhydrique', 'Fort, car le pH est inférieur à 7'], 0);
+    return {
       story: T`Un bidon d'acide a perdu son étiquette. Si c'est de l'acide chlorhydrique, un acide fort, il détruira le catalyseur. Si c'est de l'acide éthanoïque, un acide faible, on peut s'en servir pour le rinçage. Avec le contenu du bidon, on prépare une solution de concentration apportée *c* = ${sci(p.c, 2)} mol·L^{−1} : le pH-mètre indique ${fx(p.pH, 1)}.`,
-      data: [T`AH(aq) + ${CH.H2O}(l) ⇌ A^{−}(aq) + ${CH.H3O}(aq).`, T`[${CH.H3O}] = *c*° × 10^{−pH}, avec *c*° = 1 mol·L^{−1}.`],
-      ask: T`Calculez le taux d'avancement final τ de la réaction de cet acide avec l'eau, en pourcentage.`,
-      hints: [
-        T`Le taux d'avancement final est le rapport τ = \frac{*x*_{f}}{*x*_{max}}. Ici, *x*_{f} = [${CH.H3O}]_{f} × *V* et *x*_{max} = *c* × *V*.`,
-        T`τ = \frac{[${CH.H3O}]_{f}}{*c*} = \frac{10^{−pH}}{*c*}.`
+      data: [T`AH(aq) + ${CH.H2O}(l) ⇌ A^{−}(aq) + ${CH.H3O}(aq).`, T`[${CH.H3O}] = *c*° × 10^{−pH}, avec *c*° = 1 mol·L^{−1}.`, T`Taux d'avancement final : τ = \frac{*x*_{f}}{*x*_{max}}.`],
+      steps: [
+        { kind: 'num', ask: T`Calculez la concentration finale en ions oxonium [${CH.H3O}]_{f}, en mol·L^{−1}.`, unit: 'mol·L^{−1}', ans: h, tol: 0.03,
+          errs: [{ v: p.pH, m: T`C'est le pH. [${CH.H3O}] = 10^{−pH}.` }],
+          okmsg: T`[${CH.H3O}]_{f} = 10^{−${fx(p.pH, 1)}} = ${sci(h, 3)} mol·L^{−1}.` },
+        { kind: 'num', ask: T`Calculez le taux d'avancement final τ de la réaction de cet acide avec l'eau, en pourcentage.`, unit: '%', ans, tol: 0.04,
+          errs: [{ v: tau, m: T`Exprimez le taux d'avancement en pourcentage.` }, { v: h, m: T`C'est la concentration [${CH.H3O}]_{f}, en mol·L^{−1}. Divisez-la par *c*.` }, { v: 100 * p.c / h, m: T`Vous avez inversé le rapport : τ = \frac{[${CH.H3O}]_{f}}{*c*}, qui ne dépasse pas 100 %.` }],
+          okmsg: T`τ = \frac{[${CH.H3O}]_{f}}{*c*} = \frac{${sci(h, 3)}}{${sci(p.c, 2)}} = ${n(ans, 2)} %.` },
+        { kind: 'qcm', ask: T`L'acide du bidon est-il fort ou faible ?`, opts: force,
+          why: T`τ = ${n(ans, 2)} %, très inférieur à 100 % : la réaction avec l'eau est limitée. Un pH inférieur à 7 indique seulement une solution acide. Avec un acide fort de même concentration, on mesurerait pH = ${fx(pHf, 1)}.`,
+          okmsg: T`τ ≪ 100 % : réaction limitée, acide faible. Le bidon contient de l'acide éthanoïque.` }
       ],
-      errs: [
-        { v: ans / 100, m: T`Exprimez le taux d'avancement en pourcentage.` },
-        { v: h, m: T`C'est la concentration [${CH.H3O}]_{f}, en mol·L^{−1}. Divisez-la par *c*.` }
+      guide: [
+        { kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Qu'est-ce qu'un acide fort ?`, opts: OPT(['Un acide dont la réaction avec l\'eau est totale', 'Un acide dont la solution a un pH inférieur à 7', 'Un acide très concentré', 'Un acide qui ne réagit pas avec l\'eau'], 0) },
+        { kind: 'num', help: T`[${CH.H3O}]_{f} = 10^{−pH} = 10^{−${fx(p.pH, 1)}}.`, ask: T`Calculez [${CH.H3O}]_{f}, en mol·L^{−1}.`, unit: 'mol·L^{−1}', ans: h, tol: 0.03 },
+        { kind: 'num', help: T`Si la réaction était totale, chaque molécule d'acide formerait un ion ${CH.H3O} : on aurait [${CH.H3O}] = *c*, donc pH = −log *c*.`, ask: T`Quel pH mesurerait-on si l'acide était fort ?`, unit: '', ans: pHf, tolAbs: 0.05 },
+        { kind: 'num', help: T`τ = \frac{*x*_{f}}{*x*_{max}} = \frac{[${CH.H3O}]_{f} × *V*}{*c* × *V*} = \frac{[${CH.H3O}]_{f}}{*c*}.`, ask: T`Calculez le taux d'avancement final τ, sous forme décimale.`, unit: '', ans: tau, tol: 0.04 },
+        { kind: 'num', help: T`Multipliez par 100.`, ask: T`Exprimez τ en pourcentage.`, unit: '%', ans, tol: 0.04 },
+        { kind: 'qcm', help: T`Un acide est fort si τ = 100 %, faible si τ &lt; 100 %.`, ask: T`L'acide du bidon est-il fort ou faible ?`, opts: force }
       ],
-      sol: T`[${CH.H3O}]_{f} = 10^{−${fx(p.pH, 1)}} = ${sci(h, 3)} mol·L^{−1}. τ = \frac{[${CH.H3O}]_{f}}{*c*} = \frac{${sci(h, 3)}}{${sci(p.c, 2)}} = ${n(ans / 100, 2)}, soit ${n(ans, 2)} %. Le taux d'avancement est très inférieur à 100 % : la réaction avec l'eau est très limitée, l'acide est faible. Le bidon contient de l'acide éthanoïque, utilisable pour le rinçage. Avec un acide fort de même concentration, on aurait mesuré pH = ${fx(-Math.log10(p.c), 1)}.`,
+      hints: [T`Le taux d'avancement final est le rapport τ = \frac{*x*_{f}}{*x*_{max}}. Ici, *x*_{f} = [${CH.H3O}]_{f} × *V* et *x*_{max} = *c* × *V*.`,
+        T`τ = \frac{[${CH.H3O}]_{f}}{*c*} = \frac{10^{−pH}}{*c*}. Un acide fort réagit totalement avec l'eau (τ = 100 %).`],
+      sol: T`[${CH.H3O}]_{f} = 10^{−${fx(p.pH, 1)}} = ${sci(h, 3)} mol·L^{−1}. τ = \frac{[${CH.H3O}]_{f}}{*c*} = \frac{${sci(h, 3)}}{${sci(p.c, 2)}} = ${n(tau, 2)}, soit ${n(ans, 2)} %. Le taux d'avancement est très inférieur à 100 % : la réaction avec l'eau est très limitée, l'acide est faible. Le bidon contient de l'acide éthanoïque, utilisable pour le rinçage. Avec un acide fort de même concentration, on aurait mesuré pH = ${fx(pHf, 1)}.`,
       keep: T`Un acide est fort si sa réaction avec l'eau est totale : τ = 1 et pH = −log *c*. Il est faible si elle est limitée : τ &lt; 1. Taux d'avancement final : τ = \frac{*x*_{f}}{*x*_{max}}.` };
   } });
 
