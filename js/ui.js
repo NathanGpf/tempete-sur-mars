@@ -3,8 +3,8 @@
    Interface et règles du jeu
    =================================================================== */
 const FMT = {
-  E: { name: 'Express', min: 50, need: 2, desc: '50 min, 2 appareils par module' },
-  S: { name: 'Standard', min: 90, need: 3, desc: '90 min, 3 appareils par module' },
+  E: { name: 'Express', min: 50, need: 1, desc: '50 min, 1 appareil par module' },
+  S: { name: 'Standard', min: 90, need: 2, desc: '90 min, 2 appareils par module' },
   I: { name: 'Intégrale', min: 150, need: 5, desc: '150 min sur deux séances, les 30 pannes' },
   L: { name: 'Entraînement libre', min: 0, need: 3, desc: 'sans chronomètre' }
 };
@@ -38,6 +38,7 @@ function toast(msg) { const t = h('div', { class: 'toast', role: 'status' }, msg
 
 /* ---------- état de la partie ---------- */
 const need = () => FMT[S.fmt].need;
+const nApp = (k) => k + ' appareil' + (k > 1 ? 's' : '');   /* « 1 appareil », « 2 appareils » */
 const pidx = (id) => IDS.indexOf(id);
 const variantOf = (id) => (S.num + pidx(id)) % 3;
 function modDevs(m) { return PZ.filter((p) => p.mod === m); }
@@ -92,7 +93,7 @@ function newGame(o) {
     res: {}, pend: {}, seq: 0, journal: [], end: null, warned: false, auth: false, ok: MODS.map(() => 0), demo: !!o.demo };
   const m = recMod();
   log('Ici le Galilée. Une tempête de poussière arrive par l\'ouest et a mis les six modules de Kepler en défaut. ' + (S.fmt === 'L' ? 'Prenez le temps qu\'il faut : nous restons en orbite.' : 'Nous ne pouvons rester en orbite que ' + f.min + ' minutes.') + ' Rétablissez chaque module, puis décollez avec la Du Châtelet.', 'Galilée');
-  log('Un module est rétabli quand ' + need() + ' de ses appareils ont été traités. Commencez par le module ' + MODS[m].full + ' : les autres équipes sont réparties ailleurs.', 'Galilée');
+  log('Un module est rétabli quand ' + (need() > 1 ? need() + ' de ses appareils ont été traités' : 'un de ses appareils a été traité') + '. Commencez par le module ' + MODS[m].full + ' : les autres équipes sont réparties ailleurs.', 'Galilée');
   save();
 }
 
@@ -209,8 +210,8 @@ function showHub() {
   const rm = recMod();
   const spots = $('#spots');
   const btns = MODS.map((m, i) => {
-    const ok = modOk(i), b = h('button', { class: 'spot' + (ok ? ' ok' : '') + (i === rm ? ' hint' : ''), onclick: () => showRoom(i), 'aria-label': m.full + (ok ? ', module rétabli' : ', ' + modDone(i) + ' appareils traités sur ' + need()) },
-      '<span class="tag"><span class="fn">' + m.fn + '</span><span class="nm"><span class="dot' + (ok ? ' ok' : '') + '"></span>' + m.name + '</span><span class="st">' + (ok ? 'Rétabli' : modDone(i) + ' / ' + need() + ' appareils') + (i === rm && !ok ? '<br>Commencez ici' : '') + '</span></span>');
+    const ok = modOk(i), b = h('button', { class: 'spot' + (ok ? ' ok' : '') + (i === rm ? ' hint' : ''), onclick: () => showRoom(i), 'aria-label': m.full + (ok ? ', module rétabli' : ', ' + nApp(modDone(i)) + ' traité' + (modDone(i) > 1 ? 's' : '') + ' sur ' + need()) },
+      '<span class="tag"><span class="fn">' + m.fn + '</span><span class="nm"><span class="dot' + (ok ? ' ok' : '') + '"></span>' + m.name + '</span><span class="st">' + (ok ? 'Rétabli' : modDone(i) + ' / ' + nApp(need())) + (i === rm && !ok ? '<br>Commencez ici' : '') + '</span></span>');
     spots.append(b); return b;
   });
   Scene.onFrame(() => btns.forEach((b, i) => { const q = Scene.project(BEACONS[i][0], BEACONS[i][1] - 10 - LIFT[i]); b.style.left = q.x + 'px'; b.style.top = q.y + 'px'; }));
@@ -274,7 +275,7 @@ function showRoom(m) {
     scr.style.top = Math.min(q.y, innerHeight - scr.offsetHeight - 12) + 'px';
   });
   Scene.redraw();
-  pan.append(ul, h('p', { class: 'note' }, 'Le module est rétabli quand ' + need() + ' appareils sur 5 ont été traités. Un appareil raté passe en mode dégradé : vous pourrez le reprendre avec d\'autres valeurs après avoir traité une autre panne.'));
+  pan.append(ul, h('p', { class: 'note' }, 'Le module est rétabli quand ' + nApp(need()) + ' sur 5 ' + (need() > 1 ? 'ont été traités' : 'a été traité') + '. Un appareil raté passe en mode dégradé : vous pourrez le reprendre avec d\'autres valeurs après avoir traité une autre panne.'));
   ui().append(pan);
 }
 
@@ -830,7 +831,7 @@ function howTab(pane) {
   pane.append(h('div', { class: 'howto' }, '<ol>' +
     '<li>Partagez le lien de la page (ou déposez le fichier HTML dans Moodle). Aucun compte élève n\'est nécessaire.</li>' +
     '<li>Équipes de 3 sur un ordinateur. Donnez à chaque équipe un numéro différent : il fixe le module de départ et les valeurs numériques. Deux équipes voisines n\'ont donc ni le même module ni les mêmes nombres, et toute la classe joue dans une seule salle.</li>' +
-    '<li>Formats : Express (50 min, 2 appareils par module), Standard (90 min, 3 par module), Intégrale (les 30 pannes, en deux séances : à la fin de la première, les équipes copient leur code bilan et reprennent avec lui à la séance suivante), Entraînement libre (sans chronomètre, pour réviser à la maison).</li>' +
+    '<li>Formats : Express (50 min, 1 appareil par module), Standard (90 min, 2 par module), Intégrale (les 30 pannes, en deux séances : à la fin de la première, les équipes copient leur code bilan et reprennent avec lui à la séance suivante), Entraînement libre (sans chronomètre, pour réviser à la maison).</li>' +
     '<li>Faites tourner les rôles toutes les 2 pannes : un pilote au clavier, un calculateur, un vérificateur qui relit unités et chiffres significatifs.</li>' +
     '<li>Chaque panne demande une réponse produite (pas de choix au hasard), avec 3 essais, des messages ciblés sur les erreurs classiques et une correction rédigée. Avant la première réponse, l\'équipe indique sa certitude : les « fausses certitudes » ressortent dans le bilan.</li>' +
     '<li>Une panne ratée passe en mode dégradé. Elle peut être reprise avec d\'autres valeurs après une autre panne : c\'est le réapprentissage espacé. Pour décoller, il faut rétablir les six modules sans trop d\'appareils en mode dégradé.</li>' +
