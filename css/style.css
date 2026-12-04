@@ -336,3 +336,21 @@ code.py { font-family: var(--mono); font-size: .92em; white-space: pre-wrap; }
 .room .inside { position: relative; transform: none; width: 100%; margin: 0 0 1rem; font-size: .95em; }
 
 @media (prefers-reduced-motion: reduce) { .inside.boot::before { animation: none; } }
+
+/* ---------- fiche de séance (espace enseignant) ---------- */
+.fiche { max-width: 46em; line-height: 1.55; }
+.fiche h2 { font-size: 1.8em; }
+.fiche h4 { margin: .8rem 0 .3rem; }
+.fiche-t { border-collapse: collapse; width: 100%; }
+.fiche-t td { border-top: 1px solid var(--ink-rule); padding: .35rem .6rem .35rem 0; vertical-align: top; }
+.fiche-t td.num { white-space: nowrap; width: 5.5em; font-variant-numeric: tabular-nums; }
+.fiche-fmt { border: 0; padding: 0; margin: 0 1rem 0 0; display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+.fiche-fmt legend { float: left; margin-right: .6rem; color: var(--ink-2); }
+@media print {
+  body.print-fiche { overflow: visible; background: #fff; }
+  body.print-fiche * { visibility: hidden; }
+  body.print-fiche .fiche, body.print-fiche .fiche * { visibility: visible; color: #000; }
+  body.print-fiche .layer { position: static; overflow: visible; background: none; }
+  body.print-fiche .fiche { position: absolute; left: 0; top: 0; max-width: none; font-size: 11pt; }
+  body.print-fiche #world, body.print-fiche #spots, body.print-fiche #hud { display: none; }
+}

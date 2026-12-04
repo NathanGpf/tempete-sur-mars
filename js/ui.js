@@ -777,7 +777,7 @@ function showProf() {
   layer.append(sh); sh.append(doc);
   doc.innerHTML = '<h2>Espace enseignant</h2><p class="sub">Statistiques de la classe à partir des codes bilan, corrections de toutes les pannes et mode d\'emploi.</p>';
   const tabs = h('div', { class: 'tabs', role: 'tablist' }), pane = h('div');
-  const T3 = [['Statistiques de la classe', statsTab], ['Les 30 pannes', listTab], ['Mode d\'emploi', howTab]];
+  const T3 = [['Statistiques de la classe', statsTab], ['Les 30 pannes', listTab], ['Mode d\'emploi', howTab], ['Fiche de séance', ficheTab]];
   T3.forEach(([lab, fn], i) => tabs.append(h('button', { role: 'tab', 'aria-selected': i ? 'false' : 'true', onclick: (e) => { tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', 'false')); e.target.setAttribute('aria-selected', 'true'); pane.innerHTML = ''; fn(pane); } }, lab)));
   const top = h('div', { class: 'actions', style: 'margin:0 0 1rem' });
   top.append(h('button', { class: 'btn', onclick: () => { layer.remove(); showTitle(); } }, 'Retour à l\'accueil'),
@@ -846,6 +846,72 @@ function listTab(pane) {
     });
     pane.append(l);
   });
+}
+/* ---------- fiche de séance imprimable (déroulé, rôles, consignes), selon le format choisi ---------- */
+const FICHE = {
+  E: { titre: 'Express, une séance de 55 min', jeu: FMT.E.min, lanc: 5, bil: 10,
+    seances: null, but: 'Une panne par module : un tour rapide de tout le programme, pour repérer les notions fragiles.' },
+  S: { titre: 'Standard, une séance de 1 h 50', jeu: FMT.S.min, lanc: 10, bil: 10,
+    seances: null, but: 'Deux pannes par module : un entraînement de type bac sur les quatre thèmes.' },
+  I: { titre: 'Intégrale, deux séances', jeu: FMT.I.min, lanc: 10, bil: 10,
+    seances: [80, 70], but: 'Les 30 pannes, en deux séances : une révision complète avant l\'épreuve.' }
+};
+function ficheHTML(k) {
+  const f = FICHE[k], F = FMT[k];
+  const deroule = f.seances
+    ? '<h4>Séance 1</h4><table class="fiche-t"><tbody>' +
+      '<tr><td class="num">' + f.lanc + ' min</td><td>Lancement : la mission, les équipes et leurs numéros, les rôles, les règles (certitude, mode guidé, mode dégradé).</td></tr>' +
+      '<tr><td class="num">' + f.seances[0] + ' min</td><td>Jeu, format ' + F.name + '.</td></tr>' +
+      '<tr><td class="num">5 min</td><td>Chaque équipe ouvre « Bilan », copie son <b>code bilan</b> et le dépose (Moodle, devoir en texte en ligne). Il servira à reprendre la partie.</td></tr></tbody></table>' +
+      '<h4>Séance 2</h4><table class="fiche-t"><tbody>' +
+      '<tr><td class="num">5 min</td><td>Chaque équipe colle son code bilan dans « Reprendre » sur la page d\'accueil.</td></tr>' +
+      '<tr><td class="num">' + f.seances[1] + ' min</td><td>Fin de la partie : il reste du temps de tempête pour toutes les pannes.</td></tr>' +
+      '<tr><td class="num">' + f.bil + ' min</td><td>Bilan : dépôt des codes, retour collectif sur une ou deux notions les moins réussies (onglet Statistiques).</td></tr></tbody></table>'
+    : '<table class="fiche-t"><tbody>' +
+      '<tr><td class="num">' + f.lanc + ' min</td><td>Lancement : la mission, les équipes et leurs numéros, les rôles, les règles (certitude, mode guidé, mode dégradé).</td></tr>' +
+      '<tr><td class="num">' + f.jeu + ' min</td><td>Jeu : la tempête sert de chronomètre. ' + F.desc + '.</td></tr>' +
+      '<tr><td class="num">' + f.bil + ' min</td><td>Bilan : chaque équipe ouvre « Bilan » et dépose son <b>code bilan</b> ; retour collectif sur une ou deux notions les moins réussies (onglet Statistiques).</td></tr></tbody></table>';
+  return '<h2>Tempête sur Mars : fiche de séance</h2>' +
+    '<p class="sub">Format ' + f.titre + '. ' + f.but + '</p>' +
+    '<h3>Préparer</h3><ul>' +
+    '<li>Tester le lien du jeu sur un poste du lycée (ou déposer la version en un seul fichier dans Moodle).</li>' +
+    '<li>Un ordinateur par équipe de 3 (2 à 4 possible), calculatrice, brouillon. Les sons sont coupés par défaut.</li>' +
+    '<li>Préparer les numéros d\'équipe, de 1 à 15 : chaque numéro fixe le module de départ et les valeurs numériques, donc deux équipes voisines ne font pas les mêmes calculs.</li>' +
+    '<li>Prévoir où les équipes déposeront leur code bilan (devoir Moodle en texte en ligne, par exemple).</li></ul>' +
+    '<h3>Déroulé</h3>' + deroule +
+    '<h3>Rôles dans l\'équipe (ils tournent toutes les deux pannes)</h3><ul>' +
+    '<li><b>Pilote</b> : tient le clavier, lit l\'énoncé à voix haute, saisit les réponses.</li>' +
+    '<li><b>Calculateur</b> : pose le calcul au brouillon et à la calculatrice.</li>' +
+    '<li><b>Vérificateur</b> : relit unités, conversions et chiffres significatifs avant chaque validation.</li>' +
+    '<li>À 4, un <b>rapporteur</b> note les erreurs de l\'équipe pour le retour collectif ; à 2, la vérification est partagée.</li></ul>' +
+    '<h3>Consignes aux élèves (à lire ou projeter)</h3><ol>' +
+    '<li>Chaque réponse vient d\'un calcul fait au brouillon : pas d\'essai au hasard, les essais sont comptés.</li>' +
+    '<li>Avant la première réponse, indiquez honnêtement votre certitude : les fausses certitudes sont signalées dans le bilan.</li>' +
+    '<li>Après un échec, faites le mode guidé jusqu\'au bout, puis reprenez la panne avec les nouvelles valeurs.</li>' +
+    '<li>Lisez la correction de chaque panne, même réussie : elle contient le « À retenir ».</li>' +
+    '<li>Avant de fermer la page, ouvrez « Bilan » et notez votre code bilan.</li></ol>' +
+    '<h3>Pendant le jeu, l\'enseignant</h3><ul>' +
+    '<li>Circule et ne donne pas les réponses : il renvoie vers les coups de pouce, l\'aide du mode guidé et le cours.</li>' +
+    '<li>Note les erreurs qui reviennent d\'une équipe à l\'autre, pour le retour collectif.</li></ul>' +
+    '<h3>Après la séance</h3><ul>' +
+    '<li>Coller tous les codes bilan dans l\'onglet Statistiques : réussite par notion, de la moins réussie à la plus réussie.</li>' +
+    '<li>Chaque équipe a reçu un plan de révision espacé (le lendemain, à 3 jours, à une semaine) : le rappeler aux élèves.</li>' +
+    '<li>Certaines notions du programme ne sont dans aucune panne : voir docs/couverture-programme.md dans le dépôt du jeu.</li></ul>';
+}
+function ficheTab(pane) {
+  let k = 'S';
+  const bar = h('div', { class: 'actions', style: 'margin:0 0 1rem;align-items:center;flex-wrap:wrap' });
+  const sel = h('fieldset', { class: 'fiche-fmt' }, '<legend>Format de la séance</legend>' + ['E', 'S', 'I'].map((x) =>
+    '<label><input type="radio" name="fichefmt" value="' + x + '"' + (x === k ? ' checked' : '') + '> ' + FMT[x].name + '</label>').join(''));
+  const fiche = h('section', { class: 'fiche', 'aria-live': 'polite' }, ficheHTML(k));
+  sel.addEventListener('change', (e) => { k = e.target.value; fiche.innerHTML = ficheHTML(k); });
+  const pr = h('button', { class: 'btn primary', onclick: () => {
+    document.body.classList.add('print-fiche');
+    try { window.print(); } catch (e) { toast('Impression impossible ici : utilisez le menu Imprimer du navigateur.'); }
+    setTimeout(() => document.body.classList.remove('print-fiche'), 500);
+  } }, 'Imprimer la fiche');
+  bar.append(sel, pr);
+  pane.append(bar, fiche);
 }
 function howTab(pane) {
   pane.append(h('div', { class: 'howto' }, '<ol>' +
