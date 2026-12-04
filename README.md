@@ -103,9 +103,9 @@ Notez votre nom en face d'une tâche avant de la commencer, pour éviter de trav
 | Passer au vouvoiement les messages automatiques (« vérifie le signe », « Ta valeur est juste à une puissance de dix près ») | `js/core.js` (`judgeNum`) | Hauke et Claude |
 | Ne plus afficher « Conseillé pour commencer » dans un module déjà rétabli | `js/ui.js` (`showRoom`) | Hauke et Claude |
 | Permettre les formules dans les conseils de révision du bilan (`tip`) | `js/ui.js` (bilan) | Hauke et Claude |
-| Relecture croisée des modules 1 et 2 (énoncés, corrections, sources), par une personne qui ne les a pas écrits | `js/puzzles.js` (1A à 2E) | Hauke et Claude |
-| Relecture croisée des modules 3 et 4 | `js/puzzles.js` (3A à 4E) | Hauke et Claude |
-| Relecture croisée des modules 5 et 6 | `js/puzzles.js` (5A à 6E) | Hauke et Claude |
+| Relecture croisée des modules 1 et 2 (énoncés, corrections, sources), par une personne qui ne les a pas écrits | `js/puzzles.js` (1A à 2E), [`docs/relecture-croisee.md`](docs/relecture-croisee.md) | Hauke et Claude |
+| Relecture croisée des modules 3 et 4 | `js/puzzles.js` (3A à 4E), [`docs/relecture-croisee.md`](docs/relecture-croisee.md) | Hauke et Claude |
+| Relecture croisée des modules 5 et 6 | `js/puzzles.js` (5A à 6E), [`docs/relecture-croisee.md`](docs/relecture-croisee.md) | Hauke et Claude |
 | Questions Python dans d'autres pannes (ex. 6B vecteurs vitesse, 1A décroissance radioactive) | `js/puzzles.js` | Hauke et Claude |
 | Comparer les pannes au programme (BO) et lister les notions absentes, sans ajouter de panne | [`docs/couverture-programme.md`](docs/couverture-programme.md) | Hauke et Claude |
 | Sons de réparation (soudure, remise sous tension) | `js/scene.js` (`Sound`) | Hauke et Claude |
