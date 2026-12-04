@@ -52,7 +52,39 @@ function recDev(m) { const d = modDevs(m), s = (S.num - 1 + m) % 5; for (let k =
 function canRetry(r) { return r && r.st === 3 && (r.gd || S.seq > r.at); }
 function progress() { return S.fmt === 'L' ? 0.18 : Math.min(1, Math.max(0, 1 - S.left / S.dur)); }
 function log(text, who) { S.journal.push({ t: stamp(), who: who || 'Kepler', text }); if (S.journal.length > 60) S.journal.shift(); }
-function syncScene() { if (!S) return; Scene.set({ p: progress(), mods: MODS.map((_, m) => (modOk(m) ? 1 : 0)) }); Sound.level(progress()); }
+function syncScene() { if (!S) return; Scene.set({ p: progress(), mods: MODS.map((_, m) => (modOk(m) ? 1 : 0)), eff: effects() }); Sound.level(progress()); }
+
+/* ---------- réglages : la valeur trouvée par l'équipe règle l'appareil ----------
+   À la réussite d'une panne, on garde la dernière réponse (valeur tapée, ou conclusion
+   si la panne se termine par un choix) : elle s'affiche sur l'écran du module.
+   effects() traduit quelques réglages en éléments visibles du décor (scene.js). */
+const fixedOk = (id) => { const r = S && S.res[id]; return r && (r.st === 1 || r.st === 2 || r.st === 4) ? r : null; };
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+function effects() {
+  const r2A = fixedOk('2A'), r3A = fixedOk('3A'), r4C = fixedOk('4C');
+  const p3A = PZ[pidx('3A')], nO = r3A && p3A.vars[r3A.v] ? p3A.vars[r3A.v].nO : 0;
+  return {
+    sol: fixedOk('1E') ? 1 : 0,                                        /* capteur de jour : panneaux solaires actifs */
+    ant: r2A ? clamp01(((isFinite(r2A.val) ? r2A.val : 2.4)) / 3) : 0,  /* vitesse du Galilée (km/s) : cadence des ondes de l'antenne */
+    o2: r3A ? clamp01(nO / 6) : 0,                                      /* dioxygène produit : jauge du réservoir */
+    eta: r4C ? clamp01((isFinite(r4C.val) ? r4C.val : 85) / 100) : 0,   /* rendement : panache de la cheminée */
+    warm: fixedOk('5C') ? 1 : 0,                                        /* radiateurs : hublots chauds */
+    tower: fixedOk('6A') ? 1 : 0                                        /* ordinateur de vol : feux de la tour */
+  };
+}
+function plainShort(html) {
+  const d = document.createElement('div'); d.innerHTML = html;
+  let t = d.textContent.trim();
+  for (const cut of [' : ', ' (', ', ']) { const i = t.indexOf(cut); if (i > 0) t = t.slice(0, i); }
+  return t;
+}
+function reglage(steps, vals) {
+  const k = steps.length - 1, s = steps[k], v = vals && vals[k];
+  if (!v) return null;
+  if (s.kind === 'num') return { val: v.x, set: n(v.x, 3) + (s.unit ? NN + tex(s.unit) : '') };
+  if (s.kind === 'slots') return { set: esc(plainShort(ansText(s))) };
+  return { set: esc(plainShort(v.t)) };
+}
 
 function newGame(o) {
   const f = FMT[o.fmt];
@@ -227,8 +259,21 @@ function showRoom(m) {
     const r = S.res[p.id];
     const li = h('li'); ul.append(li);
     li.append(h('button', { class: 'dev' + (r ? ' s' + r.st : '') + (p.id === rd ? ' rec' : ''), onclick: () => openPuzzle(p.id) },
-      '<b>' + p.dev + '</b><span>' + p.title + '. ' + devStatus(p) + (p.id === rd ? '. Conseillé pour commencer' : '') + '</span>'));
+      '<b>' + p.dev + '</b><span>' + p.title + '. ' + devStatus(p) + (r && r.set && r.st !== 3 ? '. Réglé sur ' + r.set : '') + (p.id === rd ? '. Conseillé pour commencer' : '') + '</span>'));
   });
+  const scr = h('div', { class: 'screen', 'aria-hidden': 'true' }, '<b>Écran de réglages</b>' + modDevs(m).map((p) => {
+    const r = S.res[p.id], fx = r && r.st !== 3;
+    return '<span class="' + (fx ? 'on' : 'off') + '">' + p.dev + ' : ' + (fx ? (r.set || 'réparé') : (r ? 'mode dégradé' : 'en défaut')) + '</span>';
+  }).join(''));
+  $('#spots').append(scr);
+  /* l'écran est posé au sol, devant le bâtiment, sans passer sous le panneau du module */
+  Scene.onFrame(() => {
+    const q = Scene.project(BEACONS[m][0], 578), w = scr.offsetWidth, pr = pan.getBoundingClientRect();
+    const right = (pr.left > innerWidth / 2 ? pr.left : innerWidth) - 12 - w / 2;
+    scr.style.left = Math.max(w / 2 + 12, Math.min(q.x, right)) + 'px';
+    scr.style.top = Math.min(q.y, innerHeight - scr.offsetHeight - 12) + 'px';
+  });
+  Scene.redraw();
   pan.append(ul, h('p', { class: 'note' }, 'Le module est rétabli quand ' + need() + ' appareils sur 5 ont été traités. Un appareil raté passe en mode dégradé : vous pourrez le reprendre avec d\'autres valeurs après avoir traité une autre panne.'));
   ui().append(pan);
 }
@@ -493,7 +538,7 @@ function submit() {
     let chosen = null;
     if (s.choice) { const c = R.querySelector('input[name=ch]:checked'); if (!c) { fb('info', 'Indiquez aussi le sens d\'évolution.'); return; } chosen = +c.value; }
     const j = judgeNum(x, s);
-    ok = j.ok; msg = j.msg || '';
+    ok = j.ok; msg = j.msg || ''; cur.given = { x };
     if (ok && s.choice && chosen !== s.choice.ok) { ok = false; msg = s.choice.no; }
     if (cur.q.fig && cur.q.fig.kind === 'shot' && cur.fig && x > 0 && x < 1e4) {
       cur.lock = true; R.querySelector('#submit').disabled = true;
@@ -508,13 +553,14 @@ function submit() {
   } else {
     const c = R.querySelector('input[name=qc]:checked');
     if (!c) { fb('info', 'Choisissez une réponse.'); return; }
-    const o = s.opts[+c.value]; ok = o.ok; msg = o.why || s.why || '';
+    const o = s.opts[+c.value]; ok = o.ok; msg = o.why || s.why || ''; cur.given = { t: o.t };
   }
   verdict(ok, msg, s);
 }
 function stepGot(s) { return s.okmsg ? s.okmsg : 'Réponse juste : ' + ansText(s) + '.'; }
 function nextStep(s, got) {
   cur.log.push({ ask: s.ask, got });
+  if (cur.mode === 'play') { cur.vals = cur.vals || []; cur.vals[cur.step] = cur.given || {}; }
   cur.step++; cur.tries = 0;
   if (cur.step >= stepsNow().length) {
     const R = cur.el.R, sc = R.querySelector('.stepcur'), i = cur.log.length;
@@ -557,7 +603,8 @@ function record(ok) {
   if (cur.first) S.res[id] = { st: ok ? (cur.errs === 0 && cur.hints === 0 ? 1 : 2) : 3, conf: cur.conf, hints: cur.hints, tries: Math.min(7, cur.sub), dur: cur.dur, v: cur.v, gd: 0 };
   else { const r = S.res[id]; r.v = cur.v; r.dur += cur.dur; r.gd = 0; if (ok) r.st = 4; }
   S.seq++; S.res[id].at = S.seq;
-  log(cur.p.dev + (ok ? ' réparé.' : (cur.q.guide ? ' en défaut : passage en mode guidé.' : ' en mode dégradé.')));
+  if (ok) { const g = reglage(cur.q.steps, cur.vals); if (g) { S.res[id].set = g.set; S.res[id].val = g.val; } }
+  log(cur.p.dev + (ok ? ' réparé' + (S.res[id].set ? ', réglé sur ' + S.res[id].set : '') + '.' : (cur.q.guide ? ' en défaut : passage en mode guidé.' : ' en mode dégradé.')));
   const m = cur.p.mod;
   if (modOk(m) && !S.ok[m]) { S.ok[m] = 1; log(MODS[m].msg, 'Galilée'); toast(MODS[m].full + ' rétabli.'); Sound.fix(); }
   if (canLaunch() && !S.auth) { S.auth = true; log('Les six modules répondent. Décollage autorisé : rejoignez le pas de tir Newton.', 'Galilée'); toast('Décollage autorisé.'); }

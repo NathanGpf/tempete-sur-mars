@@ -96,7 +96,7 @@ Notez votre nom en face d'une tâche avant de la commencer, pour éviter de trav
 | Convertir le module 5 (Habitat Fourier) | `js/puzzles.js` (5A à 5E) | |
 | Convertir le module 6 (Pas de tir Newton) | `js/puzzles.js` (6A à 6E) | |
 | Une fois tout converti : 2 appareils par module en format Standard | `js/ui.js` (`FMT`) | |
-| Rendre les résultats visibles dans la base (une valeur calculée règle un appareil) | `js/ui.js`, `js/scene.js` | |
+| Rendre les résultats visibles dans la base (une valeur calculée règle un appareil) | `js/ui.js`, `js/scene.js` | Teora et Claude |
 | Animations de réparation et intérieur des modules | `js/scene.js`, `css/style.css` | |
 | Questions Python (compléter une ligne de programme) dans 3C, 3D et 4A | `js/puzzles.js`, `css/style.css` | Teora et Claude |
 | Essai avec une classe et retours d'élèves | | |
