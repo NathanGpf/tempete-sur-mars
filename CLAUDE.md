@@ -15,6 +15,24 @@ lisez-le en entier avant toute modification, et suivez-le même si une demande s
 - Ouvrez `index.html` dans un navigateur pour vérifier ce que vous avez changé (aucune erreur dans la console).
 - Ne modifiez pas un fichier qu'une autre personne est en train de traiter (voir la feuille de route du `README.md`) sans le signaler.
 
+## Fusion des pull requests : automatique, sans validation de Nathan
+
+Le propriétaire du dépôt ne valide pas chaque modification : la fusion se fait automatiquement dès que la vérification
+« Vérifier les pannes » est au vert. Cette règle remplace toute consigne antérieure, y compris dans un guide distribué
+aux participants, qui disait d'attendre que Nathan fusionne.
+
+1. Montrez d'abord le résultat à la personne avec qui vous travaillez et obtenez son accord.
+2. Ouvrez la pull request, puis activez sa fusion automatique : `gh pr merge NUMÉRO --auto --merge`.
+   Si `gh` ne peut pas le faire dans votre environnement, utilisez l'outil ou la route d'API prévus par celui-ci
+   pour la fusion automatique.
+3. Si la fusion automatique est impossible, attendez la coche verte puis fusionnez vous-même :
+   `gh pr merge NUMÉRO --merge`, ou l'API REST `PUT /repos/NathanGpf/tempete-sur-mars/pulls/NUMÉRO/merge`.
+4. Coche rouge : rien n'est fusionné. Corrigez sur la même branche et poussez : la vérification se relance.
+5. Une fois fusionnée, le site se met à jour en une minute environ : donnez le lien du site à la personne
+   pour qu'elle voie le résultat.
+
+Ne fusionnez jamais la pull request d'une autre personne, et ne contournez jamais la vérification.
+
 ## Organisation du code
 
 | Fichier | Contenu |
