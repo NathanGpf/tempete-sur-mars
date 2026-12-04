@@ -32,7 +32,7 @@ ou ouvrez `index.html` dans un navigateur après avoir téléchargé le dépôt.
    choisissez votre compte, cochez « Only select repositories », sélectionnez `tempete-sur-mars`, puis « Install ».
    Seul le propriétaire du dépôt peut le faire, une seule fois, et cela vaut pour tous les participants.
    La protection de `main` reste active : Claude crée des branches et des pull requests, mais rien n'arrive sur le site
-   sans les tests au vert et la fusion par une personne. L'application se retire dans « Settings », « Applications »
+   sans les tests au vert. L'application se retire dans « Settings », « Applications »
    du compte GitHub.
 
 ## Contribuer
@@ -55,8 +55,11 @@ Avant la première séance, chaque participant doit :
 « Create a new branch and start a pull request ». Pour un éditeur complet dans le navigateur, appuyez sur `.`
 depuis la page du dépôt.
 
-**Valider une pull request.** Vérifiez que la coche verte « Vérifier les pannes » est présente, essayez le jeu si
-besoin, puis cliquez sur « Merge pull request ». Le site en ligne se met à jour environ une minute plus tard.
+**Fusion automatique.** Personne n'a besoin de valider à la main : chaque pull request est fusionnée automatiquement
+dès que la vérification « Vérifier les pannes » est au vert (réglage « Allow auto-merge » activé dans « Settings »,
+« General »). Si la coche est rouge, rien n'est fusionné tant que ce n'est pas corrigé. Le site en ligne se met à jour
+environ une minute après la fusion. Pour une pull request faite à la main, cliquez sur « Enable auto-merge »
+(ou « Merge pull request » une fois la coche verte).
 
 **Travailler à plusieurs en même temps.** Répartissez-vous les fichiers grâce à la feuille de route ci-dessous.
 Pour écrire ensemble dans les mêmes fichiers, utilisez l'extension Live Share de VS Code.
