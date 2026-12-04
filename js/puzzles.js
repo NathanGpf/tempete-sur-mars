@@ -1088,121 +1088,241 @@ PZ.push({ id: '5E', mod: 4, dev: 'Sonde extérieure', title: 'Température de Ma
 /* ================= Module 6 : Pas de tir Newton ================= */
 
 PZ.push({ id: '6A', mod: 5, dev: 'Ordinateur de vol', title: 'Profil d\'ascension', icon: 'rocket', th: 'MV', notion: 'Deuxième loi de Newton',
+  src: 'Adapté du bac 2024 Polynésie (septembre), exercice 3 « Émilie du Châtelet, Madame Pompon Newton » (énoncer et appliquer la deuxième loi de Newton, puis établir les équations horaires par primitives successives avec les conditions initiales).',
   tip: 'Refaites la méthode complète : système, référentiel, bilan des forces, projection, puis intégrations avec les conditions initiales.',
   vars: [{ m: 18, F: 120, dt: 20 }, { m: 15, F: 90, dt: 30 }, { m: 20, F: 150, dt: 15 }],
   make(p) {
-    const g = 3.71, a = p.F / p.m - g, ans = 0.5 * a * p.dt * p.dt;
-    return { type: 'num', unit: 'm', ans, tol: 0.02,
+    const g = 3.71, mk = p.m * 1e3, P = mk * g, a = p.F / p.m - g, v = a * p.dt, ans = 0.5 * a * p.dt * p.dt;
+    const proj = OPT(['*m* *a* = *F* − *m* *g*', '*m* *a* = *F* + *m* *g*', '*m* *a* = *F*', '*a* = *F* − *g*'], 0);
+    const hor = OPT(['*v*(*t*) = *a* *t* et *z*(*t*) = ½ *a* *t*^{2}', '*v*(*t*) = *a* *t* et *z*(*t*) = *a* *t*^{2}', '*v*(*t*) = *a* et *z*(*t*) = *a* *t*', '*v*(*t*) = ½ *a* *t*^{2} et *z*(*t*) = *a* *t*'], 0);
+    return {
       story: T`L'ordinateur de vol a perdu son profil d'ascension. La navette Du Châtelet a une masse *m* = ${p.m} t au décollage, et ses moteurs exercent une poussée verticale *F* = ${p.F} kN. Pendant les premières secondes du vol, on considère que la masse et la poussée restent constantes, et on néglige les frottements de l'atmosphère martienne.`,
-      data: [T`Intensité de la pesanteur sur Mars : *g* = 3,71 m·s^{−2}.`, T`La navette décolle sans vitesse initiale. 1 t = 10^{3} kg.`],
-      ask: T`Quelle altitude la navette atteint-elle ${p.dt} s après le décollage ?`,
+      data: [T`Intensité de la pesanteur sur Mars : *g* = 3,71 m·s^{−2}.`, T`La navette décolle sans vitesse initiale. 1 t = 10^{3} kg ; 1 kN = 10^{3} N.`],
+      steps: [
+        { kind: 'qcm', ask: T`Système : la navette. Référentiel : le sol martien, supposé galiléen. L'axe vertical (*Oz*) est orienté vers le haut. Quelle relation traduit la deuxième loi de Newton projetée sur cet axe ?`, opts: proj,
+          why: T`Deux forces s'exercent sur la navette : la poussée, vers le haut (+*F*), et le poids, vers le bas (−*m* *g*). Leur somme est égale à *m* × *a*.`,
+          okmsg: T`*m* *a* = *F* − *m* *g* : la poussée vers le haut, le poids vers le bas.` },
+        { kind: 'num', ask: T`Calculez l'accélération *a* de la navette.`, unit: 'm·s^{−2}', ans: a, tol: 0.015,
+          errs: [
+            { v: p.F / p.m, m: T`Votre bilan des forces est incomplet : le poids de la navette s'oppose à la poussée.` },
+            { v: p.F / p.m + g, m: T`Le poids est dirigé vers le bas : il se retranche de la poussée.` },
+            { v: 1e3 * p.F / p.m - g, m: T`Convertissez à la fois la poussée en newtons et la masse en kilogrammes.` }
+          ],
+          okmsg: T`*a* = \frac{*F*}{*m*} − *g* = \frac{${p.F} × 10^{3}}{${p.m} × 10^{3}} − 3,71 = ${Q(a, 3, 'm·s^{−2}')}.` },
+        { kind: 'num', ask: T`Quelle altitude la navette atteint-elle ${p.dt} s après le décollage ?`, unit: 'm', ans, tol: 0.02,
+          errs: [
+            { v: 0.5 * (p.F / p.m) * p.dt * p.dt, m: T`Votre bilan des forces est incomplet : le poids de la navette s'oppose à la poussée.` },
+            { v: a * p.dt * p.dt, m: T`*z* = ½ *a* *t*^{2} : n'oubliez pas le facteur ½.` },
+            { v: a * p.dt, m: T`C'est la vitesse atteinte. L'altitude vaut *z* = ½ *a* *t*^{2}.` },
+            { v: 0.5 * a * p.dt, m: T`Le temps est au carré : *z* = ½ *a* *t*^{2}.` }
+          ],
+          okmsg: T`*z* = ½ × ${n(a, 3)} × ${p.dt}^{2} = ${Q(ans, 3, 'm')}.` }
+      ],
+      guide: [
+        { kind: 'qcm', help: T`Après le décollage, le sol ne touche plus la navette, et on néglige l'atmosphère.`, ask: T`Quelles forces s'exercent sur la navette pendant l'ascension ?`,
+          opts: OPT(['Le poids et la poussée des moteurs', 'La poussée seule', 'Le poids seul', 'Le poids, la poussée et la réaction du sol'], 0) },
+        { kind: 'num', help: T`*P* = *m* × *g*, avec *m* en kilogrammes : ${p.m} t = ${fx(mk)} kg. Divisez ensuite par 10^{3} pour avoir des kilonewtons.`, ask: T`Calculez le poids *P* de la navette, en kilonewtons.`, unit: 'kN', ans: P / 1e3, tol: 0.015 },
+        { kind: 'qcm', help: T`L'axe est orienté vers le haut : une force vers le haut compte positivement, une force vers le bas négativement.`, ask: T`Quelle relation traduit la deuxième loi de Newton projetée sur l'axe vertical (*Oz*) ?`, opts: proj },
+        { kind: 'num', help: T`*a* = \frac{*F* − *P*}{*m*} = \frac{${p.F} − ${n(P / 1e3, 3)}}{${p.m}}. Des kilonewtons divisés par des tonnes donnent des m·s^{−2}.`, ask: T`Calculez l'accélération *a*.`, unit: 'm·s^{−2}', ans: a, tol: 0.015 },
+        { kind: 'qcm', help: T`La navette part du repos (*v*(0) = 0) depuis le sol (*z*(0) = 0). On cherche une primitive de *a*, puis une primitive de *v*.`, ask: T`Quelles sont les équations horaires du mouvement ?`, opts: hor },
+        { kind: 'num', help: T`*z* = ½ × ${n(a, 3)} × ${p.dt}^{2}.`, ask: T`Calculez l'altitude atteinte ${p.dt} s après le décollage.`, unit: 'm', ans, tol: 0.02 }
+      ],
       hints: [
         T`Système : la navette. Référentiel : le sol martien, supposé galiléen. Forces : le poids et la poussée. Deuxième loi de Newton, en projection sur un axe vertical vers le haut : *m* *a* = *F* − *m* *g*.`,
         T`L'accélération est constante : *v*(*t*) = *a* *t*, puis *z*(*t*) = ½ *a* *t*^{2}, puisque la navette part du repos.`
       ],
-      errs: [
-        { v: 0.5 * (p.F / p.m) * p.dt * p.dt, m: T`Votre bilan des forces est incomplet : le poids de la navette s'oppose à la poussée.` },
-        { v: a * p.dt * p.dt, m: T`*z* = ½ *a* *t*^{2} : n'oubliez pas le facteur ½.` },
-        { v: a, m: T`C'est l'accélération. Il reste à intégrer deux fois pour obtenir l'altitude.` },
-        { v: a * p.dt, m: T`C'est la vitesse atteinte. L'altitude vaut *z* = ½ *a* *t*^{2}.` },
-        { v: 0.5 * a * p.dt, m: T`Le temps est au carré : *z* = ½ *a* *t*^{2}.` }
-      ],
-      sol: T`Deuxième loi de Newton, projetée sur la verticale : *m* *a* = *F* − *m* *g*, donc *a* = \frac{*F*}{*m*} − *g* = \frac{${p.F} × 10^{3}}{${p.m} × 10^{3}} − 3,71 = ${Q(a, 3, 'm·s^{−2}')}. L'accélération est constante et la navette part du repos : *z* = ½ *a* *t*^{2} = ½ × ${n(a, 3)} × ${p.dt}^{2} = ${Q(ans, 3, 'm')}.`,
+      sol: T`Système : la navette, dans le référentiel du sol martien supposé galiléen. Forces : le poids, vers le bas, et la poussée, vers le haut. Deuxième loi de Newton projetée sur un axe vertical orienté vers le haut : *m* *a* = *F* − *m* *g*, donc *a* = \frac{*F*}{*m*} − *g* = \frac{${p.F} × 10^{3}}{${p.m} × 10^{3}} − 3,71 = ${Q(a, 3, 'm·s^{−2}')}. L'accélération est constante ; avec *v*(0) = 0 et *z*(0) = 0, les primitives successives donnent *v*(*t*) = *a* *t* et *z*(*t*) = ½ *a* *t*^{2}. À *t* = ${p.dt} s : *z* = ½ × ${n(a, 3)} × ${p.dt}^{2} = ${Q(ans, 3, 'm')}, atteints à la vitesse de ${Q(v, 3, 'm·s^{−1}')}.`,
       keep: T`Deuxième loi de Newton : dans un référentiel galiléen, la somme des forces est égale à *m* × *a*. Méthode : système, référentiel, bilan des forces, projection, puis intégrations successives avec les conditions initiales.` };
   } });
 
 PZ.push({ id: '6B', mod: 5, dev: 'Lanceur de balises', title: 'Tir de la balise', icon: 'parab', th: 'MV', notion: 'Mouvement dans un champ de pesanteur',
-  tip: 'Rétablissez les équations horaires et l\'équation de la trajectoire d\'un projectile à partir de la deuxième loi de Newton.',
+  src: 'Adapté du bac 2024 Centres étrangers 1, jour 1, exercice 3 « L\'homme-canon » (partie 2 : équations horaires du mouvement dans le champ de pesanteur, puis portée du tir).',
+  tip: 'Rétablissez les équations horaires et l\'expression de la portée d\'un projectile à partir de la deuxième loi de Newton.',
   vars: [{ al: 45, d: 150 }, { al: 30, d: 120 }, { al: 60, d: 200 }],
   make(p) {
-    const g = 3.71, s1 = Math.sin(p.al * Math.PI / 180), s2 = Math.sin(2 * p.al * Math.PI / 180), ans = Math.sqrt(g * p.d / s2);
+    const g = 3.71, s1 = Math.sin(p.al * Math.PI / 180), s2 = Math.sin(2 * p.al * Math.PI / 180), v2 = g * p.d / s2, ans = Math.sqrt(v2);
     const errs = [
       { v: Math.sqrt(9.81 * p.d / s2), m: T`Vous êtes sur Mars : l'intensité de la pesanteur vaut 3,71 m·s^{−2}, pas 9,81.` },
-      { v: g * p.d / s2, m: T`Il manque la racine carrée : la portée dépend de *v*_{0}^{2}.` }
+      { v: v2, m: T`Il manque la racine carrée : la portée dépend de *v*_{0}^{2}.` }
     ];
     if (Math.abs(s1 - s2) > 0.05) errs.push({ v: Math.sqrt(g * p.d / s1), m: T`La portée fait intervenir sin(2α), pas sin α.` });
-    return { type: 'num', unit: 'm·s^{−1}', ans, tol: 0.015, submit: 'Tirer la balise',
+    const hor = OPT([
+      '*x*(*t*) = *v*_{0} cos α × *t* et *y*(*t*) = −½ *g* *t*^{2} + *v*_{0} sin α × *t*',
+      '*x*(*t*) = *v*_{0} sin α × *t* et *y*(*t*) = −½ *g* *t*^{2} + *v*_{0} cos α × *t*',
+      '*x*(*t*) = *v*_{0} cos α × *t* et *y*(*t*) = ½ *g* *t*^{2} + *v*_{0} sin α × *t*',
+      '*x*(*t*) = −½ *g* *t*^{2} + *v*_{0} cos α × *t* et *y*(*t*) = *v*_{0} sin α × *t*'], 0);
+    const por = OPT(['*d* = \\frac{*v*_{0}^{2} sin(2α)}{*g*}', '*d* = \\frac{*v*_{0}^{2} sin α}{*g*}', '*d* = \\frac{*v*_{0} sin(2α)}{*g*}', '*d* = \\frac{2 *v*_{0}^{2} sin(2α)}{*g*}'], 0);
+    const repere = T`Repère : origine au lanceur, axe (*Ox*) horizontal vers le repère, axe (*Oy*) vertical vers le haut.`;
+    return {
       story: T`Avant le décollage, il faut baliser la zone de retombée des débris. Un lanceur pneumatique tire une balise lumineuse vers un repère situé à *d* = ${p.d} m, sur un terrain horizontal, avec un angle de tir α = ${p.al}° au-dessus de l'horizontale. L'atmosphère martienne est si ténue que les frottements sont négligeables. Il reste trois balises.`,
-      data: [T`Intensité de la pesanteur sur Mars : *g* = 3,71 m·s^{−2}.`, T`La balise est lancée depuis le sol, à l'origine du repère.`],
+      data: [T`Intensité de la pesanteur sur Mars : *g* = 3,71 m·s^{−2}.`, T`La balise est lancée depuis le sol, à l'origine du repère. 2 sin α cos α = sin(2α).`],
       fig: { kind: 'shot', al: p.al, d: p.d, g },
-      ask: T`Calculez la vitesse initiale *v*_{0} qui fait retomber la balise sur le repère, puis tirez.`,
+      steps: [
+        { kind: 'qcm', ask: T`${repere} La seule force est le poids. Quelles sont les équations horaires de la balise ?`, opts: hor,
+          why: T`D'après la deuxième loi de Newton, l'accélération est égale au champ de pesanteur : *a*_{x} = 0 et *a*_{y} = −*g*. Avec *v*_{0x} = *v*_{0} cos α et *v*_{0y} = *v*_{0} sin α, deux primitives successives donnent *x*(*t*) et *y*(*t*).`,
+          okmsg: T`Mouvement uniforme à l'horizontale, uniformément accéléré (vers le bas) à la verticale.` },
+        { kind: 'qcm', ask: T`La balise retombe au sol (*y* = 0) à l'instant *t* = \frac{2 *v*_{0} sin α}{*g*}. Quelle est l'expression de la portée *d* ?`, opts: por,
+          why: T`On remplace *t* dans *x*(*t*) : *d* = *v*_{0} cos α × \frac{2 *v*_{0} sin α}{*g*} = \frac{*v*_{0}^{2} × 2 sin α cos α}{*g*}, et 2 sin α cos α = sin(2α).`,
+          okmsg: T`*d* = \frac{*v*_{0}^{2} sin(2α)}{*g*}.` },
+        { kind: 'num', ask: T`Calculez la vitesse initiale *v*_{0} qui fait retomber la balise sur le repère, puis tirez.`, unit: 'm·s^{−1}', ans, tol: 0.015, errs, shoot: true, submit: 'Tirer la balise',
+          okmsg: T`*v*_{0} = \sqrt{\frac{*g* *d*}{sin(2α)}} = \sqrt{\frac{3,71 × ${p.d}}{${n(s2, 3)}}} = ${Q(ans, 3, 'm·s^{−1}')}.` }
+      ],
+      guide: [
+        { kind: 'qcm', help: T`Les frottements sont négligeables : seul le poids s'exerce. Deuxième loi de Newton : *m* *a* = *m* *g*.`, ask: T`Que peut-on dire de l'accélération de la balise pendant son vol ?`,
+          opts: OPT(['Elle est verticale, vers le bas, de valeur *g* = 3,71 m·s^{−2}', 'Elle est nulle, car plus rien ne pousse la balise', 'Elle a la direction de la vitesse initiale', 'Elle diminue au cours du vol'], 0) },
+        { kind: 'qcm', help: T`Le vecteur vitesse initiale est incliné de α au-dessus de l'horizontale : le côté adjacent à l'angle α est horizontal.`, ask: T`Quelles sont les coordonnées de la vitesse initiale ?`,
+          opts: OPT(['*v*_{0x} = *v*_{0} cos α et *v*_{0y} = *v*_{0} sin α', '*v*_{0x} = *v*_{0} sin α et *v*_{0y} = *v*_{0} cos α', '*v*_{0x} = *v*_{0} et *v*_{0y} = 0', '*v*_{0x} = 0 et *v*_{0y} = *v*_{0}'], 0) },
+        { kind: 'qcm', help: T`*a*_{x} = 0 et *a*_{y} = −*g* : on cherche deux primitives successives, avec la balise partant de l'origine.`, ask: T`${repere} Quelles sont les équations horaires de la balise ?`, opts: hor },
+        { kind: 'qcm', help: T`*y* = 0 donne *t* = \frac{2 *v*_{0} sin α}{*g*}. Remplacez *t* dans *x*(*t*), puis utilisez 2 sin α cos α = sin(2α).`, ask: T`Quelle est l'expression de la portée *d* ?`, opts: por },
+        { kind: 'num', help: T`2α = ${2 * p.al}°. Vérifiez que la calculatrice est réglée en degrés.`, ask: T`Calculez sin(2α).`, unit: '', ans: s2, tolAbs: 0.005 },
+        { kind: 'num', help: T`D'après l'expression de la portée : *v*_{0}^{2} = \frac{*g* *d*}{sin(2α)} = \frac{3,71 × ${p.d}}{${n(s2, 3)}}.`, ask: T`Calculez *v*_{0}^{2}.`, unit: 'm^{2}·s^{−2}', ans: v2, tol: 0.015 },
+        { kind: 'num', help: T`*v*_{0} = \sqrt{${n(v2, 3)}}. Le lanceur tire avec la valeur que vous donnez : regardez où retombe la balise.`, ask: T`Calculez *v*_{0}, puis tirez.`, unit: 'm·s^{−1}', ans, tol: 0.015, shoot: true, submit: 'Tirer la balise' }
+      ],
       hints: [
         T`Dans le champ de pesanteur uniforme, les équations horaires sont : *x*(*t*) = *v*_{0} cos α × *t* et *y*(*t*) = *v*_{0} sin α × *t* − ½ *g* *t*^{2}.`,
         T`La balise touche le sol quand *y* = 0, à l'instant *t* = \frac{2 *v*_{0} sin α}{*g*}. La portée vaut donc *d* = \frac{*v*_{0}^{2} sin(2α)}{*g*}, d'où *v*_{0} = \sqrt{\frac{*g* *d*}{sin(2α)}}.`
       ],
-      errs,
-      sol: T`Équations horaires : *x* = *v*_{0} cos α × *t* et *y* = *v*_{0} sin α × *t* − ½ *g* *t*^{2}. La balise retombe (*y* = 0) à l'instant *t* = \frac{2 *v*_{0} sin α}{*g*}. Portée : *d* = *v*_{0} cos α × *t* = \frac{*v*_{0}^{2} sin(2α)}{*g*}. Donc *v*_{0} = \sqrt{\frac{*g* *d*}{sin(2α)}} = \sqrt{\frac{3,71 × ${p.d}}{${n(s2, 3)}}} = ${Q(ans, 3, 'm·s^{−1}')}. Sur Terre, il aurait fallu ${Q(Math.sqrt(9.81 * p.d / s2), 3, 'm·s^{−1}')} pour la même portée.`,
+      sol: T`Seul le poids s'exerce : l'accélération est égale au champ de pesanteur, *a*_{x} = 0 et *a*_{y} = −*g*. Équations horaires : *x* = *v*_{0} cos α × *t* et *y* = *v*_{0} sin α × *t* − ½ *g* *t*^{2}. La balise retombe (*y* = 0) à l'instant *t* = \frac{2 *v*_{0} sin α}{*g*}. Portée : *d* = *v*_{0} cos α × *t* = \frac{*v*_{0}^{2} sin(2α)}{*g*}. Donc *v*_{0} = \sqrt{\frac{*g* *d*}{sin(2α)}} = \sqrt{\frac{3,71 × ${p.d}}{${n(s2, 3)}}} = ${Q(ans, 3, 'm·s^{−1}')}. Sur Terre, il aurait fallu ${Q(Math.sqrt(9.81 * p.d / s2), 3, 'm·s^{−1}')} pour la même portée.`,
       keep: T`Mouvement dans un champ de pesanteur uniforme : l'accélération est constante et égale à *g*. Le mouvement horizontal est uniforme, le mouvement vertical est uniformément accéléré, et la trajectoire est une parabole.` };
   } });
 
 PZ.push({ id: '6C', mod: 5, dev: 'Horloge de lancement', title: 'Prochain passage du Galilée', icon: 'orbit', th: 'MV', notion: 'Satellite, lois de Kepler',
+  src: 'Adapté du bac 2024 Centres étrangers 1, jour 2, exercice 2 « À la découverte des lunes glacées de Jupiter » (partie 1 : force de gravitation dans le repère de Frenet, vitesse puis période de la sonde JUICE en orbite circulaire).',
   tip: 'Redémontrez l\'expression de la vitesse et de la période d\'un satellite en orbite circulaire.',
   vars: [{ h: 400 }, { h: 300 }, { h: 500 }],
   make(p) {
     const G = 6.67e-11, M = 6.42e23, R = 3.39e6, r = R + p.h * 1e3, v = Math.sqrt(G * M / r), Ts = 2 * Math.PI * r / v, ans = Ts / 60;
     const per = (rr) => 2 * Math.PI * Math.sqrt(rr * rr * rr / (G * M)) / 60;
-    return { type: 'num', unit: 'min', ans, tol: 0.015,
+    const acc = OPT(['Elle est dirigée vers le centre de Mars, de valeur \\frac{*G* *M*}{*r*^{2}}', 'Elle est tangente à l\'orbite, de valeur \\frac{*G* *M*}{*r*^{2}}', 'Elle est nulle, car le mouvement est uniforme', 'Elle est dirigée vers le centre de Mars, de valeur \\frac{*G* *M*}{*h*^{2}}'], 0);
+    return {
       story: T`Le Galilée vient de passer à la verticale de la base. Il décrit une orbite circulaire à l'altitude *h* = ${p.h} km. Pour caler le compte à rebours du décollage, l'ordinateur de vol a besoin de la durée d'une révolution du vaisseau.`,
-      data: [T`Constante de gravitation : *G* = 6,67 × 10^{−11} N·m^{2}·kg^{−2}.`, T`Masse de Mars : *M* = 6,42 × 10^{23} kg. Rayon de Mars : *R* = 3 390 km.`],
+      data: [T`Constante de gravitation : *G* = 6,67 × 10^{−11} N·m^{2}·kg^{−2}.`, T`Masse de Mars : *M* = 6,42 × 10^{23} kg. Rayon de Mars : *R* = 3 390 km.`, T`Le Galilée n'est soumis qu'à l'attraction gravitationnelle de Mars.`],
       fig: { kind: 'svg', html: FIG.orbit },
-      ask: T`Calculez la période de révolution *T* du Galilée.`,
+      steps: [
+        { kind: 'qcm', ask: T`D'après la deuxième loi de Newton, que peut-on dire de l'accélération du Galilée dans le repère de Frenet ?`, opts: acc,
+          why: T`*m* *a* = \frac{*G* *M* *m*}{*r*^{2}}, et la force de gravitation est dirigée vers le centre de Mars. Le mouvement est uniforme mais pas rectiligne : la vitesse change de direction, donc l'accélération n'est pas nulle.`,
+          okmsg: T`Accélération normale, dirigée vers le centre de Mars : *a* = \frac{*G* *M*}{*r*^{2}}, avec *r* = *R* + *h*.` },
+        { kind: 'num', ask: T`Pour un mouvement circulaire uniforme, l'accélération vaut aussi \frac{*v*^{2}}{*r*}. Calculez la vitesse *v* du Galilée.`, unit: 'm·s^{−1}', ans: v, tol: 0.015,
+          errs: [
+            { v: Math.sqrt(G * M / R), m: T`*r* est la distance entre le vaisseau et le centre de Mars : *r* = *R* + *h*.` },
+            { v: Math.sqrt(G * M / (p.h * 1e3)), m: T`*r* se mesure depuis le centre de Mars : *r* = *R* + *h*, et non *h* seul.` },
+            { v: G * M / r, m: T`\frac{*v*^{2}}{*r*} = \frac{*G* *M*}{*r*^{2}} donne *v*^{2} = \frac{*G* *M*}{*r*} : il reste une racine carrée.` }
+          ],
+          okmsg: T`*v* = \sqrt{\frac{*G* *M*}{*r*}} = \sqrt{\frac{6,67 × 10^{−11} × 6,42 × 10^{23}}{${sci(r, 3)}}} = ${Q(v, 3, 'm·s^{−1}')}.` },
+        { kind: 'num', ask: T`Calculez la période de révolution *T* du Galilée.`, unit: 'min', ans, tol: 0.015,
+          errs: [
+            { v: per(R), m: T`*r* est la distance entre le vaisseau et le centre de Mars : *r* = *R* + *h*.` },
+            { v: per(p.h * 1e3), m: T`*r* se mesure depuis le centre de Mars : *r* = *R* + *h*, et non *h* seul.` },
+            { v: Ts, m: T`Votre valeur est en secondes : divisez par 60.` },
+            { v: Ts / 3600, m: T`Votre valeur est en heures : la réponse est attendue en minutes.` },
+            { v: Math.PI * r / v / 60, m: T`Pendant une période, le vaisseau parcourt toute la circonférence, 2π *r*.` }
+          ],
+          okmsg: T`*T* = \frac{2π *r*}{*v*} = ${Q(Ts, 3, 's')}, soit ${Q(ans, 3, 'min')}.` }
+      ],
+      guide: [
+        { kind: 'num', help: T`*r* = *R* + *h* = 3 390 km + ${p.h} km, puis 1 km = 10^{3} m.`, ask: T`Calculez le rayon *r* de l'orbite, en mètres.`, unit: 'm', ans: r, tol: 0.005 },
+        { kind: 'qcm', help: T`La seule force est l'attraction de Mars, dirigée vers son centre. D'après la deuxième loi de Newton, l'accélération a la même direction et le même sens que cette force.`, ask: T`Que peut-on dire de l'accélération du Galilée ?`, opts: acc },
+        { kind: 'qcm', help: T`Pour un mouvement circulaire uniforme, *a* = \frac{*v*^{2}}{*r*}. Égalez avec \frac{*G* *M*}{*r*^{2}}.`, ask: T`Quelle est l'expression de la vitesse du Galilée ?`,
+          opts: OPT(['*v* = \\sqrt{\\frac{*G* *M*}{*r*}}', '*v* = \\frac{*G* *M*}{*r*}', '*v* = \\sqrt{*G* *M* *r*}', '*v* = \\sqrt{\\frac{*G* *M*}{*r*^{2}}}'], 0) },
+        { kind: 'num', help: T`*v* = \sqrt{\frac{6,67 × 10^{−11} × 6,42 × 10^{23}}{${sci(r, 3)}}}.`, ask: T`Calculez la vitesse *v*.`, unit: 'm·s^{−1}', ans: v, tol: 0.015 },
+        { kind: 'qcm', help: T`Pendant une période, le vaisseau fait un tour complet à vitesse constante.`, ask: T`Quelle relation donne la période *T* ?`,
+          opts: OPT(['*T* = \\frac{2π *r*}{*v*}', '*T* = \\frac{*v*}{2π *r*}', '*T* = 2π *r* × *v*', '*T* = \\frac{π *r*}{*v*}'], 0) },
+        { kind: 'num', help: T`*T* = \frac{2π × ${sci(r, 3)}}{${n(v, 3)}}.`, ask: T`Calculez *T* en secondes.`, unit: 's', ans: Ts, tol: 0.015 },
+        { kind: 'num', help: T`1 min = 60 s.`, ask: T`Convertissez *T* en minutes.`, unit: 'min', ans, tol: 0.015 }
+      ],
       hints: [
         T`Le mouvement est circulaire uniforme. Deuxième loi de Newton appliquée au vaisseau : \frac{*G* *M* *m*}{*r*^{2}} = \frac{*m* *v*^{2}}{*r*}, d'où *v* = \sqrt{\frac{*G* *M*}{*r*}}.`,
         T`*T* = \frac{2π *r*}{*v*} = 2π \sqrt{\frac{*r*^{3}}{*G* *M*}}, avec *r* = *R* + *h*, en mètres.`
       ],
-      errs: [
-        { v: per(R), m: T`*r* est la distance entre le vaisseau et le centre de Mars : *r* = *R* + *h*.` },
-        { v: per(p.h * 1e3), m: T`*r* se mesure depuis le centre de Mars : *r* = *R* + *h*, et non *h* seul.` },
-        { v: Ts, m: T`Votre valeur est en secondes : divisez par 60.` },
-        { v: Ts / 3600, m: T`Votre valeur est en heures : la réponse est attendue en minutes.` },
-        { v: per(r / 1e3), m: T`Convertissez *r* en mètres avant de calculer.` }
-      ],
-      sol: T`*r* = *R* + *h* = 3 390 + ${p.h} = ${fx(r / 1e3)} km = ${Q(r, 3, 'm')}. Deuxième loi de Newton pour un mouvement circulaire uniforme : *v* = \sqrt{\frac{*G* *M*}{*r*}} = \sqrt{\frac{6,67 × 10^{−11} × 6,42 × 10^{23}}{${sci(r, 3)}}} = ${Q(v, 3, 'm·s^{−1}')}. *T* = \frac{2π *r*}{*v*} = ${Q(Ts, 3, 's')}, soit ${Q(ans, 3, 'min')}.`,
+      sol: T`*r* = *R* + *h* = 3 390 + ${p.h} = ${fx(r / 1e3)} km = ${Q(r, 3, 'm')}. Seule l'attraction de Mars s'exerce : d'après la deuxième loi de Newton, l'accélération est dirigée vers le centre de Mars et vaut \frac{*G* *M*}{*r*^{2}}. Pour un mouvement circulaire uniforme, elle vaut aussi \frac{*v*^{2}}{*r*}, donc *v* = \sqrt{\frac{*G* *M*}{*r*}} = \sqrt{\frac{6,67 × 10^{−11} × 6,42 × 10^{23}}{${sci(r, 3)}}} = ${Q(v, 3, 'm·s^{−1}')}. *T* = \frac{2π *r*}{*v*} = ${Q(Ts, 3, 's')}, soit ${Q(ans, 3, 'min')}.`,
       keep: T`Satellite en orbite circulaire : *v* = \sqrt{\frac{*G* *M*}{*r*}} et *T* = 2π \sqrt{\frac{*r*^{3}}{*G* *M*}}. Troisième loi de Kepler : le rapport \frac{*T*^{2}}{*r*^{3}} est le même pour tous les satellites d'un même astre.` };
   } });
 
 PZ.push({ id: '6D', mod: 5, dev: 'Liaison Galilée', title: 'Propulseur ionique', icon: 'ion', th: 'MV', notion: 'Champ électrique uniforme',
+  src: 'Adapté du bac 2023 Polynésie, jour 2, exercice 3 « Principe de l\'accélérateur de Van de Graaff » (sens de la force électrique sur une particule chargée, puis vitesse de sortie par le théorème de l\'énergie cinétique).',
   tip: 'Refaites un calcul de vitesse avec le théorème de l\'énergie cinétique dans un champ électrique uniforme.',
   vars: [{ U: 1500 }, { U: 1100 }, { U: 2000 }],
   make(p) {
-    const e = 1.60e-19, m = 2.18e-25, v = Math.sqrt(2 * e * p.U / m), ans = v / 1e3;
-    return { type: 'num', unit: 'km·s^{−1}', ans, tol: 0.015,
+    const e = 1.60e-19, m = 2.18e-25, Ec = e * p.U, v2 = 2 * Ec / m, v = Math.sqrt(v2), ans = v / 1e3;
+    const tec = OPT(['½ *m* *v*^{2} = *e* *U*', '½ *m* *v*^{2} = \\frac{*e*}{*U*}', '*m* *v*^{2} = *e* *U*', '½ *m* *v* = *e* *U*'], 0);
+    const sens = OPT(['Le même sens que le champ *E* : l\'ion est accéléré', 'Le sens opposé au champ *E* : l\'ion est freiné', 'Parallèle aux grilles, vers le haut du schéma', 'Elle change de sens à mi-chemin entre les grilles'], 0);
+    return {
       story: T`Pour venir à votre rencontre, le Galilée corrige son orbite avec son propulseur ionique. Des ions xénon Xe^{+}, de vitesse initiale négligeable, sont accélérés entre deux grilles planes et parallèles soumises à une tension *U* = ${fx(p.U)} V, puis éjectés dans l'espace. L'officier de quart vous demande de recalculer leur vitesse d'éjection pour valider la manœuvre.`,
-      data: [T`Masse d'un ion Xe^{+} : *m* = 2,18 × 10^{−25} kg. Charge : *e* = 1,60 × 10^{−19} C.`, T`Entre les grilles, le champ électrique est uniforme. Le poids de l'ion est négligeable devant la force électrique.`],
+      data: [T`Masse d'un ion Xe^{+} : *m* = 2,18 × 10^{−25} kg. Charge : *q* = *e* = 1,60 × 10^{−19} C.`, T`Entre les grilles, le champ électrique est uniforme. Le poids de l'ion est négligeable devant la force électrique.`],
       fig: { kind: 'svg', html: FIG.grids },
-      ask: T`Calculez la vitesse des ions à la sortie des grilles.`,
+      steps: [
+        { kind: 'qcm', ask: T`Quel est le sens de la force électrique subie par un ion Xe^{+} entre les grilles ?`, opts: sens,
+          why: T`La force électrique s'écrit *F* = *q* × *E* (en vecteurs). La charge de l'ion est positive : la force a le sens du champ. Le champ est uniforme, donc la force est constante.`,
+          okmsg: T`*F* = *q* × *E* avec *q* &gt; 0 : force dans le sens du champ, vers la sortie.` },
+        { kind: 'qcm', ask: T`L'ion part du repos et le travail de la force électrique entre les grilles vaut *W* = *e* × *U*. Quelle relation donne le théorème de l'énergie cinétique ?`, opts: tec,
+          why: T`La variation d'énergie cinétique, ½ *m* *v*^{2} − 0, est égale au travail de la force électrique, *e* *U* (le poids est négligeable).`,
+          okmsg: T`½ *m* *v*^{2} = *e* *U*, soit *E*_{c} = ${Q(Ec, 3, 'J')} à la sortie.` },
+        { kind: 'num', ask: T`Calculez la vitesse des ions à la sortie des grilles.`, unit: 'km·s^{−1}', ans, tol: 0.015,
+          errs: [
+            { v: Math.sqrt(e * p.U / m) / 1e3, m: T`L'énergie cinétique vaut ½ *m* *v*^{2} : il manque le facteur 2 sous la racine.` },
+            { v: v2 / 1e3, m: T`Il manque la racine carrée : c'est *v*^{2} que vous avez calculé.` },
+            { v: v2, m: T`Il manque la racine carrée : c'est *v*^{2} que vous avez calculé.` }
+          ],
+          okmsg: T`*v* = \sqrt{\frac{2 *E*_{c}}{*m*}} = ${Q(v, 3, 'm·s^{−1}')} = ${Q(ans, 3, 'km·s^{−1}')}.` }
+      ],
+      guide: [
+        { kind: 'qcm', help: T`*F* = *q* × *E* : avec une charge positive, la force a le sens du champ. Sur le schéma, le champ va de la grille + vers la grille −.`, ask: T`Quel est le sens de la force électrique subie par l'ion ?`, opts: sens },
+        { kind: 'qcm', help: T`Théorème de l'énergie cinétique : la variation d'énergie cinétique est égale à la somme des travaux des forces. Ici, seule la force électrique travaille.`, ask: T`Que vaut le travail de la force électrique sur un ion qui traverse les grilles ?`,
+          opts: OPT(['*W* = *q* × *U*', '*W* = \\frac{*q*}{*U*}', '*W* = *m* × *U*', '*W* = \\frac{*U*}{*q*}'], 0) },
+        { kind: 'qcm', help: T`L'ion part du repos : sa variation d'énergie cinétique vaut ½ *m* *v*^{2} − 0. Elle est égale au travail *W* = *e* × *U*.`, ask: T`Quelle relation donne le théorème de l'énergie cinétique ?`, opts: tec },
+        { kind: 'num', help: T`½ *m* *v*^{2} = *e* *U*, donc *v*^{2} = \frac{2 *e* *U*}{*m*} = \frac{2 × 1,60 × 10^{−19} × ${fx(p.U)}}{2,18 × 10^{−25}}.`, ask: T`Calculez *v*^{2}.`, unit: 'm^{2}·s^{−2}', ans: v2, tol: 0.015 },
+        { kind: 'num', help: T`*v* = \sqrt{${sci(v2, 3)}}.`, ask: T`Calculez *v*, en mètres par seconde.`, unit: 'm·s^{−1}', ans: v, tol: 0.015 },
+        { kind: 'num', help: T`1 km·s^{−1} = 10^{3} m·s^{−1}.`, ask: T`Convertissez *v* en kilomètres par seconde.`, unit: 'km·s^{−1}', ans, tol: 0.015 }
+      ],
       hints: [
         T`Entre les grilles, la force électrique fournit à l'ion le travail *W* = *e* × *U*. Théorème de l'énergie cinétique : Δ*E*_{c} = *W*.`,
         T`½ *m* *v*^{2} − 0 = *e* *U*, donc *v* = \sqrt{\frac{2 *e* *U*}{*m*}}, en mètres par seconde.`
       ],
-      errs: [
-        { v: Math.sqrt(e * p.U / m) / 1e3, m: T`L'énergie cinétique vaut ½ *m* *v*^{2} : il manque le facteur 2 sous la racine.` },
-        { v: 2 * e * p.U / m / 1e3, m: T`Il manque la racine carrée : c'est *v*^{2} que vous avez calculé.` },
-        { v: 2 * e * p.U / m, m: T`Il manque la racine carrée : c'est *v*^{2} que vous avez calculé.` }
-      ],
-      sol: T`Théorème de l'énergie cinétique entre les deux grilles : ½ *m* *v*^{2} = *e* *U*. Donc *v* = \sqrt{\frac{2 *e* *U*}{*m*}} = \sqrt{\frac{2 × 1,60 × 10^{−19} × ${fx(p.U)}}{2,18 × 10^{−25}}} = ${Q(v, 3, 'm·s^{−1}')} = ${Q(ans, 3, 'km·s^{−1}')}. C'est une dizaine de fois la vitesse d'éjection d'un moteur chimique : la poussée est faible, mais la consommation aussi.`,
+      sol: T`L'ion est chargé positivement : la force électrique *F* = *q* *E* a le sens du champ et l'accélère vers la sortie. Son poids est négligeable. Théorème de l'énergie cinétique entre les deux grilles : ½ *m* *v*^{2} − 0 = *e* *U* = ${Q(Ec, 3, 'J')}. Donc *v* = \sqrt{\frac{2 *e* *U*}{*m*}} = \sqrt{\frac{2 × 1,60 × 10^{−19} × ${fx(p.U)}}{2,18 × 10^{−25}}} = ${Q(v, 3, 'm·s^{−1}')} = ${Q(ans, 3, 'km·s^{−1}')}. C'est une dizaine de fois la vitesse d'éjection d'un moteur chimique : la poussée est faible, mais la consommation aussi.`,
       keep: T`Particule chargée dans un champ électrique uniforme : la force électrique est constante et le mouvement est uniformément accéléré. Entre deux plaques soumises à la tension *U*, son travail vaut *q* × *U* : ½ *m* *v*^{2} = *q* *U* pour une particule partie du repos.` };
   } });
 
 PZ.push({ id: '6E', mod: 5, dev: 'Ballon-sonde', title: 'Volume du ballon', icon: 'balloon', th: 'MV', notion: 'Poussée d\'Archimède',
+  src: 'Adapté du bac 2024 Métropole (septembre), jour 2, exercice 1 « Vol en montgolfière » (Q3 à Q5 : poids du système, poussée d\'Archimède, condition de décollage).',
   tip: 'Refaites un bilan des forces avec la poussée d\'Archimède pour un corps qui flotte ou qui s\'élève.',
   vars: [{ m: 1.8, ra: 0.020, rh: 0.0020 }, { m: 2.7, ra: 0.020, rh: 0.0020 }, { m: 1.4, ra: 0.016, rh: 0.0016 }],
   make(p) {
-    const ans = p.m / (p.ra - p.rh);
-    return { type: 'num', unit: 'm^{3}', ans, tol: 0.02,
-      story: T`Dernière vérification avant le tir : mesurer le vent en altitude avec un ballon-sonde gonflé à l'hélium. Sur Mars, l'atmosphère est une soixantaine de fois moins dense que sur Terre. La nacelle et l'enveloppe du ballon ont une masse totale *m* = ${Q(p.m, 2, 'kg')}.`,
+    const dr = p.ra - p.rh, ans = p.m / dr;
+    const arch = OPT(['Π = ρ_{atm} × *V* × *g*', 'Π = ρ_{He} × *V* × *g*', 'Π = *m* × *g*', 'Π = \\frac{ρ_{atm} × *g*}{*V*}'], 0);
+    const cond = OPT(['ρ_{atm} *V* *g* ≥ (*m* + ρ_{He} *V*) *g*', 'ρ_{atm} *V* *g* ≥ *m* *g*', 'ρ_{He} *V* *g* ≥ *m* *g*', 'ρ_{atm} *V* *g* ≥ ρ_{He} *V* *g*'], 0);
+    return {
+      story: T`Dernière vérification avant le tir : mesurer le vent en altitude avec un ballon-sonde gonflé à l'hélium. Sur Mars, l'atmosphère est une soixantaine de fois moins dense que sur Terre. La nacelle et l'enveloppe du ballon ont une masse totale *m* = ${Q(p.m, 2, 'kg')}. Le système étudié est {ballon + hélium}, de volume *V*.`,
       data: [T`Masse volumique de l'atmosphère martienne au sol : ρ_{atm} = ${fx(p.ra, 3)} kg·m^{−3}.`, T`Masse volumique de l'hélium dans le ballon : ρ_{He} = ${fx(p.rh, 4)} kg·m^{−3}.`],
-      ask: T`Quel volume minimal *V* le ballon doit-il avoir pour décoller ?`,
+      steps: [
+        { kind: 'qcm', ask: T`Quelle est la valeur de la poussée d'Archimède exercée par l'atmosphère sur le ballon ?`, opts: arch,
+          why: T`La poussée d'Archimède est égale au poids du fluide déplacé : ici l'atmosphère martienne, sur le volume *V* du ballon.`,
+          okmsg: T`Π = ρ_{atm} × *V* × *g* : c'est le poids de l'atmosphère déplacée.` },
+        { kind: 'qcm', ask: T`À quelle condition le ballon décolle-t-il ?`, opts: cond,
+          why: T`Il décolle quand la poussée d'Archimède est au moins égale au poids total, qui comprend l'hélium : *m*_{He} = ρ_{He} × *V*.`,
+          okmsg: T`La poussée doit compenser le poids de la nacelle, de l'enveloppe et de l'hélium.` },
+        { kind: 'num', ask: T`Quel volume minimal *V* le ballon doit-il avoir pour décoller ?`, unit: 'm^{3}', ans, tol: 0.02,
+          errs: [
+            { v: p.m / p.ra, m: T`Le ballon doit aussi soulever l'hélium qu'il contient, de masse ρ_{He} × *V*.` },
+            { v: p.m / p.rh, m: T`La poussée d'Archimède dépend du fluide déplacé, c'est-à-dire de l'atmosphère, pas du gaz contenu dans le ballon.` },
+            { v: p.m / (p.ra + p.rh), m: T`Le poids de l'hélium s'oppose à la poussée d'Archimède : c'est la différence ρ_{atm} − ρ_{He} qui intervient.` }
+          ],
+          okmsg: T`*V* = \frac{*m*}{ρ_{atm} − ρ_{He}} = \frac{${n(p.m, 2)}}{${fx(dr, 4)}} = ${Q(ans, 3, 'm^{3}')}.` }
+      ],
+      guide: [
+        { kind: 'qcm', help: T`Pas de vent ni de frottement : on ne garde que l'action de Mars (à distance) et celle de l'atmosphère (au contact).`, ask: T`Quelles forces s'exercent sur le système {ballon + hélium} au moment du lâcher ?`,
+          opts: OPT(['Son poids et la poussée d\'Archimède', 'La poussée d\'Archimède seule', 'Son poids seul', 'Son poids, la poussée d\'Archimède et la poussée des moteurs'], 0) },
+        { kind: 'qcm', help: T`Masse = masse volumique × volume.`, ask: T`Quelle est la masse de l'hélium contenu dans le ballon ?`,
+          opts: OPT(['*m*_{He} = ρ_{He} × *V*', '*m*_{He} = \\frac{ρ_{He}}{*V*}', '*m*_{He} = \\frac{*V*}{ρ_{He}}', '*m*_{He} = ρ_{atm} × *V*'], 0) },
+        { kind: 'qcm', help: T`Archimède : la poussée est égale au poids du fluide déplacé par le ballon.`, ask: T`Quelle est la valeur de la poussée d'Archimède ?`, opts: arch },
+        { kind: 'qcm', help: T`Le ballon décolle si la force vers le haut est au moins égale au poids total : nacelle, enveloppe et hélium.`, ask: T`À quelle condition le ballon décolle-t-il ?`, opts: cond },
+        { kind: 'num', help: T`À la limite, après simplification par *g* : ρ_{atm} *V* = *m* + ρ_{He} *V*, donc *V* × (ρ_{atm} − ρ_{He}) = *m*. Calculez d'abord la différence.`, ask: T`Calculez ρ_{atm} − ρ_{He}.`, unit: 'kg·m^{−3}', ans: dr, tol: 0.01 },
+        { kind: 'num', help: T`*V* = \frac{*m*}{ρ_{atm} − ρ_{He}} = \frac{${n(p.m, 2)}}{${fx(dr, 4)}}.`, ask: T`Calculez le volume minimal *V*.`, unit: 'm^{3}', ans, tol: 0.02 }
+      ],
       hints: [
         T`Le ballon décolle si la poussée d'Archimède, de valeur ρ_{atm} × *V* × *g*, est au moins égale au poids total : nacelle, enveloppe et hélium.`,
         T`À la limite du décollage : ρ_{atm} *V* *g* = (*m* + ρ_{He} *V*) *g*. L'intensité de la pesanteur se simplifie : *V* = \frac{*m*}{ρ_{atm} − ρ_{He}}.`
       ],
-      errs: [
-        { v: p.m / p.ra, m: T`Le ballon doit aussi soulever l'hélium qu'il contient, de masse ρ_{He} × *V*.` },
-        { v: p.m / p.rh, m: T`La poussée d'Archimède dépend du fluide déplacé, c'est-à-dire de l'atmosphère, pas du gaz contenu dans le ballon.` },
-        { v: p.m / (p.ra + p.rh), m: T`Le poids de l'hélium s'oppose à la poussée d'Archimède : c'est la différence ρ_{atm} − ρ_{He} qui intervient.` }
-      ],
-      sol: T`À la limite du décollage, la poussée d'Archimède compense le poids total : ρ_{atm} *V* *g* = (*m* + ρ_{He} *V*) *g*. Donc *V* = \frac{*m*}{ρ_{atm} − ρ_{He}} = \frac{${n(p.m, 2)}}{${fx(p.ra, 3)} − ${fx(p.rh, 4)}} = ${Q(ans, 3, 'm^{3}')}. Sur Terre, où l'air est bien plus dense, ${Q(p.m / (1.2 - 0.17), 2, 'm^{3}')} suffiraient.`,
+      sol: T`Forces sur le système {ballon + hélium} : son poids (*m* + ρ_{He} *V*) *g* et la poussée d'Archimède ρ_{atm} *V* *g*. À la limite du décollage, elles se compensent : ρ_{atm} *V* *g* = (*m* + ρ_{He} *V*) *g*. Donc *V* = \frac{*m*}{ρ_{atm} − ρ_{He}} = \frac{${n(p.m, 2)}}{${fx(p.ra, 3)} − ${fx(p.rh, 4)}} = ${Q(ans, 3, 'm^{3}')}. Sur Terre, où l'air est bien plus dense, ${Q(p.m / (1.2 - 0.17), 2, 'm^{3}')} suffiraient.`,
       keep: T`Poussée d'Archimède : force verticale, vers le haut, de valeur ρ_{fluide} × *V*_{immergé} × *g*. Elle dépend du fluide déplacé, pas de la nature de l'objet.` };
   } });
 
