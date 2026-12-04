@@ -25,7 +25,15 @@ ou ouvrez `index.html` dans un navigateur après avoir téléchargé le dépôt.
    L'adresse apparaît au bout d'une minute environ. C'est elle qu'on met dans Moodle.
 4. Protégez la version en ligne : « Settings », « Branches », ajoutez une règle pour `main` qui exige une
    pull request avant fusion et le succès de la vérification « Vérifier les pannes ».
-5. Invitez les autres : « Settings », « Collaborators », « Add people ».
+5. Invitez les autres : « Settings », « Collaborators », « Add people ». Invitez-les par leur pseudo GitHub
+   plutôt que par une adresse mail : une adresse non enregistrée sur leur compte ne mène pas à l'invitation.
+6. Autorisez Claude à proposer des modifications : ouvrez
+   [github.com/apps/claude/installations/select_target](https://github.com/apps/claude/installations/select_target),
+   choisissez votre compte, cochez « Only select repositories », sélectionnez `tempete-sur-mars`, puis « Install ».
+   Seul le propriétaire du dépôt peut le faire, une seule fois, et cela vaut pour tous les participants.
+   La protection de `main` reste active : Claude crée des branches et des pull requests, mais rien n'arrive sur le site
+   sans les tests au vert et la fusion par une personne. L'application se retire dans « Settings », « Applications »
+   du compte GitHub.
 
 ## Contribuer
 
@@ -34,6 +42,14 @@ Le dépôt est l'unique exemplaire du jeu : on ne s'échange pas de fichiers, to
 **Avec Claude (recommandé).** Avec Claude Code (sur ordinateur ou sur claude.ai/code), ouvrez ce dépôt et
 décrivez la modification en français. Claude lit `CLAUDE.md`, qui contient les règles du projet, fait la modification
 sur une branche, lance les tests et propose une pull request.
+
+Avant la première séance, chaque participant doit :
+
+- avoir accepté l'invitation de collaborateur au dépôt ;
+- avoir relié son compte GitHub à son compte Claude (connecteur GitHub dans les réglages de claude.ai).
+  Si Claude signale qu'il ne peut pas envoyer sa branche, reconnectez GitHub à cet endroit ;
+- sur claude.ai/code, l'application Claude doit être installée sur le dépôt (étape 6 de la mise en place) :
+  si ce n'est pas le cas, demandez-le au propriétaire du dépôt.
 
 **À la main.** Sur github.com, ouvrez un fichier, cliquez sur le crayon, modifiez, puis choisissez
 « Create a new branch and start a pull request ». Pour un éditeur complet dans le navigateur, appuyez sur `.`
