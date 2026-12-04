@@ -99,7 +99,22 @@ Notez votre nom en face d'une tâche avant de la commencer, pour éviter de trav
 | Rendre les résultats visibles dans la base (une valeur calculée règle un appareil) | `js/ui.js`, `js/scene.js` | Teora et Claude |
 | Animations de réparation et intérieur des modules | `js/scene.js`, `css/style.css` | Teora et Claude |
 | Questions Python (compléter une ligne de programme) dans 3C, 3D et 4A | `js/puzzles.js`, `css/style.css` | Teora et Claude |
+| Corriger la tolérance des très petites réponses : vers 1e-16, presque toute valeur est acceptée (ex. étape guidée de 1E en joules) | `js/core.js` (`near`), `js/puzzles.js` (1E) | |
+| Passer au vouvoiement les messages automatiques (« vérifie le signe », « Ta valeur est juste à une puissance de dix près ») | `js/core.js` (`judgeNum`) | |
+| Ne plus afficher « Conseillé pour commencer » dans un module déjà rétabli | `js/ui.js` (`showRoom`) | |
+| Permettre les formules dans les conseils de révision du bilan (`tip`) | `js/ui.js` (bilan) | |
+| Relecture croisée des modules 1 et 2 (énoncés, corrections, sources), par une personne qui ne les a pas écrits | `js/puzzles.js` (1A à 2E) | |
+| Relecture croisée des modules 3 et 4 | `js/puzzles.js` (3A à 4E) | |
+| Relecture croisée des modules 5 et 6 | `js/puzzles.js` (5A à 6E) | |
+| Questions Python dans d'autres pannes (ex. 6B vecteurs vitesse, 1A décroissance radioactive) | `js/puzzles.js` | |
+| Comparer les pannes au programme (BO) et lister les notions absentes, sans ajouter de panne | `README.md` ou un document à part | |
+| Sons de réparation (soudure, remise sous tension) | `js/scene.js` (`Sound`) | |
+| Accessibilité : partie complète au clavier et au lecteur d'écran, contrastes | `js/ui.js`, `css/style.css` | |
+| Essai sur tablettes, téléphones et réseau du lycée (version fichier unique dans Moodle) | aucun, sauf correction | |
+| Fiche de séance imprimable pour l'enseignant (déroulé, rôles, consignes) | `js/ui.js` (espace enseignant) ou un document à part | |
 | Essai avec une classe et retours d'élèves | | |
+
+On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des équipes dépend de leur liste, et les anciens codes ne seraient plus lisibles.
 
 ## Crédits et licences
 
