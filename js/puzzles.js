@@ -444,117 +444,191 @@ PZ.push({ id: '2E', mod: 1, dev: 'Sirène', title: 'Sirène d\'évacuation', ico
       keep: T`*L* = 10 log(\frac{*I*}{*I*_{0}}). Atténuation géométrique d'une source ponctuelle : 20 log(\frac{*d*_{2}}{*d*_{1}}), soit 6 dB à chaque doublement de la distance. Les atténuations en décibels s'ajoutent ; ce sont les intensités, pas les niveaux, qui s'additionnent quand plusieurs sources émettent.` };
   } });
 
-/* ================= Module 3 : Support de vie Lavoisier ================= */
+/* ================= Module 3 : Support de vie Lavoisier (version bac, avec mode guidé) ================= */
 
 PZ.push({ id: '3A', mod: 2, dev: 'Électrolyseur', title: 'Réserve de dioxygène', icon: 'electro', th: 'M', notion: 'Électrolyse',
+  src: 'Adapté du bac 2026 Amérique du Nord, jour 2, exercice 2 « HOPE, l\'espoir du dihydrogène vert » (électrolyse de l\'eau : électrodes, quantité d\'électrons échangés, durée de fonctionnement).',
   tip: 'Entraînez-vous à relier la charge, la quantité d\'électrons et la quantité de produit à l\'aide de la demi-équation.',
   vars: [{ nO: 6.0, I: 800 }, { nO: 4.0, I: 500 }, { nO: 5.0, I: 1000 }],
   make(p) {
-    const F = 96500, dt = 4 * F * p.nO / p.I, ans = dt / 60;
-    return { type: 'num', unit: 'min', ans, tol: 0.015,
-      story: T`Il manque ${Q(p.nO, 2, 'mol')} de dioxygène dans la réserve de la navette. L'électrolyseur de la base le produit à partir de l'eau extraite du sous-sol, sous un courant d'intensité *I* = ${fx(p.I)} A.`,
-      data: [T`À l'anode : 2 ${CH.H2O}(l) → ${CH.O2}(g) + 4 H^{+}(aq) + 4 e^{−}.`, T`Constante de Faraday : *F* = 96 500 C·mol^{−1}.`],
-      ask: T`Pendant combien de minutes l'électrolyseur doit-il fonctionner ?`,
-      hints: [
-        T`La charge qui traverse l'électrolyseur vaut *Q* = *I* × Δ*t*, et aussi *Q* = *n*(e^{−}) × *F*.`,
-        T`D'après la demi-équation, *n*(e^{−}) = 4 *n*(${CH.O2}). Donc Δ*t* = \frac{4 *n*(${CH.O2}) × *F*}{*I*}, en secondes.`
+    const F = 96500, ne = 4 * p.nO, Qc = ne * F, dt = Qc / p.I, ans = dt / 60;
+    const elec = OPT(['À l\'anode, siège d\'une oxydation', 'À l\'anode, siège d\'une réduction', 'À la cathode, siège d\'une oxydation', 'À la cathode, siège d\'une réduction'], 0);
+    return {
+      story: T`Il manque ${Q(p.nO, 2, 'mol')} de dioxygène dans la réserve de la navette. L'électrolyseur de la base le produit à partir de l'eau extraite du sous-sol, sous un courant d'intensité constante *I* = ${fx(p.I)}${NN}A. Pour programmer l'arrêt automatique, il faut connaître la durée de fonctionnement nécessaire.`,
+      data: [T`Demi-équation à l'électrode où se forme le dioxygène : 2 ${CH.H2O}(l) → ${CH.O2}(g) + 4 H^{+}(aq) + 4 e^{−}.`, T`Constante de Faraday : *F* = 96${NN}500 C·mol^{−1}.`],
+      steps: [
+        { kind: 'qcm', ask: T`À quelle électrode se forme le dioxygène, et quelle transformation y a lieu ?`, opts: elec,
+          why: T`D'après la demi-équation, l'eau perd des électrons : c'est une oxydation. L'électrode siège d'une oxydation s'appelle l'anode.`,
+          okmsg: T`L'eau cède des électrons : oxydation, à l'anode.` },
+        { kind: 'num', ask: T`Quelle quantité de matière d'électrons *n*(e^{−}) doit traverser l'électrolyseur ?`, unit: 'mol', ans: ne, tol: 0.015,
+          errs: [{ v: p.nO, m: T`Relisez la demi-équation : chaque molécule de dioxygène formée libère plusieurs électrons.` }, { v: 2 * p.nO, m: T`Relisez la demi-équation : combien d'électrons pour une molécule de ${CH.O2} ?` }, { v: p.nO / 4, m: T`Il faut plus d'électrons que de molécules de dioxygène : multipliez, ne divisez pas.` }],
+          okmsg: T`*n*(e^{−}) = 4 × *n*(${CH.O2}) = ${Q(ne, 2, 'mol')}.` },
+        { kind: 'num', ask: T`Pendant combien de minutes l'électrolyseur doit-il fonctionner ?`, unit: 'min', ans, tol: 0.015,
+          errs: [
+            { v: ans / 4, m: T`Il faut 4 moles d'électrons pour former 1 mole de dioxygène : relisez la demi-équation.` },
+            { v: ans / 2, m: T`Relisez la demi-équation : 4 électrons par molécule de dioxygène, pas 2.` },
+            { v: dt, m: T`Votre valeur est en secondes : divisez par 60.` },
+            { v: dt / 3600, m: T`Votre valeur est en heures : la réponse est attendue en minutes.` }
+          ],
+          okmsg: T`*Q* = *n*(e^{−}) × *F* = ${Q(Qc, 3, 'C')} et Δ*t* = \frac{*Q*}{*I*} = ${Q(dt, 3, 's')}, soit ${Q(ans, 3, 'min')}.` }
       ],
-      errs: [
-        { v: ans / 4, m: T`Il faut 4 moles d'électrons pour former 1 mole de dioxygène : relisez la demi-équation.` },
-        { v: ans / 2, m: T`Relisez la demi-équation : 4 électrons par molécule de dioxygène, pas 2.` },
-        { v: dt, m: T`Votre valeur est en secondes : divisez par 60.` },
-        { v: dt / 3600, m: T`Votre valeur est en heures : la réponse est attendue en minutes.` }
+      guide: [
+        { kind: 'qcm', help: T`Dans un électrolyseur, c'est le générateur qui impose le sens de circulation des électrons.`, ask: T`Une électrolyse est une transformation…`, opts: OPT(['forcée, grâce à l\'énergie électrique d\'un générateur', 'spontanée, qui fournit de l\'énergie électrique'], 0) },
+        { kind: 'qcm', help: T`Une oxydation est une perte d'électrons ; elle a lieu à l'anode.`, ask: T`Dans 2 ${CH.H2O} → ${CH.O2} + 4 H^{+} + 4 e^{−}, que se passe-t-il ?`, opts: elec },
+        { kind: 'num', help: T`Lisez le nombre devant e^{−} dans la demi-équation.`, ask: T`Combien d'électrons sont libérés pour une molécule de dioxygène formée ?`, unit: '', ans: 4, tolAbs: 0.4 },
+        { kind: 'num', help: T`*n*(e^{−}) = 4 × *n*(${CH.O2}) = 4 × ${n(p.nO, 2)}.`, ask: T`Calculez *n*(e^{−}).`, unit: 'mol', ans: ne, tol: 0.015 },
+        { kind: 'num', help: T`Charge transportée par *n*(e^{−}) moles d'électrons : *Q* = *n*(e^{−}) × *F*.`, ask: T`Calculez la charge *Q*, en coulombs.`, unit: 'C', ans: Qc, tol: 0.015 },
+        { kind: 'num', help: T`*Q* = *I* × Δ*t*, donc Δ*t* = \frac{*Q*}{*I*}, en secondes.`, ask: T`Calculez la durée Δ*t*, en secondes.`, unit: 's', ans: dt, tol: 0.015 },
+        { kind: 'num', help: T`1 min = 60 s.`, ask: T`Convertissez Δ*t* en minutes.`, unit: 'min', ans, tol: 0.015 }
       ],
-      sol: T`*n*(e^{−}) = 4 *n*(${CH.O2}) = ${Q(4 * p.nO, 2, 'mol')}. *Q* = *n*(e^{−}) × *F* = ${Q(4 * p.nO * F, 3, 'C')}. Δ*t* = \frac{*Q*}{*I*} = ${Q(dt, 3, 's')}, soit ${Q(ans, 3, 'min')}. L'électrolyse est une transformation forcée : c'est le générateur qui impose le sens de circulation des électrons.`,
-      keep: T`Électrolyse : *Q* = *I* × Δ*t* = *n*(e^{−}) × *F*. Oxydation à l'anode, réduction à la cathode. La demi-équation relie *n*(e^{−}) à la quantité de produit formé.` };
+      hints: [T`La charge qui traverse l'électrolyseur vaut *Q* = *I* × Δ*t*, et aussi *Q* = *n*(e^{−}) × *F*. La demi-équation relie *n*(e^{−}) à *n*(${CH.O2}).`,
+        T`*n*(e^{−}) = 4 *n*(${CH.O2}), donc Δ*t* = \frac{4 *n*(${CH.O2}) × *F*}{*I*}, en secondes.`],
+      sol: T`L'eau perd des électrons : oxydation, à l'anode. D'après la demi-équation, *n*(e^{−}) = 4 *n*(${CH.O2}) = ${Q(ne, 2, 'mol')}. *Q* = *n*(e^{−}) × *F* = ${n(ne, 2)} × 96${NN}500 = ${Q(Qc, 3, 'C')}. Δ*t* = \frac{*Q*}{*I*} = \frac{${n(Qc, 3)}}{${fx(p.I)}} = ${Q(dt, 3, 's')}, soit ${Q(ans, 3, 'min')}. L'électrolyse est une transformation forcée : c'est le générateur qui impose le sens de circulation des électrons.`,
+      keep: T`Électrolyse : transformation forcée. Oxydation à l'anode, réduction à la cathode. *Q* = *I* × Δ*t* = *n*(e^{−}) × *F*, et la demi-équation relie *n*(e^{−}) à la quantité de produit formé.` };
   } });
 
 PZ.push({ id: '3B', mod: 2, dev: 'Recycleur d\'air', title: 'pH de la boucle d\'eau', icon: 'ph', th: 'M', notion: 'Constante d\'acidité, prédominance',
+  src: 'Adapté du bac 2025 Métropole (septembre), jour 2, exercice 1 « Les pluies acides » (Q1 et Q2 : réaction du dioxyde de carbone dissous avec l\'eau, couple et pKA, espèce prédominante).',
   tip: 'Tracez un diagramme de prédominance, puis entraînez-vous avec la relation entre le pH, le pKA et le rapport des concentrations.',
   vars: [{ pH: 7.9 }, { pH: 7.6 }, { pH: 8.2 }],
   make(p) {
-    const pKa = 6.4, r = Math.pow(10, p.pH - pKa), rap = '\\frac{[' + CH.HCO3 + ']}{[' + CH.CO2 + ',' + CH.H2O + ']}';
-    return { type: 'num', unit: '', ans: r, tol: 0.03,
-      story: T`Le dioxyde de carbone expiré par l'équipage se dissout dans la boucle d'eau du recycleur d'air. La sonde indique pH = ${fx(p.pH, 1)}. L'épurateur ne se réarme que si on lui donne la composition de l'eau.`,
-      data: [T`Couple ${CH.CO2},${CH.H2O}(aq) / ${CH.HCO3}(aq) : p*K*_{A} = 6,4.`],
-      ask: T`Calculez le rapport ${rap} dans l'eau de la boucle.`,
-      hints: [
-        T`Pour un couple acide/base : pH = p*K*_{A} + log(\frac{[base]}{[acide]}).`,
-        T`${rap} = 10^{pH − p*K*_{A}}.`
+    const pKa = 6.4, d = p.pH - pKa, r = Math.pow(10, d), rap = '\\frac{[' + CH.HCO3 + ']}{[' + CH.CO2 + ',' + CH.H2O + ']}';
+    const eq = OPT([CH.CO2 + ',' + CH.H2O + '(aq) + ' + CH.H2O + '(l) ⇌ ' + CH.HCO3 + '(aq) + ' + CH.H3O + '(aq)', CH.CO2 + ',' + CH.H2O + '(aq) + ' + CH.H3O + '(aq) ⇌ ' + CH.HCO3 + '(aq) + 2 ' + CH.H2O + '(l)', CH.HCO3 + '(aq) + ' + CH.H2O + '(l) ⇌ ' + CH.CO2 + ',' + CH.H2O + '(aq) + ' + CH.H3O + '(aq)', CH.CO2 + ',' + CH.H2O + '(aq) ⇌ ' + CH.CO2 + '(g) + ' + CH.H2O + '(l)'], 0);
+    const pred = OPT(['L\'ion hydrogénocarbonate ' + CH.HCO3, 'Le dioxyde de carbone dissous ' + CH.CO2 + ',' + CH.H2O, 'Aucune : les deux formes ont la même concentration'], 0);
+    return {
+      story: T`Le dioxyde de carbone expiré par l'équipage se dissout dans la boucle d'eau du recycleur d'air. La sonde indique pH = ${fx(p.pH, 1)}. L'épurateur ne se réarme que si on lui donne la composition de l'eau : la forme du carbone dissous qui prédomine et le rapport des concentrations.`,
+      data: [T`Couple ${CH.CO2},${CH.H2O}(aq) / ${CH.HCO3}(aq) : p*K*_{A} = 6,4 à la température de la boucle.`],
+      steps: [
+        { kind: 'qcm', ask: T`Quelle équation modélise la réaction du dioxyde de carbone dissous avec l'eau ?`, opts: eq,
+          why: T`Le dioxyde de carbone dissous est l'acide du couple : il cède un proton H^{+} à l'eau, qui joue le rôle de base et devient ${CH.H3O}. C'est ce qui rend l'eau plus acide.`,
+          okmsg: T`L'acide ${CH.CO2},${CH.H2O} cède un proton à l'eau : il se forme ${CH.HCO3} et ${CH.H3O}.` },
+        { kind: 'qcm', ask: T`Quelle espèce du couple prédomine dans l'eau de la boucle ?`, opts: pred,
+          why: T`pH = ${fx(p.pH, 1)} est supérieur au p*K*_{A} = 6,4 : sur le diagramme de prédominance, on est dans le domaine de la base ${CH.HCO3}.`,
+          okmsg: T`pH &gt; p*K*_{A} : la base ${CH.HCO3} prédomine.` },
+        { kind: 'num', ask: T`Calculez le rapport ${rap} dans l'eau de la boucle.`, unit: '', ans: r, tol: 0.03,
+          errs: [{ v: 1 / r, m: T`Vous avez inversé le rapport : on demande \frac{[base]}{[acide]}, et la base prédomine.` }, { v: d, tol: 0.02, m: T`${fx(d, 1)} est le logarithme du rapport. Le rapport vaut 10^{${fx(d, 1)}}.` }, { v: Math.pow(10, -d), m: T`Le rapport est supérieur à 1, puisque la base prédomine : vérifiez le signe de l'exposant.` }],
+          okmsg: T`${rap} = 10^{${fx(p.pH, 1)} − 6,4} = ${n(r, 3)}.` }
       ],
-      errs: [
-        { v: 1 / r, m: T`Vous avez inversé le rapport : on demande \frac{[base]}{[acide]}.` },
-        { v: p.pH - pKa, tol: 0.02, m: T`${fx(p.pH - pKa, 1)} est le logarithme du rapport. Le rapport vaut 10^{${fx(p.pH - pKa, 1)}}.` }
+      guide: [
+        { kind: 'qcm', help: T`Un acide est une espèce capable de céder un proton H^{+}. ${CH.HCO3} a un H de moins que ${CH.CO2},${CH.H2O} (soit H_{2}CO_{3}).`, ask: T`Dans le couple ${CH.CO2},${CH.H2O} / ${CH.HCO3}, quelle est la forme acide ?`, opts: OPT([CH.CO2 + ',' + CH.H2O, CH.HCO3], 0) },
+        { kind: 'qcm', help: T`L'acide cède son proton à l'eau, qui devient l'ion oxonium ${CH.H3O}.`, ask: T`Quelle équation modélise la réaction de cet acide avec l'eau ?`, opts: eq },
+        { kind: 'qcm', help: T`Sur le diagramme de prédominance, l'acide prédomine pour pH &lt; p*K*_{A} et la base pour pH &gt; p*K*_{A}.`, ask: T`Comparez le pH de la boucle au p*K*_{A}. Quelle espèce prédomine ?`, opts: pred },
+        { kind: 'num', help: T`pH = p*K*_{A} + log(${rap}), donc log(${rap}) = pH − p*K*_{A}.`, ask: T`Calculez log(${rap}).`, unit: '', ans: d, tolAbs: 0.02 },
+        { kind: 'num', help: T`Si log *x* = *a*, alors *x* = 10^{*a*}.`, ask: T`Calculez le rapport ${rap}.`, unit: '', ans: r, tol: 0.03 }
       ],
-      sol: T`pH = p*K*_{A} + log(${rap}), donc ${rap} = 10^{${fx(p.pH, 1)} − 6,4} = ${n(r, 2)}. Le pH est supérieur au p*K*_{A} : la base ${CH.HCO3} prédomine. Elle représente ${n(100 * r / (1 + r), 2)} % du carbone dissous.`,
-      keep: T`*K*_{A} = \frac{[base] × [${CH.H3O}]}{[acide] × *c*°}, soit pH = p*K*_{A} + log(\frac{[base]}{[acide]}). Si pH &gt; p*K*_{A}, la base prédomine. Si pH &lt; p*K*_{A}, l'acide prédomine.` };
+      hints: [T`Pour un couple acide/base : pH = p*K*_{A} + log(\frac{[base]}{[acide]}). Si pH &gt; p*K*_{A}, la base prédomine.`,
+        T`${rap} = 10^{pH − p*K*_{A}}.`],
+      sol: T`L'acide ${CH.CO2},${CH.H2O} réagit avec l'eau : ${CH.CO2},${CH.H2O}(aq) + ${CH.H2O}(l) ⇌ ${CH.HCO3}(aq) + ${CH.H3O}(aq). Le pH (${fx(p.pH, 1)}) est supérieur au p*K*_{A} (6,4) : la base ${CH.HCO3} prédomine. pH = p*K*_{A} + log(${rap}), donc ${rap} = 10^{${fx(p.pH, 1)} − 6,4} = ${n(r, 3)}. La base représente ${n(100 * r / (1 + r), 2)} % du carbone dissous.`,
+      keep: T`*K*_{A} = \frac{[base] × [${CH.H3O}]}{[acide] × *c*°}, soit pH = p*K*_{A} + log(\frac{[base]}{[acide]}). Si pH &gt; p*K*_{A}, la base prédomine ; si pH &lt; p*K*_{A}, l'acide prédomine.` };
   } });
 
 PZ.push({ id: '3C', mod: 2, dev: 'Burette automatique', title: 'Dosage de l\'eau recyclée', icon: 'burette', th: 'M', notion: 'Titrage pH-métrique',
+  src: 'Adapté du bac 2022 Métropole (septembre), jour 1, exercice 1 « L\'acide méthanoïque » (Q1 à Q3 : réaction support du titrage, repérage de l\'équivalence, concentration de l\'acide titré).',
   tip: 'Refaites un titrage complet : équation support, repérage de l\'équivalence, relation entre les quantités de matière.',
   vars: [{ Ca: 6.0 }, { Ca: 4.5 }, { Ca: 7.5 }],
   make(p) {
-    const Va = 20.0, Cb = 1.00e-2, Ve = p.Ca * 1e-3 * Va / Cb, ok = p.Ca < 5;
-    return { type: 'num', unit: 'mmol·L^{−1}', ans: p.Ca, tol: 0.045,
-      story: T`Avant de remplir les réservoirs de la navette, il faut contrôler l'acidité de l'eau recyclée. Elle contient de l'acide méthanoïque HCOOH, formé par la dégradation des filtres. On titre un volume *V*_{A} = 20,0 mL d'eau recyclée par une solution d'hydroxyde de sodium de concentration *C*_{B} = 1,00 × 10^{−2} mol·L^{−1}. L'eau est acceptée si sa concentration en acide est inférieure à 5,0 mmol·L^{−1}.`,
-      data: [T`Réaction support du titrage : HCOOH(aq) + HO^{−}(aq) → HCOO^{−}(aq) + ${CH.H2O}(l).`],
+    const Va = 20.0, Cb = 1.00e-2, Ve = p.Ca * 1e-3 * Va / Cb, nb = Cb * Ve, ok = p.Ca < 5;
+    const eq = OPT(['HCOOH(aq) + HO^{−}(aq) → HCOO^{−}(aq) + ' + CH.H2O + '(l)', 'HCOOH(aq) + ' + CH.H2O + '(l) → HCOO^{−}(aq) + ' + CH.H3O + '(aq)', 'HCOO^{−}(aq) + ' + CH.H3O + '(aq) → HCOOH(aq) + ' + CH.H2O + '(l)', 'HCOOH(aq) + Na^{+}(aq) → HCOONa(aq) + H^{+}(aq)'], 0);
+    const verdict = ok ? 'La concentration est inférieure à 5,0 mmol·L^{−1} : l\'eau est acceptée.' : 'La concentration dépasse 5,0 mmol·L^{−1} : l\'eau est refusée et le pupitre commande le remplacement des filtres.';
+    return {
+      story: T`Avant de remplir les réservoirs de la navette, il faut contrôler l'acidité de l'eau recyclée. Elle contient de l'acide méthanoïque HCOOH, formé par la dégradation des filtres. On titre un volume *V*_{A} = 20,0 mL d'eau recyclée par une solution d'hydroxyde de sodium (Na^{+}(aq) ; HO^{−}(aq)) de concentration *C*_{B} = 1,00 × 10^{−2} mol·L^{−1}, avec un suivi pH-métrique. L'eau est acceptée si sa concentration en acide est inférieure à 5,0 mmol·L^{−1}.`,
+      data: [T`Couples acide/base : HCOOH(aq) / HCOO^{−}(aq) et ${CH.H2O}(l) / HO^{−}(aq). Les ions sodium Na^{+} sont spectateurs.`],
       fig: { kind: 'titr', Ca: p.Ca * 1e-3, Va, Cb, pKa: 3.75 },
-      ask: T`Réalisez le titrage avec la burette, repérez le volume à l'équivalence, puis calculez la concentration *C*_{A} en acide méthanoïque de l'eau recyclée.`,
-      hints: [
-        T`L'équivalence correspond au saut de pH : c'est le volume pour lequel le pH augmente le plus vite. Versez par 0,2 mL dans cette zone pour la repérer précisément.`,
-        T`À l'équivalence, les réactifs ont été introduits dans les proportions stœchiométriques : *C*_{A} × *V*_{A} = *C*_{B} × *V*_{E}.`
+      steps: [
+        { kind: 'qcm', ask: T`Quelle est l'équation de la réaction support du titrage ?`, opts: eq,
+          why: T`Le réactif titrant est l'ion hydroxyde HO^{−}, une base forte : il réagit avec l'acide titré HCOOH. Les ions sodium ne réagissent pas.`,
+          okmsg: T`L'acide HCOOH cède un proton à la base HO^{−}.` },
+        { kind: 'num', ask: T`Réalisez le titrage avec la burette (versez par 0,2 mL près du saut de pH), puis indiquez le volume *V*_{E} versé à l'équivalence.`, unit: 'mL', ans: Ve, tol: 0.05,
+          errs: [{ v: Ve / 2, tol: 0.05, m: T`À ce volume, le pH vaut le p*K*_{A} : c'est la demi-équivalence. L'équivalence correspond au saut de pH.` }],
+          okmsg: T`Le saut de pH est centré sur *V*_{E} ≈ ${Q(Ve, 3, 'mL')}.` },
+        { kind: 'num', ask: T`Calculez la concentration *C*_{A} en acide méthanoïque de l'eau recyclée, en mmol·L^{−1}.`, unit: 'mmol·L^{−1}', ans: p.Ca, tol: 0.045,
+          errs: [{ v: Ve, tol: 0.05, m: T`C'est le volume à l'équivalence, en millilitres. Il reste à calculer *C*_{A} = \frac{*C*_{B} × *V*_{E}}{*V*_{A}}.` }, { v: Cb * Va / Ve * 1e3, tol: 0.05, m: T`Vous avez inversé *V*_{A} et *V*_{E} dans la relation à l'équivalence.` }],
+          okmsg: T`*C*_{A} = \frac{*C*_{B} × *V*_{E}}{*V*_{A}} = ${Q(p.Ca, 2, 'mmol·L^{−1}')}. ${verdict}` }
       ],
-      errs: [
-        { v: Ve, tol: 0.05, m: T`C'est le volume à l'équivalence, en millilitres. Il reste à calculer *C*_{A} = \frac{*C*_{B} × *V*_{E}}{*V*_{A}}.` },
-        { v: Cb * Va / Ve * 1e3, tol: 0.05, m: T`Vous avez inversé *V*_{A} et *V*_{E} dans la relation à l'équivalence.` }
+      guide: [
+        { kind: 'qcm', help: T`Le titrant est l'ion hydroxyde, une base ; le titré est l'acide méthanoïque.`, ask: T`Quelle est l'équation de la réaction support du titrage ?`, opts: eq },
+        { kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Qu'est-ce que l'équivalence d'un titrage ?`, opts: OPT(['Le moment où les réactifs ont été introduits dans les proportions stœchiométriques', 'Le moment où le pH vaut 7', 'Le moment où tout le réactif titrant a été versé', 'Le moment où le pH vaut le p*K*_{A}'], 0) },
+        { kind: 'num', help: T`Avec un suivi pH-métrique, l'équivalence se repère au saut de pH : le volume où le pH augmente le plus vite. Versez par 0,2 mL dans cette zone.`, ask: T`Lisez le volume *V*_{E} versé à l'équivalence.`, unit: 'mL', ans: Ve, tol: 0.05 },
+        { kind: 'num', help: T`*n*(HO^{−}) = *C*_{B} × *V*_{E}. Avec *C*_{B} en mol·L^{−1} et *V*_{E} en mL, le résultat sort en mmol.`, ask: T`Calculez la quantité d'ions hydroxyde versée à l'équivalence, en mmol.`, unit: 'mmol', ans: nb, tol: 0.05 },
+        { kind: 'num', help: T`D'après l'équation, une mole d'acide réagit avec une mole d'ions hydroxyde.`, ask: T`Quelle quantité d'acide méthanoïque contenait le prélèvement, en mmol ?`, unit: 'mmol', ans: nb, tol: 0.05 },
+        { kind: 'num', help: T`*C*_{A} = \frac{*n*(HCOOH)}{*V*_{A}}, avec *V*_{A} = 20,0 mL = 0,0200 L.`, ask: T`Calculez *C*_{A}, en mmol·L^{−1}.`, unit: 'mmol·L^{−1}', ans: p.Ca, tol: 0.045 }
       ],
-      sol: T`Le saut de pH est centré sur *V*_{E} = ${Q(Ve, 3, 'mL')}. À l'équivalence : *C*_{A} = \frac{*C*_{B} × *V*_{E}}{*V*_{A}} = \frac{1,00 × 10^{−2} × ${n(Ve, 3)}}{20,0} = ${sci(p.Ca * 1e-3, 2)} mol·L^{−1} = ${Q(p.Ca, 2, 'mmol·L^{−1}')}. ${ok ? 'La concentration est inférieure à 5,0 mmol·L^{−1} : l\'eau est acceptée.' : 'La concentration dépasse 5,0 mmol·L^{−1} : l\'eau est refusée et le pupitre commande le remplacement des filtres.'}`,
+      hints: [T`L'équivalence correspond au saut de pH : c'est le volume pour lequel le pH augmente le plus vite. Versez par 0,2 mL dans cette zone pour la repérer précisément.`,
+        T`À l'équivalence, les réactifs ont été introduits dans les proportions stœchiométriques : *C*_{A} × *V*_{A} = *C*_{B} × *V*_{E}.`],
+      sol: T`Réaction support : HCOOH(aq) + HO^{−}(aq) → HCOO^{−}(aq) + ${CH.H2O}(l). Le saut de pH est centré sur *V*_{E} = ${Q(Ve, 3, 'mL')}. À l'équivalence, *n*(HCOOH) = *n*(HO^{−}) = *C*_{B} × *V*_{E} = ${Q(nb, 3, 'mmol')}, donc *C*_{A} = \frac{*C*_{B} × *V*_{E}}{*V*_{A}} = \frac{1,00 × 10^{−2} × ${n(Ve, 3)}}{20,0} = ${sci(p.Ca * 1e-3, 2)} mol·L^{−1} = ${Q(p.Ca, 2, 'mmol·L^{−1}')}. ${verdict}`,
       keep: T`Titrage : à l'équivalence, le réactif titré et le réactif titrant ont été introduits dans les proportions stœchiométriques. Avec un suivi pH-métrique, l'équivalence se repère au saut de pH (méthode des tangentes ou maximum de la dérivée).` };
   } });
 
 PZ.push({ id: '3D', mod: 2, dev: 'Spectrophotomètre', title: 'Fer dans l\'eau filtrée', icon: 'spectro', th: 'M', notion: 'Dosage par étalonnage (Beer-Lambert)',
+  src: 'Adapté du bac 2021 Amérique du Nord, sujet 2, exercice C « Analyse d\'un pigment à base d\'oxyde de fer » (gamme étalon d\'ions fer(III), exploitation de la courbe d\'étalonnage, dilution de l\'échantillon).',
   tip: 'Refaites un dosage par étalonnage en étant attentifs aux dilutions.',
   vars: [{ A: 0.62, dil: 5 }, { A: 0.45, dil: 10 }, { A: 0.78, dil: 2 }],
   make(p) {
-    const Cd = p.A / 0.1, ans = Cd * p.dil, bad = ans > 25;
-    return { type: 'num', unit: 'mg·L^{−1}', ans, tol: 0.04,
+    const k = 0.1, Cd = p.A / k, ans = Cd * p.dil, bad = ans > 25;
+    const bl = OPT(['L\'absorbance est proportionnelle à la concentration : la loi de Beer-Lambert est vérifiée', 'L\'absorbance diminue quand la concentration augmente', 'L\'absorbance ne dépend pas de la concentration', 'L\'absorbance est proportionnelle à l\'inverse de la concentration'], 0);
+    const verdict = bad ? 'La limite de 25 mg·L^{−1} est dépassée : le filtre est saturé, le pupitre commande son remplacement.' : 'La concentration reste sous 25 mg·L^{−1} : le filtre tient encore.';
+    return {
       story: T`L'eau pompée dans le sol martien traverse un filtre qui retient les oxydes de fer. La tempête a pu le saturer. On dose les ions fer(III) de l'eau filtrée par spectrophotométrie, après ajout d'un réactif qui forme avec eux une espèce rouge. L'échantillon étant trop concentré pour l'appareil, on l'a dilué ${p.dil} fois avant la mesure : son absorbance vaut *A* = ${fx(p.A, 2)}. Le filtre doit être remplacé si la concentration en fer de l'eau filtrée dépasse 25 mg·L^{−1}.`,
-      data: [],
+      data: [T`Les mesures sont faites à la longueur d'onde du maximum d'absorption de l'espèce rouge.`],
       fig: { kind: 'graph', x: { min: 0, max: 11, major: 2, minor: 0.5, label: T`*C* (mg·L^{−1})` }, y: { min: 0, max: 1.1, major: 0.2, minor: 0.05, label: T`*A*`, dec: 1 },
-        fn: (c) => 0.1 * c, pts: [[2, 0.2], [4, 0.4], [6, 0.6], [8, 0.8], [10, 1]], cap: 'Droite d\'étalonnage tracée avec cinq solutions de concentration connue.' },
-      ask: T`Déterminez la concentration en masse *C* du fer dans l'eau filtrée, avant dilution.`,
-      hints: [
-        T`Loi de Beer-Lambert : l'absorbance est proportionnelle à la concentration. Reportez *A* = ${fx(p.A, 2)} sur la droite d'étalonnage et lisez la concentration de la solution diluée.`,
-        T`La solution mesurée a été diluée ${p.dil} fois : l'eau filtrée est ${p.dil} fois plus concentrée que la valeur lue.`
+        fn: (c) => k * c, pts: [[2, 0.2], [4, 0.4], [6, 0.6], [8, 0.8], [10, 1]], cap: 'Droite d\'étalonnage tracée avec cinq solutions de concentration connue.' },
+      steps: [
+        { kind: 'qcm', ask: T`Que montre la courbe d'étalonnage ?`, opts: bl,
+          why: T`Les points sont alignés sur une droite qui passe par l'origine : *A* = *k* × *C*. C'est la loi de Beer-Lambert.`,
+          okmsg: T`Droite passant par l'origine : *A* = *k* × *C*, la loi de Beer-Lambert est vérifiée.` },
+        { kind: 'num', ask: T`Déterminez la concentration en masse *C*_{d} du fer dans la solution diluée, celle dont on a mesuré l'absorbance.`, unit: 'mg·L^{−1}', ans: Cd, tol: 0.04,
+          errs: [{ v: Cd * p.dil, tol: 0.04, m: T`C'est la concentration de l'eau filtrée avant dilution. On demande d'abord celle de la solution mesurée.` }, { v: p.A * k, m: T`*A* = *k* × *C*, donc *C* = \frac{*A*}{*k*} : divisez par le coefficient directeur.` }],
+          okmsg: T`Sur la droite, *A* = ${fx(p.A, 2)} correspond à *C*_{d} = ${Q(Cd, 2, 'mg·L^{−1}')}.` },
+        { kind: 'num', ask: T`Déterminez la concentration en masse *C* du fer dans l'eau filtrée, avant dilution.`, unit: 'mg·L^{−1}', ans, tol: 0.04,
+          errs: [{ v: Cd, tol: 0.04, m: T`C'est la concentration de la solution diluée. L'eau filtrée est ${p.dil} fois plus concentrée.` }, { v: Cd / p.dil, tol: 0.04, m: T`Une dilution diminue la concentration : pour remonter à l'eau filtrée, il faut multiplier par ${p.dil}, pas diviser.` }],
+          okmsg: T`*C* = ${p.dil} × ${n(Cd, 2)} = ${Q(ans, 2, 'mg·L^{−1}')}. ${verdict}` }
       ],
-      errs: [
-        { v: Cd, tol: 0.04, m: T`C'est la concentration de la solution diluée. L'eau filtrée est ${p.dil} fois plus concentrée.` },
-        { v: Cd / p.dil, tol: 0.04, m: T`Une dilution diminue la concentration : pour remonter à l'eau filtrée, il faut multiplier par ${p.dil}, pas diviser.` }
+      guide: [
+        { kind: 'qcm', help: T`Regardez si les points sont alignés et si la droite passe par l'origine.`, ask: T`Que montre la courbe d'étalonnage ?`, opts: bl },
+        { kind: 'num', help: T`Choisissez un point de la droite éloigné de l'origine, par exemple *C* = 10 mg·L^{−1} : *k* = \frac{*A*}{*C*}.`, ask: T`Calculez le coefficient directeur *k* de la droite, en L·mg^{−1}.`, unit: 'L·mg^{−1}', ans: k, tol: 0.03 },
+        { kind: 'num', help: T`*A* = *k* × *C*, donc *C*_{d} = \frac{*A*}{*k*} = \frac{${fx(p.A, 2)}}{${fx(k, 2)}}.`, ask: T`Calculez la concentration *C*_{d} de la solution diluée.`, unit: 'mg·L^{−1}', ans: Cd, tol: 0.04 },
+        { kind: 'qcm', help: T`Diluer, c'est ajouter du solvant : la même quantité de fer se retrouve dans un volume plus grand.`, ask: T`L'échantillon a été dilué ${p.dil} fois. Par rapport à l'eau filtrée, la solution mesurée est…`, opts: OPT([p.dil + ' fois moins concentrée', p.dil + ' fois plus concentrée', 'aussi concentrée'], 0) },
+        { kind: 'num', help: T`*C* = ${p.dil} × *C*_{d}.`, ask: T`Calculez la concentration *C* de l'eau filtrée.`, unit: 'mg·L^{−1}', ans, tol: 0.04 }
       ],
-      sol: T`Sur la droite d'étalonnage, *A* = ${fx(p.A, 2)} correspond à *C*_{diluée} = ${Q(Cd, 2, 'mg·L^{−1}')}. L'eau filtrée est ${p.dil} fois plus concentrée : *C* = ${p.dil} × ${n(Cd, 2)} = ${Q(ans, 2, 'mg·L^{−1}')}. ${bad ? 'La limite de 25 mg·L^{−1} est dépassée : le filtre est saturé, le pupitre commande son remplacement.' : 'La concentration reste sous 25 mg·L^{−1} : le filtre tient encore.'}`,
-      keep: T`Loi de Beer-Lambert : *A* = *k* × *C* pour une solution diluée, à longueur d'onde fixée. Dosage par étalonnage : on trace *A* en fonction de *C* avec des solutions étalons, puis on lit la concentration inconnue.` };
+      hints: [T`Loi de Beer-Lambert : l'absorbance est proportionnelle à la concentration. Reportez *A* = ${fx(p.A, 2)} sur la droite d'étalonnage et lisez la concentration de la solution diluée.`,
+        T`La solution mesurée a été diluée ${p.dil} fois : l'eau filtrée est ${p.dil} fois plus concentrée que la valeur lue.`],
+      sol: T`Les points d'étalonnage sont alignés sur une droite passant par l'origine : *A* = *k* × *C* avec *k* = ${fx(k, 2)} L·mg^{−1}, la loi de Beer-Lambert est vérifiée. *A* = ${fx(p.A, 2)} correspond à *C*_{d} = \frac{*A*}{*k*} = ${Q(Cd, 2, 'mg·L^{−1}')}. L'eau filtrée est ${p.dil} fois plus concentrée : *C* = ${p.dil} × ${n(Cd, 2)} = ${Q(ans, 2, 'mg·L^{−1}')}. ${verdict}`,
+      keep: T`Loi de Beer-Lambert : *A* = *k* × *C* pour une solution diluée, à longueur d'onde fixée. Dosage par étalonnage : on trace *A* en fonction de *C* avec des solutions étalons, on lit la concentration inconnue, puis on tient compte de la dilution.` };
   } });
 
 PZ.push({ id: '3E', mod: 2, dev: 'Bouteille de secours', title: 'Autonomie de la bouteille', icon: 'gas', th: 'E', notion: 'Gaz parfait',
+  src: 'Adapté du bac 2022 Métropole (septembre), jour 2, exercice 1 « La physique de la plongée » (Q4 et suivantes : quantité de matière d\'air dans une bouteille avec le modèle du gaz parfait, puis durée d\'utilisation).',
   tip: 'Entraînez-vous avec l\'équation d\'état du gaz parfait en surveillant les unités : pascals, mètres cubes, kelvins.',
   vars: [{ V: 12.0, P: 150, th: 15 }, { V: 10.0, P: 200, th: 20 }, { V: 15.0, P: 120, th: 10 }],
   make(p) {
-    const R = 8.314, Tk = p.th + 273, nn = p.P * 1e5 * p.V * 1e-3 / (R * Tk), ans = nn / 3.3;
-    return { type: 'num', unit: 'h', ans, tol: 0.02,
-      story: T`Si l'électrolyseur lâche, l'équipage respirera sur la bouteille de secours : volume *V* = ${Q(p.V, 3, 'L')}, pression *P* = ${p.P} bar, température ${p.th} °C. Chaque membre d'équipage consomme 1,1 mol de dioxygène par heure, et vous êtes trois.`,
-      data: [T`Le dioxygène est assimilé à un gaz parfait : *P* *V* = *n* *R* *T*, avec *R* = 8,314 J·mol^{−1}·K^{−1}.`, T`1 bar = 10^{5} Pa. *T*(K) = θ(°C) + 273.`],
-      ask: T`Calculez l'autonomie que la bouteille offre à l'équipage.`,
-      hints: [
-        T`*n* = \frac{*P* *V*}{*R* *T*}, avec *P* en pascals, *V* en mètres cubes et *T* en kelvins.`,
-        T`*P* = ${p.P} × 10^{5} Pa ; *V* = ${n(p.V, 3)} × 10^{−3} m^{3} ; *T* = ${Tk} K. Autonomie : \frac{*n*}{3 × 1,1} heures.`
+    const R = 8.314, Tk = p.th + 273, Pa = p.P * 1e5, Vm = p.V * 1e-3, nn = Pa * Vm / (R * Tk), ans = nn / 3.3;
+    const conv = OPT([`*P* = ${p.P} × 10^{5} Pa ; *V* = ${n(p.V, 3)} × 10^{−3} m^{3} ; *T* = ${Tk} K`, `*P* = ${p.P} × 10^{5} Pa ; *V* = ${n(p.V, 3)} × 10^{−3} m^{3} ; *T* = ${p.th} K`, `*P* = ${p.P} × 10^{3} Pa ; *V* = ${n(p.V, 3)} × 10^{−3} m^{3} ; *T* = ${Tk} K`, `*P* = ${p.P} × 10^{5} Pa ; *V* = ${n(p.V, 3)} × 10^{−6} m^{3} ; *T* = ${Tk} K`], 0);
+    return {
+      story: T`Si l'électrolyseur lâche, l'équipage respirera sur la bouteille de secours : volume *V* = ${Q(p.V, 3, 'L')}, pression *P* = ${p.P} bar, température ${p.th} °C. Chaque membre d'équipage consomme 1,1 mol de dioxygène par heure, et vous êtes trois. Le pupitre de secours doit afficher l'autonomie de la bouteille.`,
+      data: [T`Le dioxygène est assimilé à un gaz parfait : *P* *V* = *n* *R* *T*, avec *R* = 8,314 J·mol^{−1}·K^{−1}.`, T`1 bar = 10^{5} Pa ; 1 L = 10^{−3} m^{3} ; *T*(K) = θ(°C) + 273.`],
+      steps: [
+        { kind: 'qcm', ask: T`Pour utiliser l'équation d'état du gaz parfait, quelles valeurs faut-il prendre ?`, opts: conv,
+          why: T`L'équation *P* *V* = *n* *R* *T* s'utilise en unités SI : pression en pascals, volume en mètres cubes, température en kelvins.`,
+          okmsg: T`En unités SI : *P* = ${p.P} × 10^{5} Pa, *V* = ${n(p.V, 3)} × 10^{−3} m^{3}, *T* = ${Tk} K.` },
+        { kind: 'num', ask: T`Calculez la quantité de matière *n* de dioxygène contenue dans la bouteille.`, unit: 'mol', ans: nn, tol: 0.02,
+          errs: [{ v: Pa * Vm / (R * p.th), m: T`La température doit être exprimée en kelvins.` }, { v: R * Tk / (Pa * Vm), m: T`Vous avez inversé la relation : *n* = \frac{*P* *V*}{*R* *T*}.` }],
+          okmsg: T`*n* = \frac{*P* *V*}{*R* *T*} = ${Q(nn, 3, 'mol')}.` },
+        { kind: 'num', ask: T`Calculez l'autonomie que la bouteille offre à l'équipage, en heures.`, unit: 'h', ans, tol: 0.02,
+          errs: [{ v: Pa * Vm / (R * p.th) / 3.3, m: T`La température doit être exprimée en kelvins.` }, { v: nn / 1.1, m: T`Vous êtes trois à respirer sur la bouteille.` }, { v: nn, m: T`C'est la quantité de dioxygène, en moles. Divisez par la consommation horaire de l'équipage.` }],
+          okmsg: T`L'équipage consomme 3 × 1,1 = 3,3 mol·h^{−1} : autonomie \frac{${n(nn, 3)}}{3,3} = ${Q(ans, 3, 'h')}.` }
       ],
-      errs: [
-        { v: p.P * 1e5 * p.V * 1e-3 / (R * p.th) / 3.3, m: T`La température doit être exprimée en kelvins.` },
-        { v: nn / 1.1, m: T`Vous êtes trois à respirer sur la bouteille.` },
-        { v: nn, m: T`C'est la quantité de dioxygène, en moles. Divisez par la consommation horaire de l'équipage.` }
+      guide: [
+        { kind: 'num', help: T`*T*(K) = θ(°C) + 273.`, ask: T`Convertissez la température en kelvins.`, unit: 'K', ans: Tk, tolAbs: 0.6 },
+        { kind: 'num', help: T`1 bar = 10^{5} Pa.`, ask: T`Convertissez la pression en pascals.`, unit: 'Pa', ans: Pa, tol: 0.01 },
+        { kind: 'num', help: T`1 L = 10^{−3} m^{3}.`, ask: T`Convertissez le volume en mètres cubes.`, unit: 'm^{3}', ans: Vm, tol: 0.01 },
+        { kind: 'num', help: T`*n* = \frac{*P* *V*}{*R* *T*}, avec les valeurs en unités SI.`, ask: T`Calculez la quantité de matière *n* de dioxygène.`, unit: 'mol', ans: nn, tol: 0.02 },
+        { kind: 'num', help: T`Trois personnes consomment chacune 1,1 mol par heure.`, ask: T`Quelle quantité de dioxygène l'équipage consomme-t-il par heure ?`, unit: 'mol·h^{−1}', ans: 3.3, tol: 0.01 },
+        { kind: 'num', help: T`Autonomie = \frac{*n*}{consommation horaire}.`, ask: T`Calculez l'autonomie, en heures.`, unit: 'h', ans, tol: 0.02 }
       ],
-      sol: T`*T* = ${p.th} + 273 = ${Tk} K. *n* = \frac{*P* *V*}{*R* *T*} = \frac{${p.P} × 10^{5} × ${n(p.V, 3)} × 10^{−3}}{8,314 × ${Tk}} = ${Q(nn, 3, 'mol')}. L'équipage consomme 3 × 1,1 = 3,3 mol·h^{−1}. Autonomie : \frac{${n(nn, 3)}}{3,3} = ${Q(ans, 3, 'h')}.`,
-      keep: T`Équation d'état du gaz parfait : *P* *V* = *n* *R* *T*, en unités SI (Pa, m^{3}, mol, K).` };
+      hints: [T`*n* = \frac{*P* *V*}{*R* *T*}, avec *P* en pascals, *V* en mètres cubes et *T* en kelvins.`,
+        T`*P* = ${p.P} × 10^{5} Pa ; *V* = ${n(p.V, 3)} × 10^{−3} m^{3} ; *T* = ${Tk} K. Autonomie : \frac{*n*}{3 × 1,1} heures.`],
+      sol: T`En unités SI : *P* = ${p.P} × 10^{5} Pa, *V* = ${n(p.V, 3)} × 10^{−3} m^{3}, *T* = ${p.th} + 273 = ${Tk} K. *n* = \frac{*P* *V*}{*R* *T*} = \frac{${p.P} × 10^{5} × ${n(p.V, 3)} × 10^{−3}}{8,314 × ${Tk}} = ${Q(nn, 3, 'mol')}. L'équipage consomme 3 × 1,1 = 3,3 mol·h^{−1}. Autonomie : \frac{${n(nn, 3)}}{3,3} = ${Q(ans, 3, 'h')}.`,
+      keep: T`Équation d'état du gaz parfait : *P* *V* = *n* *R* *T*, en unités SI (Pa, m^{3}, mol, K). Le modèle est d'autant moins précis que la pression est élevée.` };
   } });
 
 /* ================= Module 4 : Usine Sabatier ================= */
