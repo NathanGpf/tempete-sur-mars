@@ -151,7 +151,12 @@ function tick() {
   const strong = $('#hud .clock strong');
   if (strong) hud();
 }
-function refresh() { if (!S) return; hud(); if (S.view === 'hub') showHub(); else if (S.view === 'room') showRoom(S.room); }
+function refresh() {
+  if (!S) return; hud();
+  /* une fiche de panne ou le bilan est ouvert : ne pas la fermer (l'écran dessous est redessiné à sa fermeture) */
+  if ($('#sheet')) return;
+  if (S.view === 'hub') showHub(); else if (S.view === 'room') showRoom(S.room);
+}
 
 /* ---------- écran titre ---------- */
 function showTitle() {
