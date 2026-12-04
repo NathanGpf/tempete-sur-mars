@@ -1,4 +1,4 @@
-/* Valeurs de référence recalculées indépendamment (réponse de la dernière question, pour les valeurs 1, 2 et 3).
+/* Valeurs de référence recalculées indépendamment (réponse de la dernière question de calcul, pour les valeurs 1, 2 et 3).
    Quand vous modifiez ou ajoutez une panne, recalculez ces valeurs à part (calculatrice ou tableur), pas avec le code du jeu. */
 module.exports = {
   '1A': [2.236e15, 6.649e14, 1.040e15], '1B': [24.40, 31.30, 14.07], '1C': [77.12, 46.62, 57.84], '1E': [467.6, 407.4, 376.0],

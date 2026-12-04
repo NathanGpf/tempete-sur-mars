@@ -3,7 +3,7 @@
    - aucun message d'erreur ciblé ne correspond à la bonne réponse ;
    - chaque question à choix a exactement une bonne réponse ;
    - aucun texte ne contient « undefined » ou « NaN » ;
-   - les réponses finales correspondent aux valeurs de référence recalculées ;
+   - la dernière question de calcul correspond aux valeurs de référence recalculées ;
    - le code bilan se code et se décode sans perte.
    Sort avec le code 1 en cas de problème (utilisé par la vérification GitHub). */
 const fs = require('fs'), path = require('path');
@@ -35,8 +35,8 @@ for (const p of PZ) {
       else ko(lieu, ': type de question inconnu', s.kind);
     });
     if (/undefined|NaN/.test(JSON.stringify([q.story, q.data, q.sol, q.keep, q.hints]))) ko(p.id, 'valeurs', k + 1, ': énoncé ou correction avec undefined ou NaN');
-    const ref = REF[p.id], fin = steps[steps.length - 1];
-    if (ref && fin.kind === 'num' && Math.abs(fin.ans / ref[k] - 1) > 0.006) ko(p.id, 'valeurs', k + 1, ': réponse', fin.ans, 'au lieu de la référence', ref[k]);
+    const ref = REF[p.id], nums = steps.filter((s) => s.kind === 'num'), fin = nums[nums.length - 1];
+    if (ref && fin && Math.abs(fin.ans / ref[k] - 1) > 0.006) ko(p.id, 'valeurs', k + 1, ': réponse', fin.ans, 'au lieu de la référence', ref[k]);
   });
 }
 const S = { fmt: 'S', end: 'P', num: 7, players: 3, left: 1234, el: 4321, t0: Date.now(), cls: 'TG2', team: 'Équipage test', res: { [IDS[0]]: { st: 1, conf: 1, hints: 0, tries: 1, dur: 100 }, [IDS[IDS.length - 1]]: { st: 4, conf: 2, hints: 2, tries: 3, dur: 900 } } };
