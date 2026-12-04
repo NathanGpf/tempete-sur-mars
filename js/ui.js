@@ -34,6 +34,20 @@ function save() { if (S && !S.demo) store(S); }
 function clock(sec) { sec = Math.max(0, Math.round(sec)); const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60; return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0'); }
 function sol() { return 312 + Math.floor((S ? S.el : 0) / 3600); }
 function stamp() { const m = Math.floor((S ? S.el : 0) / 60); return 'T+' + m + ' min'; }
+/* ---------- clavier et lecteur d'écran : focus des dialogues et des changements d'écran ---------- */
+let sheetOpener = null;
+const focusLost = () => !document.activeElement || document.activeElement === document.body;
+function trapFocus(layer) {   /* Tab et Maj+Tab restent dans le dialogue ouvert (aria-modal) */
+  layer.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const f = [...layer.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.disabled && x.offsetParent !== null);
+    if (!f.length) return;
+    const a = f[0], z = f[f.length - 1];
+    if (e.shiftKey && (document.activeElement === a || !layer.contains(document.activeElement))) { e.preventDefault(); z.focus(); }
+    else if (!e.shiftKey && (document.activeElement === z || !layer.contains(document.activeElement))) { e.preventDefault(); a.focus(); }
+  });
+}
+function focusTitle(el) { if (el) { el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true }); } }
 function toast(msg) { const t = h('div', { class: 'toast', role: 'status' }, msg); document.body.appendChild(t); setTimeout(() => t.remove(), 3800); }
 
 /* ---------- état de la partie ---------- */
@@ -241,6 +255,7 @@ function showHub() {
   }
   dock.append(jr, md, ln);
   ui().append(dock);
+  if (focusLost()) { const b = ul.querySelectorAll('button')[rm >= 0 ? rm : 0]; if (b) b.focus({ preventScroll: true }); }
 }
 
 /* ---------- un module ---------- */
@@ -262,7 +277,7 @@ function showRoom(m) {
   modDevs(m).forEach((p) => {
     const r = S.res[p.id];
     const li = h('li'); ul.append(li);
-    li.append(h('button', { class: 'dev' + (r ? ' s' + r.st : '') + (p.id === rd ? ' rec' : ''), onclick: () => openPuzzle(p.id) },
+    li.append(h('button', { class: 'dev' + (r ? ' s' + r.st : '') + (p.id === rd ? ' rec' : ''), 'data-id': p.id, onclick: () => openPuzzle(p.id) },
       '<b>' + p.dev + '</b><span>' + p.title + '. ' + devStatus(p) + (r && r.set && r.st !== 3 ? '. Réglé sur ' + r.set : '') + (p.id === rd ? '. Conseillé pour commencer' : '') + '</span>'));
   });
   /* vue en coupe : les 5 baies d'appareils ; sur écran étroit, elle passe en tête du panneau */
@@ -281,6 +296,7 @@ function showRoom(m) {
   Scene.redraw();
   pan.append(ul, h('p', { class: 'note' }, 'Le module est rétabli quand ' + nApp(need()) + ' sur 5 ' + (need() > 1 ? 'ont été traités' : 'a été traité') + '. Un appareil raté passe en mode dégradé : vous pourrez le reprendre avec d\'autres valeurs après avoir traité une autre panne.'));
   ui().append(pan);
+  if (focusLost()) { const rec = ul.querySelector('button.rec'); if (rec) rec.focus({ preventScroll: true }); else focusTitle(pan.querySelector('h2')); }
 }
 
 /* intérieur d'un module : chaque baie montre l'état de son appareil par un symbole et un texte,
@@ -419,6 +435,7 @@ function closeSheet() {
 }
 function openPuzzle(id, opt) {
   opt = opt || {};
+  if (!$('#sheet')) sheetOpener = document.activeElement;
   closeSheet();
   const p = PZ[pidx(id)];
   let mode = 'play', v, first = true;
@@ -448,14 +465,20 @@ function openPuzzle(id, opt) {
   const corr = h('section', { class: 'corr', hidden: true }); sh.append(corr);
   cur.el = { R, corr };
   document.body.append(layer);
+  trapFocus(layer);
   if (mode === 'review') { renderReview(); showCorrection(r.st !== 3, true); }
   else renderStep();
+  /* le focus entre dans la fiche : sur le champ de réponse (renderStep), sinon sur le titre */
+  setTimeout(() => { if (layer.isConnected && !layer.contains(document.activeElement)) focusTitle($('#sh-t')); }, 60);
 }
 function backFromSheet() {
-  const wasPreview = cur && cur.preview, m = cur ? cur.p.mod : 0;
+  const wasPreview = cur && cur.preview, m = cur ? cur.p.mod : 0, id = cur ? cur.id : null;
   closeSheet();
-  if (wasPreview) return;
+  if (wasPreview) { if (sheetOpener && sheetOpener.isConnected) sheetOpener.focus(); return; }
   if (S && !S.end) { save(); if (S.view === 'room') showRoom(m); else refresh(); }
+  /* retour au clavier sur l'appareil qu'on vient de quitter */
+  const b = id && document.querySelector('button.dev[data-id="' + id + '"]');
+  if (b) b.focus({ preventScroll: true });
 }
 function stepsNow() { return cur.mode === 'guide' ? cur.q.guide : cur.q.steps; }
 function renderReview() {
@@ -644,7 +667,7 @@ function finishPanne(ok, msg) {
   if (ok) {
     cur.done = true;
     cur.el.R.querySelector('.stepcur') && cur.el.R.querySelector('.stepcur').remove();
-    cur.el.R.append(h('div', { class: 'fb yes' }, (cur.q.steps.length > 1 ? 'Toutes les questions sont justes.' : 'Réponse juste.') + bonus));
+    cur.el.R.append(h('div', { class: 'fb yes', role: 'status' }, (cur.q.steps.length > 1 ? 'Toutes les questions sont justes.' : 'Réponse juste.') + bonus));
     showCorrection(true, false); return;
   }
   lockAnswer();
@@ -767,24 +790,38 @@ function showReport() {
   doc.addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) { layer.remove(); openPuzzle(b.dataset.id); } });
   document.body.append(layer);
   layer.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !S.end) { layer.remove(); refresh(); } });
+  trapFocus(layer);
   cp.focus();
 }
 
 /* ---------- espace enseignant ---------- */
 function showProf() {
   closeSheet(); clearUI(); $('#hud').hidden = true; Scene.view('title');
-  const layer = h('div', { class: 'layer', id: 'prof' }), sh = h('article', { class: 'sheet' }), doc = h('div', { class: 'doc' });
+  const layer = h('div', { class: 'layer', id: 'prof', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'prof-t' }), sh = h('article', { class: 'sheet' }), doc = h('div', { class: 'doc' });
   layer.append(sh); sh.append(doc);
-  doc.innerHTML = '<h2>Espace enseignant</h2><p class="sub">Statistiques de la classe à partir des codes bilan, corrections de toutes les pannes et mode d\'emploi.</p>';
-  const tabs = h('div', { class: 'tabs', role: 'tablist' }), pane = h('div');
+  doc.innerHTML = '<h2 id="prof-t">Espace enseignant</h2><p class="sub">Statistiques de la classe à partir des codes bilan, corrections de toutes les pannes et mode d\'emploi.</p>';
+  const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Espace enseignant' }), pane = h('div', { role: 'tabpanel', id: 'prof-pane', 'aria-labelledby': 'prof-tab-0', tabindex: '0' });
   const T3 = [['Statistiques de la classe', statsTab], ['Les 30 pannes', listTab], ['Mode d\'emploi', howTab], ['Fiche de séance', ficheTab]];
-  T3.forEach(([lab, fn], i) => tabs.append(h('button', { role: 'tab', 'aria-selected': i ? 'false' : 'true', onclick: (e) => { tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', 'false')); e.target.setAttribute('aria-selected', 'true'); pane.innerHTML = ''; fn(pane); } }, lab)));
+  const pick = (b) => {
+    tabs.querySelectorAll('button').forEach((x) => { x.setAttribute('aria-selected', 'false'); x.setAttribute('tabindex', '-1'); });
+    b.setAttribute('aria-selected', 'true'); b.setAttribute('tabindex', '0'); pane.setAttribute('aria-labelledby', b.id);
+    pane.innerHTML = ''; T3[+b.dataset.i][1](pane);
+  };
+  T3.forEach(([lab], i) => tabs.append(h('button', { role: 'tab', id: 'prof-tab-' + i, 'data-i': i, 'aria-controls': 'prof-pane', 'aria-selected': i ? 'false' : 'true', tabindex: i ? '-1' : '0', onclick: (e) => pick(e.currentTarget) }, lab)));
+  /* flèches gauche et droite, Début et Fin entre les onglets (motif « tabs » de l'ARIA APG) */
+  tabs.addEventListener('keydown', (e) => {
+    const bs = [...tabs.querySelectorAll('button')], i = bs.indexOf(document.activeElement); if (i < 0) return;
+    const j = { ArrowRight: (i + 1) % bs.length, ArrowLeft: (i + bs.length - 1) % bs.length, Home: 0, End: bs.length - 1 }[e.key];
+    if (j == null) return; e.preventDefault(); bs[j].focus(); pick(bs[j]);
+  });
   const top = h('div', { class: 'actions', style: 'margin:0 0 1rem' });
   top.append(h('button', { class: 'btn', onclick: () => { layer.remove(); showTitle(); } }, 'Retour à l\'accueil'),
     h('button', { class: 'btn', onclick: () => { layer.remove(); PROF = true; newGame({ cls: 'Prof', team: 'Démonstration', num: 1, players: 1, fmt: 'L', demo: true }); startPlay(); } }, 'Tester le jeu avec les réponses affichées'));
   doc.append(top, tabs, pane);
   statsTab(pane);
   document.body.append(layer);
+  trapFocus(layer);
+  focusTitle($('#prof-t'));
 }
 let PASTE = '';
 function statsTab(pane) {
