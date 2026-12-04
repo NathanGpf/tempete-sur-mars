@@ -61,6 +61,15 @@ const PZ = [];
 
 const OPT = (arr, ok) => arr.map((t, i) => ({ t: tex(t), ok: i === ok }));
 
+/* Programmes Python (sans passer par le mini-langage : * et _ y gardent leur sens Python).
+   PY([lignes]) affiche un programme numéroté ; '???' marque ce que l'élève doit compléter (ligne entière ou morceau).
+   PYOPT([lignes], indiceBonneRéponse, [explications]) donne les choix d'un QCM de code. */
+const pyEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const PY = (lines) => '<pre class="pycode" aria-label="Programme Python">' + lines.map((l, i) => '<span class="ln" aria-hidden="true">' + String(i + 1).padStart(2, ' ') + '  </span>' +
+  (l.trim() === '???' ? l.replace('???', '<span class="gap">ligne ' + (i + 1) + ' à compléter</span>') : pyEsc(l).replace('???', '<span class="gap">à compléter</span>'))).join('\n') + '</pre>';
+const PYOPT = (arr, ok, why) => arr.map((t, i) => ({ t: '<code class="py">' + pyEsc(t) + '</code>', ok: i === ok, why: why && why[i] ? tex(why[i]) : null }));
+const pyn = (x) => String(Math.round(x * 1000) / 1000);
+
 PZ.push({ id: '1A', mod: 0, dev: 'Contrôleur du générateur', title: 'Signature du générateur', th: 'M', notion: 'Désintégration et activité',
   src: 'Adapté du bac 2025 Métropole, jour 1, exercice 2 « Datation d\'une roche » (Q1 à Q3 : isotopes, équation de désintégration, type de désintégration). La question sur l\'activité est ajoutée pour le contexte martien.',
   tip: 'Entraînez-vous à écrire des équations de désintégration et à relier l\'activité (en becquerels) à une puissance.',
@@ -523,12 +532,18 @@ PZ.push({ id: '3B', mod: 2, dev: 'Recycleur d\'air', title: 'pH de la boucle d\'
   } });
 
 PZ.push({ id: '3C', mod: 2, dev: 'Burette automatique', title: 'Dosage de l\'eau recyclée', icon: 'burette', th: 'M', notion: 'Titrage pH-métrique',
-  src: 'Adapté du bac 2022 Métropole (septembre), jour 1, exercice 1 « L\'acide méthanoïque » (Q1 à Q3 : réaction support du titrage, repérage de l\'équivalence, concentration de l\'acide titré).',
+  src: 'Adapté du bac 2022 Métropole (septembre), jour 1, exercice 1 « L\'acide méthanoïque » (Q1 à Q3 : réaction support du titrage, repérage de l\'équivalence, concentration de l\'acide titré). La question Python reprend la forme « compléter une ligne de programme » du bac 2024 Amérique du Nord, jour 2, exercice 1 (Q11), appliquée à la méthode de la dérivée.',
   tip: 'Refaites un titrage complet : équation support, repérage de l\'équivalence, relation entre les quantités de matière.',
   vars: [{ Ca: 6.0 }, { Ca: 4.5 }, { Ca: 7.5 }],
   make(p) {
     const Va = 20.0, Cb = 1.00e-2, Ve = p.Ca * 1e-3 * Va / Cb, nb = Cb * Ve, ok = p.Ca < 5;
     const eq = OPT(['HCOOH(aq) + HO^{−}(aq) → HCOO^{−}(aq) + ' + CH.H2O + '(l)', 'HCOOH(aq) + ' + CH.H2O + '(l) → HCOO^{−}(aq) + ' + CH.H3O + '(aq)', 'HCOO^{−}(aq) + ' + CH.H3O + '(aq) → HCOOH(aq) + ' + CH.H2O + '(l)', 'HCOOH(aq) + Na^{+}(aq) → HCOONa(aq) + H^{+}(aq)'], 0);
+    const prog = PY(['import numpy as np', 'V = [0.0, 1.0, 2.0, ...]   # volumes (mL)', 'pH = [3.1, 3.2, 3.4, ...]  # pH mesurés', 'derivee = []', 'for i in range(len(V) - 1):', '    ???', 'i_max = derivee.index(max(derivee))', 'V_E = V[i_max]', 'print(V_E)']);
+    const pyq = { kind: 'qcm', ask: T`L'automate repère l'équivalence avec le programme ci-dessous, par la méthode de la dérivée. Quelle instruction faut-il écrire à la ligne 6 ?` + prog,
+      opts: PYOPT(['derivee.append((pH[i+1] - pH[i]) / (V[i+1] - V[i]))', 'derivee.append(pH[i+1] - pH[i])', 'derivee.append((V[i+1] - V[i]) / (pH[i+1] - pH[i]))', 'derivee.append(pH[i] / V[i])'], 0,
+        [null, 'Il manque la division par la variation de volume : le pas de la burette n\'est pas constant (1,0 mL puis 0,2 mL), il faut un taux de variation \\frac{ΔpH}{Δ*V*}.', 'Ce rapport est inversé : la dérivée de pH par rapport à *V* est \\frac{ΔpH}{Δ*V*}, pas \\frac{Δ*V*}{ΔpH}.', 'Ce rapport n\'est pas une dérivée : il faut la variation du pH entre deux mesures, divisée par la variation de volume.']),
+      why: T`La dérivée \frac{dpH}{d*V*} est approchée par le taux de variation entre deux mesures successives : \frac{pH_{i+1} − pH_{i}}{*V*_{i+1} − *V*_{i}}. Son maximum repère le saut de pH, donc l'équivalence.`,
+      okmsg: T`Taux de variation \frac{ΔpH}{Δ*V*} entre deux mesures : son maximum donne l'équivalence.` };
     const verdict = ok ? 'La concentration est inférieure à 5,0 mmol·L^{−1} : l\'eau est acceptée.' : 'La concentration dépasse 5,0 mmol·L^{−1} : l\'eau est refusée et le pupitre commande le remplacement des filtres.';
     return {
       story: T`Avant de remplir les réservoirs de la navette, il faut contrôler l'acidité de l'eau recyclée. Elle contient de l'acide méthanoïque HCOOH, formé par la dégradation des filtres. On titre un volume *V*_{A} = 20,0 mL d'eau recyclée par une solution d'hydroxyde de sodium (Na^{+}(aq) ; HO^{−}(aq)) de concentration *C*_{B} = 1,00 × 10^{−2} mol·L^{−1}, avec un suivi pH-métrique. L'eau est acceptée si sa concentration en acide est inférieure à 5,0 mmol·L^{−1}.`,
@@ -538,6 +553,7 @@ PZ.push({ id: '3C', mod: 2, dev: 'Burette automatique', title: 'Dosage de l\'eau
         { kind: 'qcm', ask: T`Quelle est l'équation de la réaction support du titrage ?`, opts: eq,
           why: T`Le réactif titrant est l'ion hydroxyde HO^{−}, une base forte : il réagit avec l'acide titré HCOOH. Les ions sodium ne réagissent pas.`,
           okmsg: T`L'acide HCOOH cède un proton à la base HO^{−}.` },
+        pyq,
         { kind: 'num', ask: T`Réalisez le titrage avec la burette (versez par 0,2 mL près du saut de pH), puis indiquez le volume *V*_{E} versé à l'équivalence.`, unit: 'mL', ans: Ve, tol: 0.05,
           errs: [{ v: Ve / 2, tol: 0.05, m: T`À ce volume, le pH vaut le p*K*_{A} : c'est la demi-équivalence. L'équivalence correspond au saut de pH.` }],
           okmsg: T`Le saut de pH est centré sur *V*_{E} ≈ ${Q(Ve, 3, 'mL')}.` },
@@ -548,6 +564,7 @@ PZ.push({ id: '3C', mod: 2, dev: 'Burette automatique', title: 'Dosage de l\'eau
       guide: [
         { kind: 'qcm', help: T`Le titrant est l'ion hydroxyde, une base ; le titré est l'acide méthanoïque.`, ask: T`Quelle est l'équation de la réaction support du titrage ?`, opts: eq },
         { kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Qu'est-ce que l'équivalence d'un titrage ?`, opts: OPT(['Le moment où les réactifs ont été introduits dans les proportions stœchiométriques', 'Le moment où le pH vaut 7', 'Le moment où tout le réactif titrant a été versé', 'Le moment où le pH vaut le p*K*_{A}'], 0) },
+        Object.assign({ help: T`Le programme calcule, pour chaque intervalle entre deux mesures, la variation du pH divisée par la variation de volume. L'équivalence est là où ce taux est maximal.` }, pyq),
         { kind: 'num', help: T`Avec un suivi pH-métrique, l'équivalence se repère au saut de pH : le volume où le pH augmente le plus vite. Versez par 0,2 mL dans cette zone.`, ask: T`Lisez le volume *V*_{E} versé à l'équivalence.`, unit: 'mL', ans: Ve, tol: 0.05 },
         { kind: 'num', help: T`*n*(HO^{−}) = *C*_{B} × *V*_{E}. Avec *C*_{B} en mol·L^{−1} et *V*_{E} en mL, le résultat sort en mmol.`, ask: T`Calculez la quantité d'ions hydroxyde versée à l'équivalence, en mmol.`, unit: 'mmol', ans: nb, tol: 0.05 },
         { kind: 'num', help: T`D'après l'équation, une mole d'acide réagit avec une mole d'ions hydroxyde.`, ask: T`Quelle quantité d'acide méthanoïque contenait le prélèvement, en mmol ?`, unit: 'mmol', ans: nb, tol: 0.05 },
@@ -555,17 +572,23 @@ PZ.push({ id: '3C', mod: 2, dev: 'Burette automatique', title: 'Dosage de l\'eau
       ],
       hints: [T`L'équivalence correspond au saut de pH : c'est le volume pour lequel le pH augmente le plus vite. Versez par 0,2 mL dans cette zone pour la repérer précisément.`,
         T`À l'équivalence, les réactifs ont été introduits dans les proportions stœchiométriques : *C*_{A} × *V*_{A} = *C*_{B} × *V*_{E}.`],
-      sol: T`Réaction support : HCOOH(aq) + HO^{−}(aq) → HCOO^{−}(aq) + ${CH.H2O}(l). Le saut de pH est centré sur *V*_{E} = ${Q(Ve, 3, 'mL')}. À l'équivalence, *n*(HCOOH) = *n*(HO^{−}) = *C*_{B} × *V*_{E} = ${Q(nb, 3, 'mmol')}, donc *C*_{A} = \frac{*C*_{B} × *V*_{E}}{*V*_{A}} = \frac{1,00 × 10^{−2} × ${n(Ve, 3)}}{20,0} = ${sci(p.Ca * 1e-3, 2)} mol·L^{−1} = ${Q(p.Ca, 2, 'mmol·L^{−1}')}. ${verdict}`,
+      sol: T`Réaction support : HCOOH(aq) + HO^{−}(aq) → HCOO^{−}(aq) + ${CH.H2O}(l). Le saut de pH est centré sur *V*_{E} = ${Q(Ve, 3, 'mL')}. À l'équivalence, *n*(HCOOH) = *n*(HO^{−}) = *C*_{B} × *V*_{E} = ${Q(nb, 3, 'mmol')}, donc *C*_{A} = \frac{*C*_{B} × *V*_{E}}{*V*_{A}} = \frac{1,00 × 10^{−2} × ${n(Ve, 3)}}{20,0} = ${sci(p.Ca * 1e-3, 2)} mol·L^{−1} = ${Q(p.Ca, 2, 'mmol·L^{−1}')}. ${verdict} Dans le programme, la ligne 6 calcule le taux de variation entre deux mesures, <code class="py">derivee.append((pH[i+1] - pH[i]) / (V[i+1] - V[i]))</code> : son maximum repère l'équivalence.`,
       keep: T`Titrage : à l'équivalence, le réactif titré et le réactif titrant ont été introduits dans les proportions stœchiométriques. Avec un suivi pH-métrique, l'équivalence se repère au saut de pH (méthode des tangentes ou maximum de la dérivée).` };
   } });
 
 PZ.push({ id: '3D', mod: 2, dev: 'Spectrophotomètre', title: 'Fer dans l\'eau filtrée', icon: 'spectro', th: 'M', notion: 'Dosage par étalonnage (Beer-Lambert)',
-  src: 'Adapté du bac 2021 Amérique du Nord, sujet 2, exercice C « Analyse d\'un pigment à base d\'oxyde de fer » (gamme étalon d\'ions fer(III), exploitation de la courbe d\'étalonnage, dilution de l\'échantillon).',
+  src: 'Adapté du bac 2021 Amérique du Nord, sujet 2, exercice C « Analyse d\'un pigment à base d\'oxyde de fer » (gamme étalon d\'ions fer(III), exploitation de la courbe d\'étalonnage, dilution de l\'échantillon). La question Python reprend la forme « compléter une ligne de programme » du bac 2024 Amérique du Nord, jour 2, exercice 1 (Q11), appliquée à la modélisation d\'une droite d\'étalonnage.',
   tip: 'Refaites un dosage par étalonnage en étant attentifs aux dilutions.',
   vars: [{ A: 0.62, dil: 5 }, { A: 0.45, dil: 10 }, { A: 0.78, dil: 2 }],
   make(p) {
     const k = 0.1, Cd = p.A / k, ans = Cd * p.dil, bad = ans > 25;
     const bl = OPT(['L\'absorbance est proportionnelle à la concentration : la loi de Beer-Lambert est vérifiée', 'L\'absorbance diminue quand la concentration augmente', 'L\'absorbance ne dépend pas de la concentration', 'L\'absorbance est proportionnelle à l\'inverse de la concentration'], 0);
+    const prog = PY(['import numpy as np', 'C = np.array([2, 4, 6, 8, 10])   # mg/L', 'A = np.array([0.2, 0.4, 0.6, 0.8, 1.0])', '# droite A = coeffs[0]*C + coeffs[1]', 'coeffs = np.polyfit(C, A, 1)', 'a = coeffs[0]', 'A_mes = ' + pyn(p.A) + '   # solution diluée', '???', 'print(C_d)']);
+    const pyq = { kind: 'qcm', ask: T`Le spectrophotomètre exploite l'étalonnage avec le programme ci-dessous. Quelle instruction faut-il écrire à la ligne 8 pour calculer la concentration *C*_{d} de la solution diluée ?` + prog,
+      opts: PYOPT(['C_d = A_mes / a', 'C_d = A_mes * a', 'C_d = a / A_mes', 'C_d = A_mes / coeffs[1]'], 0,
+        [null, '*A* = *a* × *C* : pour retrouver *C*, on divise l\'absorbance par le coefficient directeur, on ne multiplie pas.', 'Ce rapport est inversé : *A* = *a* × *C*, donc *C* = \\frac{*A*}{*a*}.', 'coeffs[1] est l\'ordonnée à l\'origine de la droite, presque nulle ici : c\'est le coefficient directeur coeffs[0] qu\'il faut utiliser.']),
+      why: T`np.polyfit(C, A, 1) renvoie [coefficient directeur, ordonnée à l'origine]. Comme *A* = *a* × *C*, on a *C* = \frac{*A*}{*a*}.`,
+      okmsg: T`*A* = *a* × *C*, donc C_d = A_mes / a.` };
     const verdict = bad ? 'La limite de 25 mg·L^{−1} est dépassée : le filtre est saturé, le pupitre commande son remplacement.' : 'La concentration reste sous 25 mg·L^{−1} : le filtre tient encore.';
     return {
       story: T`L'eau pompée dans le sol martien traverse un filtre qui retient les oxydes de fer. La tempête a pu le saturer. On dose les ions fer(III) de l'eau filtrée par spectrophotométrie, après ajout d'un réactif qui forme avec eux une espèce rouge. L'échantillon étant trop concentré pour l'appareil, on l'a dilué ${p.dil} fois avant la mesure : son absorbance vaut *A* = ${fx(p.A, 2)}. Le filtre doit être remplacé si la concentration en fer de l'eau filtrée dépasse 25 mg·L^{−1}.`,
@@ -579,6 +602,7 @@ PZ.push({ id: '3D', mod: 2, dev: 'Spectrophotomètre', title: 'Fer dans l\'eau f
         { kind: 'num', ask: T`Déterminez la concentration en masse *C*_{d} du fer dans la solution diluée, celle dont on a mesuré l'absorbance.`, unit: 'mg·L^{−1}', ans: Cd, tol: 0.04,
           errs: [{ v: Cd * p.dil, tol: 0.04, m: T`C'est la concentration de l'eau filtrée avant dilution. On demande d'abord celle de la solution mesurée.` }, { v: p.A * k, m: T`*A* = *k* × *C*, donc *C* = \frac{*A*}{*k*} : divisez par le coefficient directeur.` }],
           okmsg: T`Sur la droite, *A* = ${fx(p.A, 2)} correspond à *C*_{d} = ${Q(Cd, 2, 'mg·L^{−1}')}.` },
+        pyq,
         { kind: 'num', ask: T`Déterminez la concentration en masse *C* du fer dans l'eau filtrée, avant dilution.`, unit: 'mg·L^{−1}', ans, tol: 0.04,
           errs: [{ v: Cd, tol: 0.04, m: T`C'est la concentration de la solution diluée. L'eau filtrée est ${p.dil} fois plus concentrée.` }, { v: Cd / p.dil, tol: 0.04, m: T`Une dilution diminue la concentration : pour remonter à l'eau filtrée, il faut multiplier par ${p.dil}, pas diviser.` }],
           okmsg: T`*C* = ${p.dil} × ${n(Cd, 2)} = ${Q(ans, 2, 'mg·L^{−1}')}. ${verdict}` }
@@ -587,12 +611,13 @@ PZ.push({ id: '3D', mod: 2, dev: 'Spectrophotomètre', title: 'Fer dans l\'eau f
         { kind: 'qcm', help: T`Regardez si les points sont alignés et si la droite passe par l'origine.`, ask: T`Que montre la courbe d'étalonnage ?`, opts: bl },
         { kind: 'num', help: T`Choisissez un point de la droite éloigné de l'origine, par exemple *C* = 10 mg·L^{−1} : *k* = \frac{*A*}{*C*}.`, ask: T`Calculez le coefficient directeur *k* de la droite, en L·mg^{−1}.`, unit: 'L·mg^{−1}', ans: k, tol: 0.03 },
         { kind: 'num', help: T`*A* = *k* × *C*, donc *C*_{d} = \frac{*A*}{*k*} = \frac{${fx(p.A, 2)}}{${fx(k, 2)}}.`, ask: T`Calculez la concentration *C*_{d} de la solution diluée.`, unit: 'mg·L^{−1}', ans: Cd, tol: 0.04 },
+        Object.assign({ help: T`Le programme modélise les points par une droite : coeffs[0] est le coefficient directeur *a*. La loi s'écrit *A* = *a* × *C*.` }, pyq),
         { kind: 'qcm', help: T`Diluer, c'est ajouter du solvant : la même quantité de fer se retrouve dans un volume plus grand.`, ask: T`L'échantillon a été dilué ${p.dil} fois. Par rapport à l'eau filtrée, la solution mesurée est…`, opts: OPT([p.dil + ' fois moins concentrée', p.dil + ' fois plus concentrée', 'aussi concentrée'], 0) },
         { kind: 'num', help: T`*C* = ${p.dil} × *C*_{d}.`, ask: T`Calculez la concentration *C* de l'eau filtrée.`, unit: 'mg·L^{−1}', ans, tol: 0.04 }
       ],
       hints: [T`Loi de Beer-Lambert : l'absorbance est proportionnelle à la concentration. Reportez *A* = ${fx(p.A, 2)} sur la droite d'étalonnage et lisez la concentration de la solution diluée.`,
         T`La solution mesurée a été diluée ${p.dil} fois : l'eau filtrée est ${p.dil} fois plus concentrée que la valeur lue.`],
-      sol: T`Les points d'étalonnage sont alignés sur une droite passant par l'origine : *A* = *k* × *C* avec *k* = ${fx(k, 2)} L·mg^{−1}, la loi de Beer-Lambert est vérifiée. *A* = ${fx(p.A, 2)} correspond à *C*_{d} = \frac{*A*}{*k*} = ${Q(Cd, 2, 'mg·L^{−1}')}. L'eau filtrée est ${p.dil} fois plus concentrée : *C* = ${p.dil} × ${n(Cd, 2)} = ${Q(ans, 2, 'mg·L^{−1}')}. ${verdict}`,
+      sol: T`Les points d'étalonnage sont alignés sur une droite passant par l'origine : *A* = *k* × *C* avec *k* = ${fx(k, 2)} L·mg^{−1}, la loi de Beer-Lambert est vérifiée. *A* = ${fx(p.A, 2)} correspond à *C*_{d} = \frac{*A*}{*k*} = ${Q(Cd, 2, 'mg·L^{−1}')}. L'eau filtrée est ${p.dil} fois plus concentrée : *C* = ${p.dil} × ${n(Cd, 2)} = ${Q(ans, 2, 'mg·L^{−1}')}. ${verdict} Dans le programme, np.polyfit renvoie le coefficient directeur dans coeffs[0], et la ligne 8 s'écrit <code class="py">C_d = A_mes / a</code>.`,
       keep: T`Loi de Beer-Lambert : *A* = *k* × *C* pour une solution diluée, à longueur d'onde fixée. Dosage par étalonnage : on trace *A* en fonction de *C* avec des solutions étalons, on lit la concentration inconnue, puis on tient compte de la dilution.` };
   } });
 
@@ -634,13 +659,19 @@ PZ.push({ id: '3E', mod: 2, dev: 'Bouteille de secours', title: 'Autonomie de la
 /* ================= Module 4 : Usine Sabatier (version bac, avec mode guidé) ================= */
 
 PZ.push({ id: '4A', mod: 3, dev: 'Vanne du réacteur', title: 'Purge du circuit', icon: 'kin', th: 'M', notion: 'Cinétique : ordre 1, demi-réaction',
-  src: 'Adapté du bac 2023 Asie, jour 1, exercice 2 « Contrôle de l\'ordre d\'une réaction » (dismutation du peroxyde d\'hydrogène : définition et lecture du temps de demi-réaction, relation entre k et le temps de demi-réaction, loi d\'ordre 1).',
+  src: 'Adapté du bac 2023 Asie, jour 1, exercice 2 « Contrôle de l\'ordre d\'une réaction » (dismutation du peroxyde d\'hydrogène : définition et lecture du temps de demi-réaction, relation entre k et le temps de demi-réaction, loi d\'ordre 1). La question Python reprend la forme « compléter une ligne de programme » du bac 2024 Amérique du Nord, jour 2, exercice 1 (Q11), appliquée à une boucle de calcul d\'une durée.',
   tip: 'Entraînez-vous à lire un temps de demi-réaction et à utiliser une loi d\'ordre 1 pour prévoir une durée.',
   vars: [{ C0: 8.0, th: 6.0, Cf: 1.0 }, { C0: 12.0, th: 5.0, Cf: 0.75 }, { C0: 8.0, th: 8.0, Cf: 1.2 }],
   make(p) {
     const k = Math.LN2 / p.th, r = p.C0 / p.Cf, ans = Math.log(r) / k;
     const fig = { kind: 'graph', x: { min: 0, max: Math.ceil(p.th * 2.3 / 2) * 2, major: 2, minor: 0.5, label: T`*t* (min)` }, y: { min: 0, max: p.C0 + 1, major: 2, minor: 0.5, label: T`[${CH.H2O2}] (mmol·L^{−1})` },
       fn: (t) => p.C0 * Math.exp(-k * t), xEnd: p.th * 2.2, cap: 'Début de la décomposition, enregistré par le capteur.' };
+    const prog = PY(['import numpy as np', 'C0 = ' + pyn(p.C0) + '          # concentration initiale (mmol/L)', 't12 = ' + pyn(p.th) + '         # temps de demi-réaction (min)', 'k = np.log(2) / t12', 'C_seuil = ' + pyn(p.Cf), 't = 0', 'dt = 0.01        # pas de temps (min)', 'C = C0', 'while ???:', '    t = t + dt', '    C = C0 * np.exp(-k * t)', 'print(t)']);
+    const pyq = { kind: 'qcm', ask: T`L'automate de la vanne calcule la durée d'attente avec le programme ci-dessous. Quelle condition faut-il écrire après while, à la ligne 9 ?` + prog,
+      opts: PYOPT(['C > C_seuil', 'C < C_seuil', 't < t12', 'C > C0 / 2'], 0,
+        [null, 'Au départ, C = C0 est supérieure au seuil : avec cette condition, la boucle ne s\'exécuterait jamais et le programme afficherait 0.', 'La boucle s\'arrêterait au temps de demi-réaction, alors que la concentration est encore au-dessus du seuil.', 'La boucle s\'arrêterait quand la concentration atteint la moitié de C0, pas le seuil fixé pour la vanne.']),
+      why: T`La boucle while répète les instructions tant que la condition est vraie. On doit avancer dans le temps tant que la concentration est encore au-dessus du seuil.`,
+      okmsg: T`On avance dans le temps tant que C > C_seuil : la boucle s'arrête dès que la concentration passe sous le seuil.` };
     const def = OPT(['La durée au bout de laquelle l\'avancement atteint la moitié de sa valeur finale', 'La moitié de la durée totale de la réaction', 'La durée au bout de laquelle la réaction s\'arrête', 'La durée au bout de laquelle la vitesse double'], 0);
     return {
       story: T`Le circuit du réacteur a été désinfecté à l'eau oxygénée. Au contact du catalyseur, elle se décompose : 2 ${CH.H2O2}(aq) → 2 ${CH.H2O}(l) + ${CH.O2}(g). On ne peut rouvrir la vanne d'alimentation que lorsque la concentration [${CH.H2O2}] est passée sous ${Q(p.Cf, 2, 'mmol·L^{−1}')}. Le capteur a enregistré le début de la décomposition, puis la tempête l'a coupé.`,
@@ -653,6 +684,7 @@ PZ.push({ id: '4A', mod: 3, dev: 'Vanne du réacteur', title: 'Purge du circuit'
         { kind: 'num', ask: T`Calculez la constante de vitesse *k*, en min^{−1}.`, unit: 'min^{−1}', ans: k, tol: 0.06,
           errs: [{ v: 1 / p.th, tol: 0.05, m: T`Il manque ln 2 : *k* = \frac{ln 2}{*t*_{1/2}}.` }, { v: p.th / Math.LN2, tol: 0.05, m: T`Vous avez inversé la relation : *k* = \frac{ln 2}{*t*_{1/2}}.` }],
           okmsg: T`*k* = \frac{ln 2}{*t*_{1/2}} = ${Q(k, 3, 'min^{−1}')}.` },
+        pyq,
         { kind: 'num', ask: T`Au bout de combien de minutes après le début de la décomposition pourra-t-on rouvrir la vanne ?`, unit: 'min', ans, tol: 0.06,
           errs: [{ v: p.th, tol: 0.06, m: T`C'est le temps de demi-réaction. La concentration vaut alors encore ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')} : il faut attendre davantage.` }, { v: Math.log10(r) / k, tol: 0.05, m: T`Utilisez le logarithme népérien ln, réciproque de l'exponentielle, pas le logarithme décimal.` }],
           okmsg: T`*t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}) = ${Q(ans, 3, 'min')}.` }
@@ -662,12 +694,13 @@ PZ.push({ id: '4A', mod: 3, dev: 'Vanne du réacteur', title: 'Purge du circuit'
         { kind: 'num', help: T`*C*_{0} = ${Q(p.C0, 2, 'mmol·L^{−1}')} se lit à *t* = 0.`, ask: T`Quelle concentration correspond à la moitié de la concentration initiale ?`, unit: 'mmol·L^{−1}', ans: p.C0 / 2, tol: 0.02 },
         { kind: 'num', help: T`Sur la courbe, cherchez l'abscisse du point d'ordonnée ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')}.`, ask: T`Lisez le temps de demi-réaction *t*_{1/2}.`, unit: 'min', ans: p.th, tol: 0.06 },
         { kind: 'num', help: T`*k* × *t*_{1/2} = ln 2, donc *k* = \frac{ln 2}{*t*_{1/2}}.`, ask: T`Calculez *k*, en min^{−1}.`, unit: 'min^{−1}', ans: k, tol: 0.06 },
+        Object.assign({ help: T`Une boucle while répète son bloc tant que sa condition est vraie. Ici, on veut continuer tant que la vanne doit rester fermée.` }, pyq),
         { kind: 'num', help: T`À la date cherchée, *C* = ${Q(p.Cf, 2, 'mmol·L^{−1}')} et e^{*k**t*} = \frac{*C*_{0}}{*C*}.`, ask: T`Calculez le rapport \frac{*C*_{0}}{*C*}.`, unit: '', ans: r, tol: 0.01 },
         { kind: 'num', help: T`On prend le logarithme népérien : *k**t* = ln(\frac{*C*_{0}}{*C*}), donc *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}).`, ask: T`Calculez la durée *t* avant la réouverture de la vanne.`, unit: 'min', ans, tol: 0.06 }
       ],
       hints: [T`Le temps de demi-réaction *t*_{1/2} est la durée au bout de laquelle la concentration du réactif a été divisée par 2. Pour une loi d'ordre 1, *k* = \frac{ln 2}{*t*_{1/2}}.`,
         T`[${CH.H2O2}] = *C*_{0} × e^{−*k**t*}, donc *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}).`],
-      sol: T`Sur le graphique, la concentration passe de ${n(p.C0, 2)} à ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')} en *t*_{1/2} = ${Q(p.th, 2, 'min')}. Loi d'ordre 1 : *k* = \frac{ln 2}{*t*_{1/2}} = ${Q(k, 3, 'min^{−1}')}. De ${Q(p.Cf, 2, 'mmol·L^{−1}')} = *C*_{0} × e^{−*k**t*}, on tire *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}) = \frac{1}{${n(k, 3)}} × ln(\frac{${n(p.C0, 2)}}{${n(p.Cf, 2)}}) = ${Q(ans, 3, 'min')}.`,
+      sol: T`Sur le graphique, la concentration passe de ${n(p.C0, 2)} à ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')} en *t*_{1/2} = ${Q(p.th, 2, 'min')}. Loi d'ordre 1 : *k* = \frac{ln 2}{*t*_{1/2}} = ${Q(k, 3, 'min^{−1}')}. De ${Q(p.Cf, 2, 'mmol·L^{−1}')} = *C*_{0} × e^{−*k**t*}, on tire *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}) = \frac{1}{${n(k, 3)}} × ln(\frac{${n(p.C0, 2)}}{${n(p.Cf, 2)}}) = ${Q(ans, 3, 'min')}. Dans le programme, la boucle avance dans le temps tant que la vanne doit rester fermée : <code class="py">while C &gt; C_seuil:</code>`,
       keep: T`Temps de demi-réaction : durée au bout de laquelle l'avancement atteint la moitié de sa valeur finale. Loi d'ordre 1 : *v* = *k* × [A], [A] = [A]_{0} × e^{−*k**t*}, et *t*_{1/2} = \frac{ln 2}{*k*} ne dépend pas de la concentration initiale.` };
   } });
 

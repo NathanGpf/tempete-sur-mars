@@ -62,6 +62,11 @@ Nombres : `n(x, 3)` (3 chiffres significatifs, virgule), `sci(x, 3)` (puissance 
 `Q(x, 3, 'unité')` (valeur + unité). Le signe moins est `−` (U+2212), jamais `-` dans un texte affiché.
 N'utilisez jamais de caractères en exposant Unicode (², ⁻¹…) : passez par `^{...}`.
 
+Programmes Python : n'utilisez pas le mini-langage (les `*` et `_` de Python seraient transformés). Utilisez
+`PY([...lignes])` pour afficher un programme numéroté (`???` marque ce qui est à compléter) et
+`PYOPT([...lignes], indiceBonneRéponse, [explications])` pour les choix d'un QCM de code (exemples : 3C, 3D, 4A).
+Nombres dans le code : `pyn(x)` (point décimal, comme en Python).
+
 ## Format d'une panne
 
 Les pannes du module 1 (`1A` à `1E`) suivent le format actuel : copiez-les comme modèle.
