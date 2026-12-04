@@ -12,7 +12,7 @@ const PROF_CODE = 'PROF-KEPLER';
 const KEY = 'tsm.save.v1';
 const CONF = ['', 'Sûrs', 'Plutôt sûrs', 'Pas sûrs'];
 const CHIP = { 0: ['c0', 'Non abordé'], 1: ['c1', 'Maîtrisé'], 2: ['c2', 'Réussi avec aide'], 3: ['c3', 'À revoir'], 4: ['c4', 'Réussi à la reprise'] };
-let S = null, PROF = false, cur = null, ticker = 0;
+let S = null, PROF = false, cur = null, ticker = 0, fxRepair = null;   /* fxRepair : réparation à animer au retour dans la base */
 
 const $ = (s, r) => (r || document).querySelector(s);
 function h(tag, attrs, html) {
@@ -207,6 +207,7 @@ function startPlay() {
 /* ---------- la base (vue d'ensemble) ---------- */
 function showHub() {
   closeSheet(); clearUI(); S.view = 'hub'; hud(); Scene.pause(false); Scene.view('hub'); syncScene();
+  if (fxRepair) { Scene.repair(fxRepair.m, fxRepair.big); fxRepair = null; }
   const rm = recMod();
   const spots = $('#spots');
   const btns = MODS.map((m, i) => {
@@ -251,7 +252,9 @@ function devStatus(p) {
 }
 function showRoom(m) {
   closeSheet(); clearUI(); S.view = 'room'; S.room = m; hud(); Scene.pause(false); Scene.view('room', m);
-  const M = MODS[m], rd = recDev(m);
+  const M = MODS[m], rd = recDev(m), fx = fxRepair && fxRepair.m === m ? fxRepair : null;
+  fxRepair = null;
+  if (fx) Scene.repair(m, fx.big);
   const pan = h('div', { class: 'panel room' });
   pan.append(h('button', { class: 'btn small back', onclick: showHub }, 'Retour à la base'));
   pan.append(h('h2', {}, '<small>Module ' + (modOk(m) ? 'rétabli' : 'en défaut') + '</small>' + M.full), h('p', {}, M.desc));
@@ -262,21 +265,36 @@ function showRoom(m) {
     li.append(h('button', { class: 'dev' + (r ? ' s' + r.st : '') + (p.id === rd ? ' rec' : ''), onclick: () => openPuzzle(p.id) },
       '<b>' + p.dev + '</b><span>' + p.title + '. ' + devStatus(p) + (r && r.set && r.st !== 3 ? '. Réglé sur ' + r.set : '') + (p.id === rd ? '. Conseillé pour commencer' : '') + '</span>'));
   });
-  const scr = h('div', { class: 'screen', 'aria-hidden': 'true' }, '<b>Écran de réglages</b>' + modDevs(m).map((p) => {
-    const r = S.res[p.id], fx = r && r.st !== 3;
-    return '<span class="' + (fx ? 'on' : 'off') + '">' + p.dev + ' : ' + (fx ? (r.set || 'réparé') : (r ? 'mode dégradé' : 'en défaut')) + '</span>';
-  }).join(''));
-  $('#spots').append(scr);
-  /* l'écran est posé au sol, devant le bâtiment, sans passer sous le panneau du module */
-  Scene.onFrame(() => {
-    const q = Scene.project(BEACONS[m][0], 578), w = scr.offsetWidth, pr = pan.getBoundingClientRect();
-    const right = (pr.left > innerWidth / 2 ? pr.left : innerWidth) - 12 - w / 2;
-    scr.style.left = Math.max(w / 2 + 12, Math.min(q.x, right)) + 'px';
-    scr.style.top = Math.min(q.y, innerHeight - scr.offsetHeight - 12) + 'px';
-  });
+  /* vue en coupe : les 5 baies d'appareils ; sur écran étroit, elle passe en tête du panneau */
+  const ins = insideView(m, fx && fx.id, fx && fx.big), narrow = innerWidth <= 900;
+  if (narrow) pan.append(ins);
+  else {
+    $('#spots').append(ins);
+    /* posée au sol, devant le bâtiment, sans passer sous le panneau du module */
+    Scene.onFrame(() => {
+      const q = Scene.project(BEACONS[m][0], 578), w = ins.offsetWidth, pr = pan.getBoundingClientRect();
+      const right = (pr.left > innerWidth / 2 ? pr.left : innerWidth) - 12 - w / 2;
+      ins.style.left = Math.max(w / 2 + 12, Math.min(q.x, right)) + 'px';
+      ins.style.top = Math.min(q.y, innerHeight - ins.offsetHeight - 12) + 'px';
+    });
+  }
   Scene.redraw();
   pan.append(ul, h('p', { class: 'note' }, 'Le module est rétabli quand ' + nApp(need()) + ' sur 5 ' + (need() > 1 ? 'ont été traités' : 'a été traité') + '. Un appareil raté passe en mode dégradé : vous pourrez le reprendre avec d\'autres valeurs après avoir traité une autre panne.'));
   ui().append(pan);
+}
+
+/* intérieur d'un module : chaque baie montre l'état de son appareil par un symbole et un texte,
+   pas seulement par la couleur (✓ réparé et valeur réglée, ! mode dégradé, × en défaut).
+   just : appareil qu'on vient de réparer (il s'allume) ; boot : le module vient d'être rétabli. */
+function insideView(m, just, boot) {
+  const M = MODS[m];
+  const bays = modDevs(m).map((p) => {
+    const r = S.res[p.id], fixd = r && r.st !== 3, cls = fixd ? 'on' : (r ? 'amb' : 'off');
+    const val = fixd ? (r.set || 'réparé') : (r ? 'mode dégradé' : 'en défaut');
+    return '<div class="bay ' + cls + (fixd && p.id === just ? ' just' : '') + '"><span class="lamp">' + (fixd ? '✓' : r ? '!' : '×') + '</span><span class="scr"><span>' + val + '</span></span><span class="nm">' + p.dev + '</span></div>';
+  }).join('');
+  return h('div', { class: 'inside m-' + M.key + (modOk(m) ? ' live' : '') + (boot ? ' boot' : ''), 'aria-hidden': 'true' },
+    '<b>Intérieur du module ' + M.name + '</b><div class="bays">' + bays + '</div>');
 }
 
 /* ---------- figures ---------- */
@@ -620,7 +638,9 @@ function lockAnswer() {
 function finishPanne(ok, msg) {
   let bonus = '';
   if (ok && cur.first && !cur.preview && S && S.fmt !== 'L' && cur.conf === 1 && cur.errs === 0) { S.left += 30; bonus = ' Certitude justifiée : 30 secondes gagnées.'; }
+  const wasOk = S && !cur.preview ? modOk(cur.p.mod) : true;
   record(ok);
+  if (ok && S && !cur.preview) fxRepair = { m: cur.p.mod, id: cur.id, big: !wasOk && modOk(cur.p.mod) };
   if (ok) {
     cur.done = true;
     cur.el.R.querySelector('.stepcur') && cur.el.R.querySelector('.stepcur').remove();

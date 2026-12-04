@@ -297,12 +297,42 @@ table.res { border-collapse: collapse; width: 100%; font-size: .92em; }
 .pycode .gap { border: 1px dashed var(--warn); background: #fff6d6; padding: 0 .4em; font-style: italic; }
 code.py { font-family: var(--mono); font-size: .92em; white-space: pre-wrap; }
 
-/* ---------- écran de réglages d'un module (vue du module) ---------- */
-.screen { position: absolute; transform: translateX(-50%); pointer-events: none; background: rgba(12,16,14,.88); border: 1px solid #3f5d50; border-radius: 3px; padding: .35em .7em .45em; font-family: var(--mono); font-size: .72em; line-height: 1.45; color: #d7efe4; white-space: nowrap; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
-.screen b { display: block; font-family: var(--caps); font-weight: normal; color: var(--dust); font-size: 1.1em; margin-bottom: .15em; }
-.screen span { display: block; }
-.screen .on { color: var(--ok-l); }
-.screen .off { color: #c9b7a6; }
-/* écran étroit : le panneau du module recouvre le décor ; les réglages restent lisibles dans la liste des appareils */
-@media (max-width: 900px) { .screen { display: none; } }
+/* ---------- intérieur d'un module (vue en coupe, posée devant le bâtiment) ---------- */
+.inside { --acc: 116,219,182; position: absolute; transform: translateX(-50%); pointer-events: none; width: min(34rem, 50vw); padding: 1.5em .8em .65em;
+  background: linear-gradient(#1d1916, #110e0c); color: #e6ddd2; border: 2px solid #5d544e; border-radius: 48% 48% 6px 6px / 42% 42% 6px 6px;
+  box-shadow: inset 0 0 0 5px #2a2420, 0 4px 14px rgba(0,0,0,.5); }
+.inside::before { content: ''; position: absolute; left: 22%; right: 22%; top: .7em; height: 3px; border-radius: 2px; background: #4a423b; }
+.inside.live::before { background: rgba(var(--acc), .9); box-shadow: 0 0 12px rgba(var(--acc), .8); }
+.inside.boot::before { animation: ceil 2s ease-out both; }
+.inside::after { content: ''; position: absolute; left: .8em; right: .8em; bottom: .35em; height: 4px; background: #3a332d; }
+.m-curie { --acc: 150,205,255; }
+.m-fresnel { --acc: 143,189,240; }
+.m-lavoisier { --acc: 116,219,182; }
+.m-sabatier { --acc: 236,180,120; }
+.m-fourier { --acc: 255,214,150; }
+.m-newton { --acc: 255,236,200; }
+.m-newton::after { background: repeating-linear-gradient(135deg, #b8902f 0 8px, #2a2420 8px 16px); }
+.m-sabatier::after, .m-lavoisier::after { height: 6px; border-radius: 3px; background: linear-gradient(#6d6259, #3a332d); }
+.inside > b { display: block; text-align: center; font-family: var(--caps); font-weight: normal; color: var(--dust); font-size: .78em; margin-bottom: .45em; }
+.bays { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4em; align-items: end; margin-bottom: .5em; }
+.bay { display: flex; flex-direction: column; align-items: center; gap: .3em; min-height: 7.4em; padding: .45em .25em .4em; background: #24201c; border: 1px solid #4a423b; border-radius: 3px 3px 0 0; }
+.bay .lamp { width: 1.55em; height: 1.55em; border-radius: 50%; display: grid; place-items: center; font-size: .8em; font-weight: bold; line-height: 1; background: #3b2924; color: #f0a796; border: 1px solid #6a4a40; }
+.bay .scr { width: 100%; min-height: 2.7em; display: grid; place-items: center; text-align: center; font-family: var(--mono); font-size: .62em; line-height: 1.25; padding: .2em .25em; background: #0c100e; color: #a99d91; border: 1px solid #39332e; border-radius: 2px; overflow-wrap: break-word; }
+.bay .scr sup { line-height: 0; }
+.bay .nm { font-size: .64em; line-height: 1.2; text-align: center; color: #d6cbbf; }
+.bay.on { background: linear-gradient(rgba(var(--acc), .2), #24201c 75%); border-color: rgba(var(--acc), .75); }
+.bay.on .lamp { background: var(--ok-l); color: #0d2a20; border-color: #b7f0db; box-shadow: 0 0 10px rgba(116,219,182,.8); }
+.bay.on .scr { color: #d7efe4; border-color: #3f5d50; }
+.bay.amb { border-color: #8a6a2e; }
+.bay.amb .lamp { background: var(--warn-l); color: #2b1a05; border-color: #ffe0a0; animation: amb 1.4s ease-in-out infinite; }
+.bay.amb .scr { color: #f0c27a; }
+.bay.just { animation: boot 1.8s .9s ease-out both; }
+.bay.just .lamp { animation: pop .6s 1.9s ease-out both; }
+@keyframes boot { 0% { filter: brightness(.3); } 12% { filter: brightness(1.4); } 20% { filter: brightness(.4); } 34% { filter: brightness(1.25); } 46% { filter: brightness(.6); } 100% { filter: brightness(1); } }
+@keyframes pop { 0% { transform: scale(.4); } 70% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@keyframes amb { 50% { opacity: .45; } }
+@keyframes ceil { 0%, 40% { background: #4a423b; box-shadow: none; } 48% { background: rgba(var(--acc), .9); } 54% { background: #4a423b; } 100% { background: rgba(var(--acc), .9); box-shadow: 0 0 12px rgba(var(--acc), .8); } }
+/* écran étroit : le panneau du module recouvre le décor ; la vue en coupe passe en tête du panneau */
+.room .inside { position: relative; transform: none; width: 100%; margin: 0 0 1rem; font-size: .95em; }
 
+@media (prefers-reduced-motion: reduce) { .inside.boot::before { animation: none; } }

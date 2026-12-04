@@ -12,7 +12,7 @@ const Scene = (() => {
   const st = { p: 0, mods: [0, 0, 0, 0, 0, 0], mode: 'title', mod: 0, launch: null, eff: {} };
   const cam = { x: 1000, y: 380, z: 1.15, tx: 1000, ty: 380, tz: 1.15 };
   const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
-  let parts = [], bolt = null, nextBolt = 4, flash = 0, smoke = [];
+  let parts = [], bolt = null, nextBolt = 4, flash = 0, smoke = [], rep = [];
 
   function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
   function vnoise(seed) {
@@ -254,6 +254,49 @@ const Scene = (() => {
     }
   }
 
+  /* ---------- animation de réparation ----------
+     Étincelles de soudure sur le bâtiment, puis onde verte partant de la balise.
+     Module tout juste rétabli (big) : trois ondes plus larges et le bâtiment qui se rallume.
+     Rien n'est animé si l'utilisateur réduit les animations : l'état final est déjà dessiné. */
+  function addRepair(m, big) {
+    const [x, y] = BEACON[m], sp = [];
+    for (let i = 0; i < (big ? 40 : 26); i++) sp.push({ x: x + (Math.random() - 0.5) * 34, y: y + 18 + Math.random() * 36, vx: (Math.random() - 0.5) * 170, vy: -40 - Math.random() * 120, d: Math.random() * 1.1 });
+    rep.push({ m, big, t0: t + 0.5, sp });
+  }
+  function drawRepair(g, time) {
+    rep = rep.filter((r) => time - r.t0 < (r.big ? 3.4 : 2.6));
+    for (const r of rep) {
+      const a = time - r.t0, [x, y] = BEACON[r.m];
+      if (a < 0) continue;
+      g.save(); g.lineCap = 'round'; g.lineWidth = 1.4;
+      for (const s of r.sp) {
+        const tt = a - s.d;
+        if (tt < 0 || tt > 0.6) continue;
+        const px = s.x + s.vx * tt, py = s.y + s.vy * tt + 130 * tt * tt, al = 1 - tt / 0.6;
+        g.strokeStyle = 'rgba(255,' + (200 + Math.round(40 * al)) + ',140,' + al.toFixed(3) + ')';
+        g.beginPath(); g.moveTo(px, py); g.lineTo(px - s.vx * 0.025, py - (s.vy + 260 * tt) * 0.025); g.stroke();
+      }
+      if (a < 1.3) {
+        const fl = 0.5 + 0.5 * Math.sin(a * 47), rg = g.createRadialGradient(x, y + 34, 0, x, y + 34, 16);
+        rg.addColorStop(0, 'rgba(255,250,225,' + (0.85 * fl).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(255,220,150,0)');
+        g.fillStyle = rg; g.beginPath(); g.arc(x, y + 34, 16, 0, 7); g.fill();
+      }
+      g.lineWidth = 2.4;
+      for (let k = 0; k < (r.big ? 3 : 1); k++) {
+        const tt = a - 1.1 - k * 0.35;
+        if (tt < 0 || tt > 1.4) continue;
+        g.strokeStyle = 'rgba(116,219,182,' + (0.85 * (1 - tt / 1.4)).toFixed(3) + ')';
+        g.beginPath(); g.arc(x, y, 6 + tt * (r.big ? 150 : 70), 0, 7); g.stroke();
+      }
+      if (r.big && a > 1.1) {
+        const al = Math.min(1, (a - 1.1) * 2) * Math.max(0, 1 - (a - 1.6) / 1.8), rg = g.createRadialGradient(x, y + 40, 0, x, y + 40, 100);
+        rg.addColorStop(0, 'rgba(116,219,182,' + (0.35 * al).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(116,219,182,0)');
+        g.fillStyle = rg; g.beginPath(); g.arc(x, y + 40, 100, 0, 7); g.fill();
+      }
+      g.restore();
+    }
+  }
+
   /* ---------- caméra ---------- */
   function base() { return Math.max(W / WW, H / WH * 0.75); }
   function scaleNow() { return base() * cam.z; }
@@ -316,6 +359,7 @@ const Scene = (() => {
     ctx.drawImage(off, 0, 0, WW, WH);
     drawBeacons(ctx, t);
     drawEffects(ctx, t);
+    drawRepair(ctx, t);
     rocket(ctx, st.launch ? st.launch.lift : 0, t);
     for (const sm of smoke) { ctx.fillStyle = 'rgba(205,170,140,' + sm.a.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(sm.x, sm.y, sm.r, 0, 7); ctx.fill(); }
     drawStorm(ctx, t);
@@ -347,7 +391,8 @@ const Scene = (() => {
     onFrame(fn) { frameCb = fn; },
     pause(b) { running = !b; if (running) kick(); },
     launch(cb) { st.mode = 'launch'; st.launch = { time: 0, lift: 0, cb, done: false }; running = true; kick(); },
-    reset() { st.launch = null; smoke = []; },
+    reset() { st.launch = null; smoke = []; rep = []; },
+    repair(m, big) { if (reduce) return; addRepair(m, big); kick(); },
     redraw() { draw(); },
     get reduce() { return reduce; }
   };
