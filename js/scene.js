@@ -9,7 +9,7 @@ const Scene = (() => {
   const WW = 1600, WH = 700, GY = 560, K = 2;
   let cv, ctx, W = 0, H = 0, dpr = 1, off = null, offKey = '';
   let raf = 0, last = 0, t = 0, running = false, frameCb = null;
-  const st = { p: 0, mods: [0, 0, 0, 0, 0, 0], mode: 'title', mod: 0, launch: null };
+  const st = { p: 0, mods: [0, 0, 0, 0, 0, 0], mode: 'title', mod: 0, launch: null, eff: {} };
   const cam = { x: 1000, y: 380, z: 1.15, tx: 1000, ty: 380, tz: 1.15 };
   const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
   let parts = [], bolt = null, nextBolt = 4, flash = 0, smoke = [];
@@ -194,10 +194,64 @@ const Scene = (() => {
       }
       g.fillStyle = 'rgb(' + c + ')'; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill();
     });
-    /* hublots de l'habitat : chauds si l'habitat est rétabli */
-    const warm = st.mods[4] ? 'rgba(255,214,150,.95)' : 'rgba(120,150,190,.55)';
+    /* hublots de l'habitat : chauds si l'habitat est rétabli ou si les radiateurs sont réglés */
+    const warm = st.mods[4] || st.eff.warm ? 'rgba(255,214,150,.95)' : 'rgba(120,150,190,.55)';
     g.fillStyle = warm;
     for (let k = -3; k <= 3; k++) { g.beginPath(); g.ellipse(905 + k * 21, 536 - Math.abs(k) * 1.5, 4.5, 3, 0, 0, 7); g.fill(); }
+  }
+
+  /* ---------- réglages visibles : la valeur trouvée par l'équipe pilote un élément du décor ----------
+     st.eff (fourni par ui.js) : sol, ant, o2, eta, warm, tower, chacun entre 0 et 1 (0 = appareil en défaut).
+     Avec « réduire les animations », l'image est fixe mais montre le bon état. */
+  function drawEffects(g, time) {
+    const e = st.eff || {}, tm = reduce ? 0.6 : time;
+    /* Centrale : panneaux solaires alimentés (capteur de jour réglé) */
+    if (e.sol) {
+      for (let k = 0; k < 3; k++) {
+        const x0 = 95 + k * 38, a = 0.28 + (reduce ? 0 : 0.1 * Math.sin(tm * 2 + k));
+        g.fillStyle = 'rgba(150,205,255,' + a.toFixed(3) + ')';
+        g.beginPath(); g.moveTo(x0, 528); g.lineTo(x0 + 34, 520); g.lineTo(x0 + 34, 534); g.lineTo(x0, 542); g.closePath(); g.fill();
+      }
+    }
+    /* Transmissions : l'antenne émet vers le Galilée ; la cadence suit la vitesse trouvée */
+    if (e.ant) {
+      const fx = 438.4, fy = 397.8, dir = Math.atan2(-0.85, -0.52), sp = 26 + 50 * e.ant;
+      g.save(); g.lineWidth = 2.2; g.lineCap = 'round';
+      for (let k = 0; k < 4; k++) {
+        const r = (tm * sp + k * 22) % 88 + 6, a = 0.95 * (1 - r / 94);
+        g.strokeStyle = 'rgba(143,189,240,' + a.toFixed(3) + ')';
+        g.beginPath(); g.arc(fx, fy, r, dir - 0.42, dir + 0.42); g.stroke();
+      }
+      g.restore();
+    }
+    /* Support de vie : jauge du réservoir de dioxygène, remplie selon la quantité produite */
+    if (e.o2) {
+      const x = 638, y = 497, w = 54, hgt = 9;
+      g.fillStyle = 'rgba(30,24,22,.75)'; g.fillRect(x, y, w, hgt);
+      g.fillStyle = 'rgba(116,219,182,.95)'; g.fillRect(x + 1, y + 1, (w - 2) * e.o2, hgt - 2);
+      g.strokeStyle = 'rgba(93,84,78,.9)'; g.lineWidth = 1; g.strokeRect(x, y, w, hgt);
+      for (let k = 1; k < 6; k++) { g.beginPath(); g.moveTo(x + w * k / 6, y); g.lineTo(x + w * k / 6, y + 3); g.stroke(); }
+    }
+    /* Usine : panache de la cheminée, d'autant plus dense que le rendement est élevé */
+    if (e.eta) {
+      const n = 4 + Math.round(10 * e.eta);
+      for (let i = 0; i < n; i++) {
+        const ph = ((tm * 0.22 + i / n) % 1), x = 1156 + ph * 70 + 6 * Math.sin(tm + i), y = 446 - ph * 130, r = 4 + ph * 18;
+        g.fillStyle = 'rgba(236,226,214,' + ((1 - ph) * 0.45 * e.eta).toFixed(3) + ')';
+        g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+    }
+    /* Pas de tir : feux de la tour allumés (ordinateur de vol réglé) */
+    if (e.tower) {
+      const blink = reduce || Math.sin(tm * 3) > -0.3;
+      for (const y of [330, 400, 470]) {
+        if (!blink && y === 330) continue;
+        const rg = g.createRadialGradient(1469, y, 0, 1469, y, 12);
+        rg.addColorStop(0, 'rgba(255,236,200,.95)'); rg.addColorStop(1, 'rgba(255,236,200,0)');
+        g.fillStyle = rg; g.beginPath(); g.arc(1469, y, 12, 0, 7); g.fill();
+      }
+      g.fillStyle = 'rgba(255,236,200,.08)'; g.beginPath(); g.moveTo(1466, 400); g.lineTo(1410, 548); g.lineTo(1452, 548); g.closePath(); g.fill();
+    }
   }
 
   /* ---------- caméra ---------- */
@@ -205,7 +259,10 @@ const Scene = (() => {
   function scaleNow() { return base() * cam.z; }
   function clampCam(s) {
     const hw = W / (2 * s);
-    cam.x = hw * 2 >= WW ? WW / 2 : Math.min(Math.max(cam.x, hw), WW - hw);
+    /* vue d'un module : le panneau couvre la droite de l'écran ; on autorise la caméra à dépasser
+       le bord droit du décor d'autant, pour que le pas de tir Newton ne soit pas caché sous le panneau */
+    const extra = st.mode === 'room' && W > 900 ? Math.min(30 * 16 + 16, W * 0.5) / s : 0;
+    cam.x = hw * 2 >= WW ? WW / 2 : Math.min(Math.max(cam.x, hw), WW - hw + extra);
   }
   function target() {
     const b = base();
@@ -258,6 +315,7 @@ const Scene = (() => {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(off, 0, 0, WW, WH);
     drawBeacons(ctx, t);
+    drawEffects(ctx, t);
     rocket(ctx, st.launch ? st.launch.lift : 0, t);
     for (const sm of smoke) { ctx.fillStyle = 'rgba(205,170,140,' + sm.a.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(sm.x, sm.y, sm.r, 0, 7); ctx.fill(); }
     drawStorm(ctx, t);
