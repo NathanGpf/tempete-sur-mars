@@ -252,7 +252,7 @@ function devStatus(p) {
 }
 function showRoom(m) {
   closeSheet(); clearUI(); S.view = 'room'; S.room = m; hud(); Scene.pause(false); Scene.view('room', m);
-  const M = MODS[m], rd = recDev(m), fx = fxRepair && fxRepair.m === m ? fxRepair : null;
+  const M = MODS[m], rd = modOk(m) ? null : recDev(m), fx = fxRepair && fxRepair.m === m ? fxRepair : null;
   fxRepair = null;
   if (fx) Scene.repair(m, fx.big);
   const pan = h('div', { class: 'panel room' });
