@@ -872,130 +872,217 @@ PZ.push({ id: '4E', mod: 3, dev: 'Poste de rinçage', title: 'Le bidon sans éti
       keep: T`Un acide est fort si sa réaction avec l'eau est totale : τ = 1 et pH = −log *c*. Il est faible si elle est limitée : τ &lt; 1. Taux d'avancement final : τ = \frac{*x*_{f}}{*x*_{max}}.` };
   } });
 
-/* ================= Module 5 : Habitat Fourier ================= */
+/* ================= Module 5 : Habitat Fourier (version bac, avec mode guidé) ================= */
 
 PZ.push({ id: '5A', mod: 4, dev: 'Chauffage de secours', title: 'Pertes par la paroi', icon: 'wall', th: 'E', notion: 'Flux et résistance thermiques',
+  src: 'Adapté du bac 2025 Asie, jour 1, exercice 1 « Installation sanitaire » (Q1 à Q3 : mode de transfert thermique, résistance thermique d\'un isolant, flux thermique à travers l\'isolant).',
   tip: 'Refaites un calcul de flux thermique en étant attentifs au signe de l\'écart de température et aux unités.',
   vars: [{ S: 120, e: 15, lam: 0.020, Ti: 20, Te: -60 }, { S: 90, e: 10, lam: 0.025, Ti: 18, Te: -72 }, { S: 150, e: 20, lam: 0.020, Ti: 20, Te: -55 }],
   make(p) {
-    const Rth = p.e / 100 / (p.lam * p.S), dT = p.Ti - p.Te, ans = dT / Rth;
-    return { type: 'num', unit: 'W', ans, tol: 0.015,
-      story: T`Pour régler le chauffage de secours, il faut connaître la puissance que l'habitat perd à travers sa paroi. Elle a une surface totale *S* = ${p.S} m^{2} et se compose d'un isolant d'épaisseur *e* = ${p.e} cm, de conductivité thermique λ = ${fx(p.lam, 3)} W·m^{−1}·K^{−1}. Il fait ${p.Ti} °C à l'intérieur et ${neg(p.Te)} °C dehors.`,
-      data: [T`Résistance thermique d'une paroi plane : *R*_{th} = \frac{*e*}{λ *S*}.`, T`Flux thermique à travers la paroi : Φ = \frac{θ_{int} − θ_{ext}}{*R*_{th}}.`],
-      ask: T`Calculez le flux thermique Φ qui traverse la paroi : c'est la puissance que le chauffage doit fournir pour maintenir la température.`,
-      hints: [
-        T`Le transfert thermique se fait du chaud vers le froid. L'écart de température vaut θ_{int} − θ_{ext} = ${p.Ti} − (${neg(p.Te)}) = ${dT} K.`,
-        T`*R*_{th} = \frac{${fx(p.e / 100, 2)}}{${fx(p.lam, 3)} × ${p.S}}, avec *e* en mètres. Ensuite Φ = \frac{${dT}}{*R*_{th}}.`
+    const em = p.e / 100, Rth = em / (p.lam * p.S), dT = p.Ti - p.Te, ans = dT / Rth;
+    const mode = OPT(['Par conduction, à travers la matière immobile de l\'isolant', 'Par convection, grâce à un déplacement de matière', 'Par rayonnement uniquement', 'Aucun transfert : un isolant arrête toute l\'énergie'], 0);
+    return {
+      story: T`Pour régler le chauffage de secours, il faut connaître la puissance que l'habitat perd à travers sa paroi. Elle a une surface totale *S* = ${p.S} m^{2} et se compose d'un isolant d'épaisseur *e* = ${p.e} cm, de conductivité thermique λ = ${fx(p.lam, 3)} W·m^{−1}·K^{−1}. Il fait ${p.Ti} °C à l'intérieur et ${neg(p.Te)} °C dehors. Le chauffage doit compenser exactement ces pertes.`,
+      data: [T`Résistance thermique d'une paroi plane : *R*_{th} = \frac{*e*}{λ × *S*}, avec *e* en mètres.`, T`Flux thermique à travers la paroi : Φ = \frac{θ_{int} − θ_{ext}}{*R*_{th}}.`],
+      steps: [
+        { kind: 'qcm', ask: T`Par quel mode de transfert thermique l'énergie traverse-t-elle l'isolant de la paroi ?`, opts: mode,
+          why: T`Dans un solide, l'énergie se transmet de proche en proche par l'agitation des particules, sans déplacement de matière : c'est la conduction. Un isolant ne l'arrête pas, il la ralentit.`,
+          okmsg: T`Conduction : transfert de proche en proche, sans déplacement de matière.` },
+        { kind: 'num', ask: T`Calculez la résistance thermique *R*_{th} de la paroi.`, unit: 'K·W^{−1}', ans: Rth, tol: 0.015,
+          errs: [{ v: p.lam * p.S / em, m: T`Vous avez inversé la relation : *R*_{th} = \frac{*e*}{λ × *S*}. Une paroi plus épaisse isole mieux.` }],
+          okmsg: T`*R*_{th} = \frac{${fx(em, 2)}}{${fx(p.lam, 3)} × ${p.S}} = ${Q(Rth, 3, 'K·W^{−1}')}.` },
+        { kind: 'num', ask: T`Calculez le flux thermique Φ qui traverse la paroi : c'est la puissance que le chauffage doit fournir.`, unit: 'W', ans, tol: 0.015,
+          errs: [{ v: (Math.abs(p.Te) - Math.abs(p.Ti)) / Rth, m: T`Attention au signe : l'écart de température vaut ${p.Ti} − (${neg(p.Te)}) = ${dT} K.` }, { v: dT * Rth, m: T`Φ = \frac{Δθ}{*R*_{th}} : on divise par la résistance thermique, on ne multiplie pas.` }],
+          okmsg: T`Φ = \frac{${dT}}{${n(Rth, 3)}} = ${Q(ans, 3, 'W')}, soit ${Q(ans / 1000, 3, 'kW')}.` }
       ],
-      errs: [{ v: (Math.abs(p.Te) - Math.abs(p.Ti)) / Rth, m: T`Attention au signe : l'écart de température vaut ${p.Ti} − (${neg(p.Te)}) = ${dT} K.` }],
-      sol: T`*R*_{th} = \frac{*e*}{λ *S*} = \frac{${fx(p.e / 100, 2)}}{${fx(p.lam, 3)} × ${p.S}} = ${Q(Rth, 3, 'K·W^{−1}')}. Écart de température : ${p.Ti} − (${neg(p.Te)}) = ${dT} K. Φ = \frac{${dT}}{${n(Rth, 3)}} = ${Q(ans, 3, 'W')}, soit ${Q(ans / 1000, 3, 'kW')}.`,
-      keep: T`Flux thermique à travers une paroi : Φ = \frac{Δθ}{*R*_{th}}, en watts. Plus la résistance thermique est grande, meilleure est l'isolation. Un écart de température a la même valeur en degrés Celsius et en kelvins.` };
+      guide: [
+        { kind: 'qcm', help: T`Un transfert thermique spontané se fait toujours du corps le plus chaud vers le plus froid.`, ask: T`Dans quel sens se fait le transfert thermique à travers la paroi ?`, opts: OPT(['De l\'intérieur vers l\'extérieur', 'De l\'extérieur vers l\'intérieur', 'Il n\'y a pas de transfert'], 0) },
+        { kind: 'qcm', help: T`Dans un solide, il n'y a pas de déplacement de matière.`, ask: T`Par quel mode l'énergie traverse-t-elle l'isolant ?`, opts: mode },
+        { kind: 'num', help: T`1 cm = 10^{−2} m.`, ask: T`Convertissez l'épaisseur *e* en mètres.`, unit: 'm', ans: em, tol: 0.01 },
+        { kind: 'num', help: T`*R*_{th} = \frac{*e*}{λ × *S*} = \frac{${fx(em, 2)}}{${fx(p.lam, 3)} × ${p.S}}.`, ask: T`Calculez *R*_{th}.`, unit: 'K·W^{−1}', ans: Rth, tol: 0.015 },
+        { kind: 'num', help: T`Δθ = θ_{int} − θ_{ext} = ${p.Ti} − (${neg(p.Te)}). Un écart de température a la même valeur en °C et en K.`, ask: T`Calculez l'écart de température Δθ.`, unit: 'K', ans: dT, tolAbs: 0.4 },
+        { kind: 'num', help: T`Φ = \frac{Δθ}{*R*_{th}}.`, ask: T`Calculez le flux thermique Φ.`, unit: 'W', ans, tol: 0.015 }
+      ],
+      hints: [T`Le transfert thermique se fait du chaud vers le froid, par conduction à travers l'isolant. L'écart de température vaut θ_{int} − θ_{ext} = ${p.Ti} − (${neg(p.Te)}) = ${dT} K.`,
+        T`*R*_{th} = \frac{${fx(em, 2)}}{${fx(p.lam, 3)} × ${p.S}}, avec *e* en mètres. Ensuite Φ = \frac{${dT}}{*R*_{th}}.`],
+      sol: T`L'énergie traverse l'isolant par conduction, de l'intérieur (chaud) vers l'extérieur (froid). *R*_{th} = \frac{*e*}{λ × *S*} = \frac{${fx(em, 2)}}{${fx(p.lam, 3)} × ${p.S}} = ${Q(Rth, 3, 'K·W^{−1}')}. Écart de température : ${p.Ti} − (${neg(p.Te)}) = ${dT} K. Φ = \frac{${dT}}{${n(Rth, 3)}} = ${Q(ans, 3, 'W')}, soit ${Q(ans / 1000, 3, 'kW')} : c'est la puissance que le chauffage doit fournir.`,
+      keep: T`Flux thermique à travers une paroi : Φ = \frac{Δθ}{*R*_{th}}, en watts, avec *R*_{th} = \frac{*e*}{λ × *S*}. Plus la résistance thermique est grande, meilleure est l'isolation. Un écart de température a la même valeur en degrés Celsius et en kelvins.` };
   } });
 
 PZ.push({ id: '5B', mod: 4, dev: 'Conduites d\'eau', title: 'Compte à rebours du gel', icon: 'cool', th: 'E', notion: 'Loi de Newton (refroidissement)',
-  tip: 'Entraînez-vous à résoudre une équation avec exponentielle pour trouver une durée.',
+  src: 'Adapté du bac 2022 Métropole, jour 1, exercice B « Refroidissement d\'un fer à cheval » (loi phénoménologique de Newton : solution de l\'équation différentielle, exploitation pour déterminer une durée).',
+  tip: 'Entraînez-vous à vérifier qu\'une fonction est solution d\'une équation différentielle, puis à isoler une durée dans une exponentielle.',
   vars: [{ T0: 20, Te: -60, tau: 5.0, Tc: 0 }, { T0: 22, Te: -70, tau: 4.0, Tc: 5 }, { T0: 18, Te: -55, tau: 6.0, Tc: 0 }],
   make(p) {
-    const r = (p.T0 - p.Te) / (p.Tc - p.Te), th = p.tau * Math.log(r), ans = th * 60;
-    return { type: 'num', unit: 'min', ans, tol: 0.02,
+    const r = (p.Tc - p.Te) / (p.T0 - p.Te), L = Math.log(1 / r), th = p.tau * L, ans = th * 60;
+    const solq = OPT(['θ(*t*) = θ_{ext} + (θ_{0} − θ_{ext}) × e^{−*t*/τ}', 'θ(*t*) = θ_{0} × e^{−*t*/τ}', 'θ(*t*) = θ_{ext} + (θ_{0} − θ_{ext}) × (1 − e^{−*t*/τ})', 'θ(*t*) = θ_{0} + (θ_{ext} − θ_{0}) × e^{−*t*/τ}'], 0);
+    return {
       story: T`Le chauffage principal est coupé. La température θ de l'air de l'habitat se met à baisser, et les conduites d'eau ${p.Tc === 0 ? 'gèlent à 0 °C' : 'doivent rester au-dessus de 5 °C'}. Il faut savoir de combien de temps on dispose pour rétablir le chauffage.`,
       data: [
-        T`Loi de Newton : \frac{dθ}{d*t*} = −\frac{θ − θ_{ext}}{τ}, dont la solution est θ(*t*) = θ_{ext} + (θ_{0} − θ_{ext}) × e^{−*t*/τ}.`,
-        T`θ_{0} = ${p.T0} °C ; θ_{ext} = ${neg(p.Te)} °C ; τ = ${Q(p.tau, 2, 'h')}.`
+        T`Loi de Newton : la température de l'air vérifie \frac{dθ}{d*t*} = −\frac{θ − θ_{ext}}{τ}.`,
+        T`θ_{0} = ${p.T0} °C (au moment de la coupure) ; θ_{ext} = ${neg(p.Te)} °C ; τ = ${Q(p.tau, 2, 'h')}.`
       ],
       fig: { kind: 'svg', html: FIG.cooling },
-      ask: T`Au bout de combien de minutes la température de l'air atteint-elle ${p.Tc} °C ?`,
-      hints: [
-        T`Écrivez θ(*t*) = ${p.Tc} °C et isolez l'exponentielle : e^{−*t*/τ} = \frac{θ − θ_{ext}}{θ_{0} − θ_{ext}}.`,
-        T`*t* = τ × ln(\frac{θ_{0} − θ_{ext}}{θ − θ_{ext}}) = ${n(p.tau, 2)} × ln(\frac{${p.T0 - p.Te}}{${p.Tc - p.Te}}), en heures.`
+      steps: [
+        { kind: 'qcm', ask: T`Quelle fonction est solution de l'équation différentielle, avec θ(0) = θ_{0} ?`, opts: solq,
+          why: T`En dérivant θ_{ext} + (θ_{0} − θ_{ext}) e^{−*t*/τ}, on obtient −\frac{1}{τ}(θ_{0} − θ_{ext}) e^{−*t*/τ} = −\frac{θ − θ_{ext}}{τ}. Et à *t* = 0, e^{0} = 1 donne bien θ_{0}. La température tend vers θ_{ext}.`,
+          okmsg: T`Elle vérifie l'équation, vaut θ_{0} à *t* = 0 et tend vers θ_{ext}.` },
+        { kind: 'num', ask: T`À la date cherchée, θ = ${p.Tc} °C. Calculez le rapport \frac{θ − θ_{ext}}{θ_{0} − θ_{ext}}, égal à e^{−*t*/τ}.`, unit: '', ans: r, tol: 0.01,
+          errs: [{ v: 1 / r, m: T`Le rapport est inversé : l'écart de température diminue, donc e^{−*t*/τ} est inférieur à 1.` }],
+          okmsg: T`e^{−*t*/τ} = \frac{${p.Tc} − (${neg(p.Te)})}{${p.T0} − (${neg(p.Te)})} = \frac{${p.Tc - p.Te}}{${p.T0 - p.Te}} = ${n(r, 3)}.` },
+        { kind: 'num', ask: T`Au bout de combien de minutes la température de l'air atteint-elle ${p.Tc} °C ?`, unit: 'min', ans, tol: 0.02,
+          errs: [
+            { v: p.tau * (p.T0 - p.Tc) / (p.T0 - p.Te) * 60, m: T`La température ne baisse pas à vitesse constante : la loi est exponentielle, pas linéaire.` },
+            { v: th, m: T`Votre valeur est en heures : multipliez par 60.` },
+            { v: p.tau * Math.log10(1 / r) * 60, m: T`Utilisez le logarithme népérien ln, réciproque de l'exponentielle, pas le logarithme décimal.` }
+          ],
+          okmsg: T`*t* = τ × ln(\frac{${p.T0 - p.Te}}{${p.Tc - p.Te}}) = ${Q(th, 3, 'h')}, soit ${Q(ans, 3, 'min')}.` }
       ],
-      errs: [
-        { v: p.tau * (p.T0 - p.Tc) / (p.T0 - p.Te) * 60, m: T`La température ne baisse pas à vitesse constante : la loi est exponentielle, pas linéaire.` },
-        { v: th, m: T`Votre valeur est en heures : multipliez par 60.` }
+      guide: [
+        { kind: 'qcm', help: T`Quand la température de l'air atteint θ_{ext}, \frac{dθ}{d*t*} s'annule : elle n'évolue plus.`, ask: T`Vers quelle température tend l'air de l'habitat si on attend très longtemps ?`, opts: OPT(['θ_{ext}', '0 °C', 'θ_{0}', '\\frac{θ_{0} + θ_{ext}}{2}'], 0) },
+        { kind: 'qcm', help: T`La solution doit valoir θ_{0} à *t* = 0 (e^{0} = 1) et tendre vers θ_{ext}.`, ask: T`Quelle fonction est solution de l'équation différentielle ?`, opts: solq },
+        { kind: 'num', help: T`θ_{ext} + (θ_{0} − θ_{ext}) e^{−*t*/τ} = ${p.Tc}, donc e^{−*t*/τ} = \frac{${p.Tc} − (${neg(p.Te)})}{${p.T0} − (${neg(p.Te)})}.`, ask: T`Calculez e^{−*t*/τ} à la date cherchée.`, unit: '', ans: r, tol: 0.01 },
+        { kind: 'num', help: T`On prend le logarithme népérien : −\frac{*t*}{τ} = ln(${n(r, 3)}), donc \frac{*t*}{τ} = ln(\frac{1}{${n(r, 3)}}).`, ask: T`Calculez \frac{*t*}{τ}.`, unit: '', ans: L, tol: 0.015 },
+        { kind: 'num', help: T`*t* = τ × ${n(L, 3)}, avec τ = ${Q(p.tau, 2, 'h')}.`, ask: T`Calculez *t*, en heures.`, unit: 'h', ans: th, tol: 0.02 },
+        { kind: 'num', help: T`1 h = 60 min.`, ask: T`Convertissez *t* en minutes.`, unit: 'min', ans, tol: 0.02 }
       ],
-      sol: T`θ(*t*) = ${p.Tc} °C donne e^{−*t*/τ} = \frac{${p.Tc} − (${neg(p.Te)})}{${p.T0} − (${neg(p.Te)})} = \frac{${p.Tc - p.Te}}{${p.T0 - p.Te}}. Donc *t* = τ × ln(\frac{${p.T0 - p.Te}}{${p.Tc - p.Te}}) = ${n(p.tau, 2)} × ${n(Math.log(r), 3)} = ${Q(th, 3, 'h')}, soit ${Q(ans, 3, 'min')}.`,
-      keep: T`Loi de Newton : l'écart de température avec le milieu extérieur décroît exponentiellement, avec le temps caractéristique τ. C'est la même forme mathématique que la charge d'un condensateur ou la décroissance radioactive.` };
+      hints: [T`La solution est θ(*t*) = θ_{ext} + (θ_{0} − θ_{ext}) × e^{−*t*/τ}. Écrivez θ(*t*) = ${p.Tc} °C et isolez l'exponentielle.`,
+        T`*t* = τ × ln(\frac{θ_{0} − θ_{ext}}{θ − θ_{ext}}) = ${n(p.tau, 2)} × ln(\frac{${p.T0 - p.Te}}{${p.Tc - p.Te}}), en heures.`],
+      sol: T`La fonction θ(*t*) = θ_{ext} + (θ_{0} − θ_{ext}) × e^{−*t*/τ} vérifie l'équation différentielle et vaut θ_{0} à *t* = 0. θ(*t*) = ${p.Tc} °C donne e^{−*t*/τ} = \frac{${p.Tc} − (${neg(p.Te)})}{${p.T0} − (${neg(p.Te)})} = \frac{${p.Tc - p.Te}}{${p.T0 - p.Te}} = ${n(r, 3)}. Donc *t* = τ × ln(\frac{${p.T0 - p.Te}}{${p.Tc - p.Te}}) = ${n(p.tau, 2)} × ${n(L, 3)} = ${Q(th, 3, 'h')}, soit ${Q(ans, 3, 'min')}.`,
+      keep: T`Loi de Newton : \frac{dθ}{d*t*} = −\frac{θ − θ_{ext}}{τ}, de solution θ(*t*) = θ_{ext} + (θ_{0} − θ_{ext}) e^{−*t*/τ}. L'écart avec le milieu extérieur décroît exponentiellement : c'est la même forme que la charge d'un condensateur ou la décroissance radioactive.` };
   } });
 
 PZ.push({ id: '5C', mod: 4, dev: 'Radiateurs', title: 'Remise en température', icon: 'heat', th: 'E', notion: 'Premier principe, capacité thermique',
+  src: 'Adapté du bac 2024 Métropole (septembre), jour 1, exercice 3 « Étude d\'une bouteille isotherme » (Q4 à Q6 : premier principe appliqué à un système, variation d\'énergie interne et capacité thermique).',
   tip: 'Refaites un bilan d\'énergie : système, transferts, variation d\'énergie interne, puis durée à partir de la puissance.',
   vars: [{ V: 300, T1: 5, T2: 20, P: 3.0 }, { V: 240, T1: 2, T2: 20, P: 2.4 }, { V: 400, T1: 8, T2: 21, P: 4.0 }],
   make(p) {
-    const m = 1.2 * p.V, dT = p.T2 - p.T1, Qj = m * 1000 * dT, dt = Qj / (p.P * 1000), ans = dt / 60;
-    return { type: 'num', unit: 'min', ans, tol: 0.015,
-      story: T`Le chauffage est rétabli, mais l'air de l'habitat est tombé à ${p.T1} °C. Le volume d'air à réchauffer est *V* = ${p.V} m^{3} et les radiateurs fournissent une puissance *P* = ${Q(p.P, 2, 'kW')}. On néglige les pertes pendant le réchauffage.`,
-      data: [T`Masse volumique de l'air : ρ = 1,2 kg·m^{−3}.`, T`Capacité thermique massique de l'air : *c* = 1,0 × 10^{3} J·kg^{−1}·K^{−1}.`],
-      ask: T`Combien de minutes faut-il pour ramener l'air à ${p.T2} °C ?`,
-      hints: [
-        T`Premier principe appliqué à l'air, qui ne reçoit aucun travail : Δ*U* = *Q*, avec Δ*U* = *m* *c* Δθ.`,
-        T`*m* = ρ *V*, puis *Q* = *m* *c* Δθ, puis Δ*t* = \frac{*Q*}{*P*}, avec *P* en watts. Le résultat est en secondes.`
+    const m = 1.2 * p.V, dT = p.T2 - p.T1, Qj = m * 1000 * dT, Pw = p.P * 1000, dt = Qj / Pw, ans = dt / 60;
+    const pp = OPT(['Δ*U* = *Q* : l\'air ne reçoit pas de travail, seulement un transfert thermique', 'Δ*U* = 0 : l\'énergie se conserve', 'Δ*U* = *W* : les radiateurs fournissent un travail', 'Δ*U* = *Q* − *P*'], 0);
+    return {
+      story: T`Le chauffage est rétabli, mais l'air de l'habitat est tombé à ${p.T1} °C. Le volume d'air à réchauffer est *V* = ${p.V} m^{3} et les radiateurs fournissent une puissance *P* = ${Q(p.P, 2, 'kW')}. On néglige les pertes pendant le réchauffage. Le pupitre doit afficher le temps restant avant le retour à ${p.T2} °C.`,
+      data: [T`Masse volumique de l'air : ρ = 1,2 kg·m^{−3}.`, T`Capacité thermique massique de l'air : *c* = 1,0 × 10^{3} J·kg^{−1}·K^{−1}.`, T`Premier principe : Δ*U* = *W* + *Q*. Pour un système dont la température varie de Δθ sans changer d'état : Δ*U* = *m* × *c* × Δθ.`],
+      steps: [
+        { kind: 'qcm', ask: T`Le système est l'air de l'habitat. Comment s'écrit le premier principe pour ce réchauffage ?`, opts: pp,
+          why: T`Les radiateurs chauffent l'air : c'est un transfert thermique *Q*, pas un travail. Avec *W* = 0, le premier principe donne Δ*U* = *Q*.`,
+          okmsg: T`*W* = 0 : Δ*U* = *Q* = *m* × *c* × Δθ.` },
+        { kind: 'num', ask: T`Calculez l'énergie *Q* que les radiateurs doivent fournir à l'air.`, unit: 'J', ans: Qj, tol: 0.015,
+          errs: [{ v: p.V * 1000 * dT, m: T`Il faut la masse d'air, pas son volume : *m* = ρ × *V*.` }, { v: m * 1000 * p.T2, m: T`C'est la variation de température qui compte : Δθ = ${p.T2} − ${p.T1} = ${dT} K.` }],
+          okmsg: T`*Q* = *m* × *c* × Δθ = ${n(m, 3)} × 1,0 × 10^{3} × ${dT} = ${Q(Qj, 3, 'J')}.` },
+        { kind: 'num', ask: T`Combien de minutes faut-il pour ramener l'air à ${p.T2} °C ?`, unit: 'min', ans, tol: 0.015,
+          errs: [
+            { v: p.V * 1000 * dT / Pw / 60, m: T`Il faut la masse d'air, pas son volume : *m* = ρ × *V*.` },
+            { v: dt, m: T`Votre valeur est en secondes : divisez par 60.` },
+            { v: m * 1000 * p.T2 / Pw / 60, m: T`C'est la variation de température qui compte : Δθ = ${p.T2} − ${p.T1} = ${dT} K.` },
+            { v: m * 1000 * (p.T2 + 273) / Pw / 60, m: T`C'est la variation de température qui compte : Δθ = ${p.T2} − ${p.T1} = ${dT} K.` }
+          ],
+          okmsg: T`Δ*t* = \frac{*Q*}{*P*} = ${Q(dt, 3, 's')}, soit ${Q(ans, 3, 'min')}.` }
       ],
-      errs: [
-        { v: p.V * 1000 * dT / (p.P * 1000) / 60, m: T`Il faut la masse d'air, pas son volume : *m* = ρ *V*.` },
-        { v: dt, m: T`Votre valeur est en secondes : divisez par 60.` },
-        { v: m * 1000 * p.T2 / (p.P * 1000) / 60, m: T`C'est la variation de température qui compte : Δθ = ${p.T2} − ${p.T1} = ${dT} K.` },
-        { v: m * 1000 * (p.T2 + 273) / (p.P * 1000) / 60, m: T`C'est la variation de température qui compte : Δθ = ${p.T2} − ${p.T1} = ${dT} K.` }
+      guide: [
+        { kind: 'qcm', help: T`Aucune pièce mobile ne pousse l'air : il n'y a pas de travail. Les radiateurs le chauffent par transfert thermique.`, ask: T`Comment s'écrit le premier principe pour l'air de l'habitat ?`, opts: pp },
+        { kind: 'num', help: T`*m* = ρ × *V* = 1,2 × ${p.V}.`, ask: T`Calculez la masse d'air *m*.`, unit: 'kg', ans: m, tol: 0.01 },
+        { kind: 'num', help: T`Δθ = θ_{finale} − θ_{initiale}.`, ask: T`Calculez la variation de température Δθ.`, unit: 'K', ans: dT, tolAbs: 0.4 },
+        { kind: 'num', help: T`*Q* = Δ*U* = *m* × *c* × Δθ.`, ask: T`Calculez l'énergie *Q* à fournir.`, unit: 'J', ans: Qj, tol: 0.015 },
+        { kind: 'num', help: T`*Q* = *P* × Δ*t*, donc Δ*t* = \frac{*Q*}{*P*}, avec *P* = ${p.P} × 10^{3} W.`, ask: T`Calculez la durée Δ*t*, en secondes.`, unit: 's', ans: dt, tol: 0.015 },
+        { kind: 'num', help: T`1 min = 60 s.`, ask: T`Convertissez Δ*t* en minutes.`, unit: 'min', ans, tol: 0.015 }
       ],
-      sol: T`*m* = ρ *V* = 1,2 × ${p.V} = ${Q(m, 3, 'kg')}. *Q* = *m* *c* Δθ = ${n(m, 3)} × 1,0 × 10^{3} × ${dT} = ${Q(Qj, 3, 'J')}. Δ*t* = \frac{*Q*}{*P*} = \frac{${sci(Qj, 3)}}{${sci(p.P * 1000, 2)}} = ${Q(dt, 3, 's')}, soit ${Q(ans, 3, 'min')}.`,
-      keep: T`Premier principe : Δ*U* = *W* + *Q*. Pour un système qui ne change pas d'état, à volume constant : Δ*U* = *m* *c* Δθ. Énergie et puissance : *Q* = *P* × Δ*t*.` };
+      hints: [T`Premier principe appliqué à l'air, qui ne reçoit aucun travail : Δ*U* = *Q*, avec Δ*U* = *m* × *c* × Δθ.`,
+        T`*m* = ρ × *V*, puis *Q* = *m* × *c* × Δθ, puis Δ*t* = \frac{*Q*}{*P*}, avec *P* en watts. Le résultat est en secondes.`],
+      sol: T`L'air ne reçoit pas de travail : Δ*U* = *Q*. *m* = ρ × *V* = 1,2 × ${p.V} = ${Q(m, 3, 'kg')}. *Q* = *m* × *c* × Δθ = ${n(m, 3)} × 1,0 × 10^{3} × ${dT} = ${Q(Qj, 3, 'J')}. Δ*t* = \frac{*Q*}{*P*} = \frac{${sci(Qj, 3)}}{${sci(Pw, 2)}} = ${Q(dt, 3, 's')}, soit ${Q(ans, 3, 'min')}.`,
+      keep: T`Premier principe : Δ*U* = *W* + *Q*. Pour un système qui ne change pas d'état : Δ*U* = *m* × *c* × Δθ. Énergie et puissance : *Q* = *P* × Δ*t*.` };
   } });
 
 PZ.push({ id: '5D', mod: 4, dev: 'Débitmètre', title: 'Débitmètre à effet Venturi', icon: 'venturi', th: 'MV', notion: 'Débit et relation de Bernoulli',
+  src: 'Adapté du bac 2025 Amérique du Nord, jour 2, exercice 3 « Mostiglass®, le vitrage moustiquaire rafraîchissant » (conservation du débit volumique, relation de Bernoulli, effet Venturi).',
   tip: 'Entraînez-vous à enchaîner la conservation du débit volumique et la relation de Bernoulli.',
   vars: [{ v1: 0.50, S1: 4.0, S2: 1.0 }, { v1: 0.40, S1: 6.0, S2: 2.0 }, { v1: 0.60, S1: 5.0, S2: 2.0 }],
   make(p) {
-    const v2 = p.v1 * p.S1 / p.S2, dP = 500 * (v2 * v2 - p.v1 * p.v1), ans = dP / 1000;
-    return { type: 'num', unit: 'kPa', ans, tol: 0.02,
-      story: T`L'eau qui transporte la chaleur circule dans une conduite horizontale. Pour surveiller son débit, la boucle est équipée d'un débitmètre à effet Venturi : la section passe de *S*_{1} = ${Q(p.S1, 2, 'cm^{2}')} à *S*_{2} = ${Q(p.S2, 2, 'cm^{2}')}, et deux capteurs mesurent la pression avant l'étranglement et dans l'étranglement. En régime normal, l'eau arrive à la vitesse *v*_{1} = ${Q(p.v1, 2, 'm·s^{−1}')}.`,
+    const v2 = p.v1 * p.S1 / p.S2, e1 = 500 * p.v1 * p.v1, e2 = 500 * v2 * v2, dP = e2 - e1, ans = dP / 1000;
+    const bern = OPT(['*P*_{1} − *P*_{2} = ½ ρ (*v*_{2}^{2} − *v*_{1}^{2})', '*P*_{1} − *P*_{2} = ½ ρ (*v*_{1}^{2} − *v*_{2}^{2})', '*P*_{1} − *P*_{2} = ½ ρ (*v*_{2} − *v*_{1})^{2}', '*P*_{1} − *P*_{2} = ρ *g* (*z*_{2} − *z*_{1})'], 0);
+    return {
+      story: T`L'eau qui transporte la chaleur circule dans une conduite horizontale. Pour surveiller son débit, la boucle est équipée d'un débitmètre à effet Venturi : la section passe de *S*_{1} = ${Q(p.S1, 2, 'cm^{2}')} à *S*_{2} = ${Q(p.S2, 2, 'cm^{2}')}, et deux capteurs mesurent la pression avant l'étranglement et dans l'étranglement. En régime normal, l'eau arrive à la vitesse *v*_{1} = ${Q(p.v1, 2, 'm·s^{−1}')}. Il faut programmer l'écart de pression attendu.`,
       data: [
         T`L'eau est incompressible et l'écoulement est permanent : le débit volumique *D*_{V} = *v* × *S* se conserve.`,
         T`Relation de Bernoulli le long d'une ligne de courant : *P* + ½ ρ *v*^{2} + ρ *g* *z* = constante.`,
         T`ρ = 1,0 × 10^{3} kg·m^{−3}.`
       ],
       fig: { kind: 'svg', html: FIG.venturi },
-      ask: T`Quelle différence de pression *P*_{1} − *P*_{2} les capteurs doivent-ils afficher en régime normal ?`,
-      hints: [
-        T`Conservation du débit volumique : *v*_{1} × *S*_{1} = *v*_{2} × *S*_{2}. L'eau accélère dans l'étranglement.`,
-        T`La conduite est horizontale, donc *z* ne change pas : *P*_{1} − *P*_{2} = ½ ρ (*v*_{2}^{2} − *v*_{1}^{2}), en pascals.`
+      steps: [
+        { kind: 'num', ask: T`Calculez la vitesse *v*_{2} de l'eau dans l'étranglement.`, unit: 'm·s^{−1}', ans: v2, tol: 0.02,
+          errs: [{ v: p.v1 * p.S2 / p.S1, m: T`Dans l'étranglement, la section est plus petite : pour garder le même débit, l'eau doit aller plus vite. *v*_{2} = *v*_{1} × \frac{*S*_{1}}{*S*_{2}}.` }],
+          okmsg: T`*v*_{1} × *S*_{1} = *v*_{2} × *S*_{2}, donc *v*_{2} = ${Q(v2, 2, 'm·s^{−1}')}.` },
+        { kind: 'qcm', ask: T`La conduite est horizontale. Quelle relation donne *P*_{1} − *P*_{2} ?`, opts: bern,
+          why: T`À altitude constante, les termes ρ *g* *z* se simplifient : *P*_{1} + ½ ρ *v*_{1}^{2} = *P*_{2} + ½ ρ *v*_{2}^{2}, d'où *P*_{1} − *P*_{2} = ½ ρ (*v*_{2}^{2} − *v*_{1}^{2}).`,
+          okmsg: T`*P*_{1} + ½ ρ *v*_{1}^{2} = *P*_{2} + ½ ρ *v*_{2}^{2} : là où l'eau va plus vite, la pression est plus faible.` },
+        { kind: 'num', ask: T`Quelle différence de pression *P*_{1} − *P*_{2} les capteurs doivent-ils afficher en régime normal ?`, unit: 'kPa', ans, tol: 0.02,
+          errs: [
+            { v: 500 * (v2 - p.v1) / 1000, m: T`Dans la relation de Bernoulli, les vitesses sont au carré.` },
+            { v: e2 / 1000, m: T`N'oubliez pas le terme ½ ρ *v*_{1}^{2} du côté large de la conduite.` },
+            { v: 500 * (v2 - p.v1) * (v2 - p.v1) / 1000, m: T`Il faut la différence des carrés *v*_{2}^{2} − *v*_{1}^{2}, pas le carré de la différence.` }
+          ],
+          okmsg: T`*P*_{1} − *P*_{2} = ½ × 1,0 × 10^{3} × (${n(v2, 2)}^{2} − ${n(p.v1, 2)}^{2}) = ${Q(dP, 3, 'Pa')} = ${Q(ans, 3, 'kPa')}.` }
       ],
-      errs: [
-        { v: 500 * (v2 - p.v1) / 1000, m: T`Dans la relation de Bernoulli, les vitesses sont au carré.` },
-        { v: 500 * v2 * v2 / 1000, m: T`N'oubliez pas le terme ½ ρ *v*_{1}^{2} du côté large de la conduite.` }
+      guide: [
+        { kind: 'qcm', help: T`Le même volume d'eau passe chaque seconde dans les deux parties de la conduite.`, ask: T`Dans l'étranglement, plus étroit, la vitesse de l'eau est…`, opts: OPT(['plus grande', 'plus petite', 'la même'], 0) },
+        { kind: 'num', help: T`*v*_{1} × *S*_{1} = *v*_{2} × *S*_{2}, donc *v*_{2} = ${n(p.v1, 2)} × \frac{${n(p.S1, 2)}}{${n(p.S2, 2)}}. Les sections peuvent rester en cm^{2} : seul leur rapport compte.`, ask: T`Calculez *v*_{2}.`, unit: 'm·s^{−1}', ans: v2, tol: 0.02 },
+        { kind: 'qcm', help: T`*z* est l'altitude du point considéré.`, ask: T`Pourquoi les termes ρ *g* *z* disparaissent-ils de la relation de Bernoulli ici ?`, opts: OPT(['La conduite est horizontale : *z* est le même aux deux capteurs', 'L\'eau est incompressible', 'La pesanteur est négligeable sur Mars', 'Le débit se conserve'], 0) },
+        { kind: 'num', help: T`½ ρ *v*_{1}^{2} = ½ × 1,0 × 10^{3} × ${n(p.v1, 2)}^{2}.`, ask: T`Calculez ½ ρ *v*_{1}^{2}, en pascals.`, unit: 'Pa', ans: e1, tol: 0.02 },
+        { kind: 'num', help: T`Même calcul avec *v*_{2} = ${Q(v2, 2, 'm·s^{−1}')}.`, ask: T`Calculez ½ ρ *v*_{2}^{2}, en pascals.`, unit: 'Pa', ans: e2, tol: 0.02 },
+        { kind: 'num', help: T`*P*_{1} − *P*_{2} = ½ ρ *v*_{2}^{2} − ½ ρ *v*_{1}^{2}, puis 1 kPa = 10^{3} Pa.`, ask: T`Calculez *P*_{1} − *P*_{2}, en kilopascals.`, unit: 'kPa', ans, tol: 0.02 }
       ],
+      hints: [T`Conservation du débit volumique : *v*_{1} × *S*_{1} = *v*_{2} × *S*_{2}. L'eau accélère dans l'étranglement.`,
+        T`La conduite est horizontale, donc *z* ne change pas : *P*_{1} − *P*_{2} = ½ ρ (*v*_{2}^{2} − *v*_{1}^{2}), en pascals.`],
       sol: T`Conservation du débit : *v*_{2} = *v*_{1} × \frac{*S*_{1}}{*S*_{2}} = ${n(p.v1, 2)} × \frac{${n(p.S1, 2)}}{${n(p.S2, 2)}} = ${Q(v2, 2, 'm·s^{−1}')}. Relation de Bernoulli, à altitude constante : *P*_{1} − *P*_{2} = ½ ρ (*v*_{2}^{2} − *v*_{1}^{2}) = ½ × 1,0 × 10^{3} × (${n(v2, 2)}^{2} − ${n(p.v1, 2)}^{2}) = ${Q(dP, 3, 'Pa')} = ${Q(ans, 3, 'kPa')}. La pression est plus faible là où l'eau va plus vite : c'est l'effet Venturi.`,
-      keep: T`Fluide incompressible en régime permanent : le débit volumique *D*_{V} = *v* × *S* se conserve. Relation de Bernoulli : *P* + ½ ρ *v*^{2} + ρ *g* *z* = constante. Quand la vitesse augmente, la pression diminue.` };
+      keep: T`Fluide incompressible en régime permanent : le débit volumique *D*_{V} = *v* × *S* se conserve. Relation de Bernoulli : *P* + ½ ρ *v*^{2} + ρ *g* *z* = constante. Quand la vitesse augmente, la pression diminue (effet Venturi).` };
   } });
 
 PZ.push({ id: '5E', mod: 4, dev: 'Sonde extérieure', title: 'Température de Mars', icon: 'planet', th: 'E', notion: 'Bilan radiatif',
+  src: 'Adapté du Concours général des lycées 2021, physique-chimie (classes de terminale, spécialité), partie I.1 « Température de surface d\'une planète sans atmosphère ». Ce n\'est pas une annale du bac ; le bilan radiatif figure au programme de terminale (bilan thermique du système Terre-atmosphère).',
   tip: 'Refaites le bilan radiatif d\'une planète avec la loi de Stefan-Boltzmann fournie.',
   vars: [{ E: 586, A: 0.25, ctx: 0 }, { E: 586, A: 0.40, ctx: 1 }, { E: 715, A: 0.25, ctx: 2 }],
   make(p) {
-    const s = 5.67e-8, Tk = Math.pow((1 - p.A) * p.E / (4 * s), 0.25), ans = Tk - 273;
+    const s = 5.67e-8, phi = (1 - p.A) * p.E / 4, T4 = phi / s, Tk = Math.pow(T4, 0.25), ans = Tk - 273;
     const ctx = [
       T`Au niveau de l'orbite de Mars, le rayonnement solaire apporte une puissance surfacique *E*_{S} = ${p.E} W·m^{−2}. Mars en réfléchit 25 % vers l'espace : son albédo vaut *A* = 0,25.`,
       T`Pendant une tempête globale, la poussière en suspension rend la planète plus réfléchissante : son albédo monte à *A* = 0,40. Au niveau de l'orbite de Mars, le rayonnement solaire apporte une puissance surfacique *E*_{S} = ${p.E} W·m^{−2}.`,
       T`Mars passe en ce moment au plus près du Soleil : le rayonnement solaire y apporte une puissance surfacique *E*_{S} = ${p.E} W·m^{−2}. Mars en réfléchit 25 % vers l'espace : son albédo vaut *A* = 0,25.`
     ][p.ctx];
-    return { type: 'num', unit: '°C', ans, tolAbs: 1.5,
-      story: T`La sonde de température extérieure affiche des valeurs incohérentes. Pour la recalibrer, il faut la température moyenne attendue à la surface de Mars. On l'estime par un bilan radiatif : à l'équilibre, la planète rayonne autant d'énergie qu'elle en absorbe. ${ctx} L'effet de serre de l'atmosphère martienne, très ténue, est négligé.`,
+    const eq = OPT(['(1 − *A*) × *E*_{S} × π*R*^{2} = σ*T*^{4} × 4π*R*^{2}', '(1 − *A*) × *E*_{S} × 4π*R*^{2} = σ*T*^{4} × π*R*^{2}', '*E*_{S} × π*R*^{2} = σ*T*^{4} × 4π*R*^{2}', '*A* × *E*_{S} × π*R*^{2} = σ*T*^{4} × 4π*R*^{2}'], 0);
+    return {
+      story: T`La sonde de température extérieure affiche des valeurs incohérentes. Pour la recalibrer, il faut la température moyenne attendue à la surface de Mars. On l'estime par un bilan radiatif : à l'équilibre, la planète, de rayon *R*, rayonne autant d'énergie qu'elle en absorbe. ${ctx} L'effet de serre de l'atmosphère martienne, très ténue, est négligé.`,
       data: [
-        T`Puissance absorbée par la planète, de rayon *R* : (1 − *A*) × *E*_{S} × π *R*^{2}.`,
-        T`Puissance émise, d'après la loi de Stefan-Boltzmann : σ *T*^{4} × 4π *R*^{2}, avec σ = 5,67 × 10^{−8} W·m^{−2}·K^{−4}.`,
+        T`La planète intercepte le rayonnement solaire sur un disque d'aire π*R*^{2} ; elle émet par toute sa surface, d'aire 4π*R*^{2}.`,
+        T`Loi de Stefan-Boltzmann : puissance surfacique émise = σ*T*^{4}, avec σ = 5,67 × 10^{−8} W·m^{−2}·K^{−4}.`,
         T`θ(°C) = *T*(K) − 273.`
       ],
-      ask: T`Calculez la température d'équilibre de la surface de Mars, en degrés Celsius.`,
-      hints: [
-        T`À l'équilibre, la puissance absorbée est égale à la puissance émise. Le rayon *R* se simplifie.`,
-        T`σ *T*^{4} = \frac{(1 − *A*) × *E*_{S}}{4}, donc *T* = (\frac{(1 − *A*) × *E*_{S}}{4 σ})^{1/4}, en kelvins. À la calculatrice : deux racines carrées de suite.`
+      steps: [
+        { kind: 'qcm', ask: T`Quelle égalité traduit l'équilibre radiatif de Mars ?`, opts: eq,
+          why: T`Mars absorbe la fraction (1 − *A*) du rayonnement reçu sur le disque π*R*^{2}, et émet σ*T*^{4} par chaque mètre carré de sa surface totale 4π*R*^{2}.`,
+          okmsg: T`Puissance absorbée = puissance émise : (1 − *A*) *E*_{S} π*R*^{2} = σ*T*^{4} × 4π*R*^{2}.` },
+        { kind: 'num', ask: T`Calculez la température d'équilibre *T* de la surface, en kelvins.`, unit: 'K', ans: Tk, tolAbs: 1.5,
+          errs: [{ v: Math.pow((1 - p.A) * p.E / s, 0.25), tolAbs: 1.5, m: T`La planète absorbe sur un disque π*R*^{2} mais émet par toute sa surface 4π*R*^{2} : il manque le facteur 4.` }, { v: Math.pow(p.E / (4 * s), 0.25), tolAbs: 1.5, m: T`Mars n'absorbe que la fraction (1 − *A*) du rayonnement reçu.` }],
+          okmsg: T`*T* = (\frac{(1 − *A*) × *E*_{S}}{4σ})^{1/4} = ${Q(Tk, 3, 'K')}.` },
+        { kind: 'num', ask: T`Exprimez cette température en degrés Celsius : c'est la valeur de calibrage de la sonde.`, unit: '°C', ans, tolAbs: 1.5,
+          errs: [
+            { v: Tk, tolAbs: 1.5, m: T`Votre valeur est en kelvins : retirez 273 pour l'exprimer en degrés Celsius.` },
+            { v: Math.pow((1 - p.A) * p.E / s, 0.25) - 273, tolAbs: 1.5, m: T`La planète absorbe le rayonnement sur un disque de surface π*R*^{2}, mais elle émet par toute sa surface, 4π*R*^{2} : il manque le facteur 4.` },
+            { v: Math.pow(p.E / (4 * s), 0.25) - 273, tolAbs: 1.5, m: T`Mars n'absorbe que la fraction (1 − *A*) du rayonnement reçu.` },
+            { v: -ans, tolAbs: 1.5, m: T`Vérifiez le signe : la température est négative en degrés Celsius.` }
+          ],
+          okmsg: T`θ = ${n(Tk, 3)} − 273 = ${n(ans, 3)} °C.` }
       ],
-      errs: [
-        { v: Tk, tolAbs: 1.5, m: T`Votre valeur est en kelvins : retirez 273 pour l'exprimer en degrés Celsius.` },
-        { v: Math.pow((1 - p.A) * p.E / s, 0.25) - 273, tolAbs: 1.5, m: T`La planète absorbe le rayonnement sur un disque de surface π *R*^{2}, mais elle émet par toute sa surface, 4π *R*^{2} : il manque le facteur 4.` },
-        { v: Math.pow(p.E / (4 * s), 0.25) - 273, tolAbs: 1.5, m: T`Mars n'absorbe que la fraction (1 − *A*) du rayonnement reçu.` },
-        { v: -ans, tolAbs: 1.5, m: T`Vérifiez le signe : la température est négative en degrés Celsius.` }
+      guide: [
+        { kind: 'qcm', help: T`Si la planète absorbait plus qu'elle n'émet, elle se réchaufferait ; sa température ne serait pas stable.`, ask: T`À l'équilibre radiatif, comment se comparent la puissance absorbée et la puissance émise ?`, opts: OPT(['Elles sont égales', 'La puissance absorbée est plus grande', 'La puissance émise est plus grande'], 0) },
+        { kind: 'qcm', help: T`La fraction réfléchie est *A* ; la fraction absorbée est le reste. Le rayonnement est reçu sur le disque π*R*^{2} et émis par la sphère 4π*R*^{2}.`, ask: T`Quelle égalité traduit l'équilibre radiatif de Mars ?`, opts: eq },
+        { kind: 'num', help: T`En simplifiant par π*R*^{2} : σ*T*^{4} = \frac{(1 − *A*) × *E*_{S}}{4} = \frac{${fx(1 - p.A, 2)} × ${p.E}}{4}.`, ask: T`Calculez la puissance surfacique moyenne émise σ*T*^{4}.`, unit: 'W·m^{−2}', ans: phi, tol: 0.01 },
+        { kind: 'num', help: T`*T*^{4} = \frac{${n(phi, 3)}}{5,67 × 10^{−8}}.`, ask: T`Calculez *T*^{4}.`, unit: 'K^{4}', ans: T4, tol: 0.02 },
+        { kind: 'num', help: T`*T* = (*T*^{4})^{1/4} : à la calculatrice, deux racines carrées de suite.`, ask: T`Calculez *T*, en kelvins.`, unit: 'K', ans: Tk, tolAbs: 1.5 },
+        { kind: 'num', help: T`θ(°C) = *T*(K) − 273.`, ask: T`Convertissez en degrés Celsius.`, unit: '°C', ans, tolAbs: 1.5 }
       ],
-      sol: T`À l'équilibre : σ *T*^{4} × 4π *R*^{2} = (1 − *A*) × *E*_{S} × π *R*^{2}. Donc *T* = (\frac{(1 − *A*) × *E*_{S}}{4 σ})^{1/4} = (\frac{${fx(1 - p.A, 2)} × ${p.E}}{4 × 5,67 × 10^{−8}})^{1/4} = ${Q(Tk, 3, 'K')}, soit ${n(ans, 3)} °C.${p.ctx === 0 ? ' C\'est bien la température moyenne mesurée à la surface de Mars, environ −63 °C.' : ''}`,
-      keep: T`Bilan radiatif d'une planète : à l'équilibre, la puissance absorbée est égale à la puissance émise. Loi de Stefan-Boltzmann : puissance surfacique émise = σ *T*^{4}. Un albédo plus grand, ou un Soleil plus lointain, donne une planète plus froide.` };
+      hints: [T`À l'équilibre, la puissance absorbée (sur le disque π*R*^{2}) est égale à la puissance émise (par la sphère 4π*R*^{2}). Le rayon *R* se simplifie.`,
+        T`σ*T*^{4} = \frac{(1 − *A*) × *E*_{S}}{4}, donc *T* = (\frac{(1 − *A*) × *E*_{S}}{4σ})^{1/4}, en kelvins. À la calculatrice : deux racines carrées de suite.`],
+      sol: T`À l'équilibre : (1 − *A*) × *E*_{S} × π*R*^{2} = σ*T*^{4} × 4π*R*^{2}. Donc σ*T*^{4} = \frac{(1 − *A*) × *E*_{S}}{4} = ${Q(phi, 3, 'W·m^{−2}')} et *T* = (\frac{${n(phi, 3)}}{5,67 × 10^{−8}})^{1/4} = ${Q(Tk, 3, 'K')}, soit ${n(ans, 3)} °C.${p.ctx === 0 ? ' C\'est bien la température moyenne mesurée à la surface de Mars, environ −63 °C.' : ''}`,
+      keep: T`Bilan radiatif d'une planète : à l'équilibre, la puissance absorbée est égale à la puissance émise. Loi de Stefan-Boltzmann : puissance surfacique émise = σ*T*^{4}. Un albédo plus grand, ou un Soleil plus lointain, donne une planète plus froide.` };
   } });
 
 /* ================= Module 6 : Pas de tir Newton ================= */
