@@ -90,7 +90,7 @@ Notez votre nom en face d'une tâche avant de la commencer, pour éviter de trav
 
 | Tâche | Fichiers | Qui |
 |---|---|---|
-| Convertir le module 2 (Transmissions Fresnel) au format bac + mode guidé | `js/puzzles.js` (pannes 2A à 2E) | |
+| Convertir le module 2 (Transmissions Fresnel) au format bac + mode guidé | `js/puzzles.js` (pannes 2A à 2E) | Teora et Claude |
 | Convertir le module 3 (Support de vie Lavoisier) | `js/puzzles.js` (3A à 3E) | |
 | Convertir le module 4 (Usine Sabatier) | `js/puzzles.js` (4A à 4E) | |
 | Convertir le module 5 (Habitat Fourier) | `js/puzzles.js` (5A à 5E) | |
