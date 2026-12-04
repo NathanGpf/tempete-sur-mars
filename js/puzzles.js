@@ -71,14 +71,14 @@ const PYOPT = (arr, ok, why) => arr.map((t, i) => ({ t: '<code class="py">' + py
 const pyn = (x) => String(Math.round(x * 1000) / 1000);
 
 PZ.push({ id: '1A', mod: 0, dev: 'Contrôleur du générateur', title: 'Signature du générateur', th: 'M', notion: 'Désintégration et activité',
-  src: 'Adapté du bac 2025 Métropole, jour 1, exercice 2 « Datation d\'une roche » (Q1 à Q3 : isotopes, équation de désintégration, type de désintégration). La question sur l\'activité est ajoutée pour le contexte martien.',
+  src: 'Adapté du bac 2025 Métropole, jour 1, exercice 2 « Datation d\'une roche » (Q1 à Q3 : isotopes, équation de désintégration, type de désintégration). La question sur l\'activité est ajoutée pour le contexte martien. La question Python (loi de décroissance) met en œuvre la capacité numérique « utiliser un langage de programmation pour rendre compte de la décroissance radioactive » (Éduscol, Programmer en Python, terminale, fiche n° 2).',
   tip: 'Entraînez-vous à écrire des équations de désintégration et à relier l\'activité (en becquerels) à une puissance.',
   vars: [
-    { el: 'plutonium 238', par: [238, 94, 'Pu'], kid: [[234, 92, 'U'], [234, 90, 'Th'], [238, 93, 'Np'], [238, 95, 'Am']], ki: 0, iso: 239, E: 5.59, P: 2000, tab: '_{90}Th, _{91}Pa, _{92}U, _{93}Np, _{94}Pu, _{95}Am',
+    { el: 'plutonium 238', par: [238, 94, 'Pu'], kid: [[234, 92, 'U'], [234, 90, 'Th'], [238, 93, 'Np'], [238, 95, 'Am']], ki: 0, iso: 239, E: 5.59, P: 2000, t12: 87.7, tu: 'années', dur: 20, py: 'plutonium 238', tab: '_{90}Th, _{91}Pa, _{92}U, _{93}Np, _{94}Pu, _{95}Am',
       ctx: 'Le générateur thermoélectrique de la base Kepler fonctionne comme celui du rover Perseverance : la désintégration α du plutonium 238 chauffe des thermocouples qui produisent de l\'électricité.' },
-    { el: 'américium 241', par: [241, 95, 'Am'], kid: [[241, 96, 'Cm'], [237, 93, 'Np'], [237, 91, 'Pa'], [241, 94, 'Pu']], ki: 1, iso: 243, E: 5.64, P: 600, tab: '_{91}Pa, _{92}U, _{93}Np, _{94}Pu, _{95}Am, _{96}Cm',
+    { el: 'américium 241', par: [241, 95, 'Am'], kid: [[241, 96, 'Cm'], [237, 93, 'Np'], [237, 91, 'Pa'], [241, 94, 'Pu']], ki: 1, iso: 243, E: 5.64, P: 600, t12: 432.2, tu: 'années', dur: 20, py: 'américium 241', tab: '_{91}Pa, _{92}U, _{93}Np, _{94}Pu, _{95}Am, _{96}Cm',
       ctx: 'Le générateur de secours de la base Kepler utilise de l\'américium 241, comme ceux que l\'Agence spatiale européenne développe pour ses futures missions : sa désintégration α chauffe des thermocouples.' },
-    { el: 'polonium 210', par: [210, 84, 'Po'], kid: [[210, 85, 'At'], [206, 82, 'Pb'], [206, 80, 'Hg'], [210, 83, 'Bi']], ki: 1, iso: 209, E: 5.41, P: 900, tab: '_{80}Hg, _{81}Tl, _{82}Pb, _{83}Bi, _{84}Po, _{85}At',
+    { el: 'polonium 210', par: [210, 84, 'Po'], kid: [[210, 85, 'At'], [206, 82, 'Pb'], [206, 80, 'Hg'], [210, 83, 'Bi']], ki: 1, iso: 209, E: 5.41, P: 900, t12: 138.4, tu: 'jours', dur: 60, py: 'polonium 210', tab: '_{80}Hg, _{81}Tl, _{82}Pb, _{83}Bi, _{84}Po, _{85}At',
       ctx: 'Le réchauffeur du rover de la base Kepler utilise du polonium 210, comme les rovers lunaires Lunokhod : sa désintégration α maintient l\'électronique au chaud pendant la nuit martienne.' }
   ],
   make(p) {
@@ -96,17 +96,24 @@ PZ.push({ id: '1A', mod: 0, dev: 'Contrôleur du générateur', title: 'Signatur
       unit: 'Bq', ans: A, tol: 0.02,
       errs: [{ v: p.P / (p.E * 1.60e-19), m: T`L'énergie est en mégaélectronvolts : 1 MeV = 10^{6} eV.` }, { v: p.P / (p.E * 1e6), m: T`Convertissez l'énergie en joules : 1 eV = 1,60 × 10^{−19} J.` }, { v: p.P * Ej, m: T`L'activité est un nombre de désintégrations par seconde : *A* = \frac{*P*}{*E*}, pas *P* × *E*.` }],
       okmsg: T`*A* = \frac{*P*}{*E*} = ${Q(A, 3, 'Bq')} : plus d'un million de milliards de désintégrations par seconde.` };
+    const prog = PY(['import numpy as np', 't12 = ' + pyn(p.t12) + '   # demi-vie (' + p.tu + ')', 'P0 = ' + pyn(p.P) + '   # puissance aujourd\'hui (W)', 'lam = np.log(2) / t12', 't = ' + pyn(p.dur) + '   # durée de la mission (' + p.tu + ')', '???', 'print(P)']);
+    const pyq = { kind: 'qcm', ask: T`Le contrôleur prévoit la puissance du générateur en fin de mission avec le programme ci-dessous. La puissance est proportionnelle à l'activité, qui suit la loi de décroissance radioactive. Quelle instruction faut-il écrire à la ligne 6 ?` + prog,
+      opts: PYOPT(['P = P0 * np.exp(-lam * t)', 'P = P0 * np.exp(lam * t)', 'P = P0 - lam * t', 'P = P0 * np.exp(-t / lam)'], 0,
+        [null, 'Avec ce signe, la puissance augmenterait au cours du temps : la loi de décroissance s\'écrit avec l\'exponentielle de −λ*t*.', 'La décroissance n\'est pas linéaire : à chaque demi-vie, la puissance est divisée par 2, ce qui correspond à une exponentielle.', 'λ est l\'inverse d\'une durée : l\'exposant s\'écrit −λ*t*, et non −\\frac{*t*}{λ}.']),
+      why: T`L'activité suit la loi de décroissance *A*(*t*) = *A*_{0} e^{−λ*t*}, avec λ = \frac{ln 2}{*t*_{1/2}}. Comme *P* = *A* × *E*, la puissance suit la même loi : *P*(*t*) = *P*_{0} e^{−λ*t*}.`,
+      okmsg: T`*P*(*t*) = *P*_{0} e^{−λ*t*} : la puissance décroît comme l'activité.` };
     return {
       story: T`${p.ctx} Pendant la tempête, son contrôleur s'est réinitialisé. Pour redémarrer, il exige qu'on lui confirme l'identité de la source et son activité.`,
       data: [T`Extrait de la classification : ${p.tab}.`, T`1 eV = 1,60 × 10^{−19} J. Un becquerel (Bq) correspond à une désintégration par seconde.`],
-      steps: [isoQ, slots, actQ],
+      steps: [isoQ, slots, actQ, pyq],
       guide: [
         { kind: 'qcm', help: T`Une particule α est éjectée par le noyau père.`, ask: T`Qu'est-ce qu'une particule α ?`, opts: OPT(['Un noyau d\'hélium \\nuc{4}{2}{He}', 'Un électron \\nuc{0}{−1}{e}', 'Un neutron \\nuc{1}{0}{n}', 'Un photon'], 0) },
         { kind: 'num', help: T`Le nombre de masse *A* se conserve : ${p.par[0]} = *A*_{fils} + 4.`, ask: T`Quel est le nombre de masse *A* du noyau fils ?`, unit: '', ans: kid[0], tolAbs: 0.4 },
         { kind: 'num', help: T`Le nombre de charge *Z* se conserve : ${ZZ} = *Z*_{fils} + 2.`, ask: T`Quel est le numéro atomique *Z* du noyau fils ?`, unit: '', ans: kid[1], tolAbs: 0.4 },
         { kind: 'qcm', help: T`Le symbole se lit dans la classification à partir de *Z*.`, ask: T`Quel est donc le noyau fils ?`, opts: p.kid.map((a, i) => ({ t: T`${N(a)}`, ok: i === p.ki })) },
         { kind: 'num', help: T`*E* = ${fx(p.E, 2)} MeV = ${fx(p.E, 2)} × 10^{6} eV, et 1 eV = 1,60 × 10^{−19} J.`, ask: T`Convertissez l'énergie d'une désintégration en joules.`, unit: 'J', ans: Ej, tol: 0.02 },
-        { kind: 'num', help: T`Chaque seconde, la source fournit *P* joules. Chaque désintégration en apporte *E*. Le nombre de désintégrations par seconde vaut donc \frac{*P*}{*E*}.`, ask: T`Calculez l'activité *A* = \frac{*P*}{*E*}.`, unit: 'Bq', ans: A, tol: 0.02 }
+        { kind: 'num', help: T`Chaque seconde, la source fournit *P* joules. Chaque désintégration en apporte *E*. Le nombre de désintégrations par seconde vaut donc \frac{*P*}{*E*}.`, ask: T`Calculez l'activité *A* = \frac{*P*}{*E*}.`, unit: 'Bq', ans: A, tol: 0.02 },
+        Object.assign({ help: T`Le nombre de noyaux, donc l'activité et la puissance *P* = *A* × *E*, est divisé par 2 à chaque demi-vie : c'est une exponentielle décroissante, de constante λ = \frac{ln 2}{*t*_{1/2}}.` }, pyq)
       ],
       hints: [T`Isotopes : même élément, donc même *Z*. Dans une désintégration, *A* et *Z* se conservent. Activité : nombre de désintégrations par seconde.`,
         T`Pour l'activité : convertissez *E* en joules (×10^{6} puis ×1,60 × 10^{−19}), puis *A* = \frac{*P*}{*E*}.`],
@@ -1136,7 +1143,7 @@ PZ.push({ id: '6A', mod: 5, dev: 'Ordinateur de vol', title: 'Profil d\'ascensio
   } });
 
 PZ.push({ id: '6B', mod: 5, dev: 'Lanceur de balises', title: 'Tir de la balise', icon: 'parab', th: 'MV', notion: 'Mouvement dans un champ de pesanteur',
-  src: 'Adapté du bac 2024 Centres étrangers 1, jour 1, exercice 3 « L\'homme-canon » (partie 2 : équations horaires du mouvement dans le champ de pesanteur, puis portée du tir).',
+  src: 'Adapté du bac 2024 Centres étrangers 1, jour 1, exercice 3 « L\'homme-canon » (partie 2 : équations horaires du mouvement dans le champ de pesanteur, puis portée du tir). La question Python met en œuvre la capacité numérique du programme « représenter, à l\'aide d\'un langage de programmation, des vecteurs accélération d\'un point lors d\'un mouvement ».',
   tip: 'Rétablissez les équations horaires et l\'expression de la portée d\'un projectile à partir de la deuxième loi de Newton.',
   vars: [{ al: 45, d: 150 }, { al: 30, d: 120 }, { al: 60, d: 200 }],
   make(p) {
@@ -1153,6 +1160,13 @@ PZ.push({ id: '6B', mod: 5, dev: 'Lanceur de balises', title: 'Tir de la balise'
       '*x*(*t*) = −½ *g* *t*^{2} + *v*_{0} cos α × *t* et *y*(*t*) = *v*_{0} sin α × *t*'], 0);
     const por = OPT(['*d* = \\frac{*v*_{0}^{2} sin(2α)}{*g*}', '*d* = \\frac{*v*_{0}^{2} sin α}{*g*}', '*d* = \\frac{*v*_{0} sin(2α)}{*g*}', '*d* = \\frac{2 *v*_{0}^{2} sin(2α)}{*g*}'], 0);
     const repere = T`Repère : origine au lanceur, axe (*Ox*) horizontal vers le repère, axe (*Oy*) vertical vers le haut.`;
+    /* tir d'essai filmé : v0 = 30 m/s à 45°, images toutes les 0,5 s ; vy diminue de g × dt = 1,855 m/s par image */
+    const prog = PY(['import matplotlib.pyplot as plt', 'dt = 0.5   # durée entre deux images (s)', 'x = [0.0, 10.61, 21.21, 31.82]   # m', 'y = [0.0, 10.14, 19.36, 27.64]   # m', 'vx = [21.21, 21.21, 21.21, 21.21]   # m/s', 'vy = [21.21, 19.36, 17.50, 15.65]   # m/s', 'ax, ay = [], []', 'for i in range(len(vx) - 1):', '    ax.append((vx[i+1] - vx[i]) / dt)', '    ???', 'plt.quiver(x[:-1], y[:-1], ax, ay)', 'plt.show()']);
+    const pyq = { kind: 'qcm', ask: T`Le lanceur a filmé un tir d'essai. Pour vérifier le modèle, son logiciel trace les vecteurs accélération de la balise avec le programme ci-dessous. Quelle instruction faut-il écrire à la ligne 10 ?` + prog,
+      opts: PYOPT(['ay.append((vy[i+1] - vy[i]) / dt)', 'ay.append((vy[i+1] - vy[i]) * dt)', 'ay.append((y[i+1] - y[i]) / dt)', 'ay.append(vy[i] / dt)'], 0,
+        [null, 'On divise la variation de vitesse par la durée : *a* = \\frac{Δ*v*}{Δ*t*}, et non Δ*v* × Δ*t*.', 'Ce calcul donne une vitesse (variation de position divisée par la durée), pas une accélération : il faut la variation de *v*_{y}.', 'L\'accélération dépend de la variation de la vitesse entre deux images, pas de la vitesse elle-même.']),
+      why: T`La coordonnée *a*_{y} est la dérivée de *v*_{y} par rapport au temps : on l'approche par \frac{*v*_{y}(*t* + Δ*t*) − *v*_{y}(*t*)}{Δ*t*}. Ici, on trouve environ −3,71 m·s^{−2} à chaque image, et *a*_{x} = 0 : l'accélération est égale au champ de pesanteur martien.`,
+      okmsg: T`Taux de variation de *v*_{y} entre deux images : les vecteurs accélération tracés sont verticaux, vers le bas, de valeur *g*.` };
     return {
       story: T`Avant le décollage, il faut baliser la zone de retombée des débris. Un lanceur pneumatique tire une balise lumineuse vers un repère situé à *d* = ${p.d} m, sur un terrain horizontal, avec un angle de tir α = ${p.al}° au-dessus de l'horizontale. L'atmosphère martienne est si ténue que les frottements sont négligeables. Il reste trois balises.`,
       data: [T`Intensité de la pesanteur sur Mars : *g* = 3,71 m·s^{−2}.`, T`La balise est lancée depuis le sol, à l'origine du repère. 2 sin α cos α = sin(2α).`],
@@ -1161,6 +1175,7 @@ PZ.push({ id: '6B', mod: 5, dev: 'Lanceur de balises', title: 'Tir de la balise'
         { kind: 'qcm', ask: T`${repere} La seule force est le poids. Quelles sont les équations horaires de la balise ?`, opts: hor,
           why: T`D'après la deuxième loi de Newton, l'accélération est égale au champ de pesanteur : *a*_{x} = 0 et *a*_{y} = −*g*. Avec *v*_{0x} = *v*_{0} cos α et *v*_{0y} = *v*_{0} sin α, deux primitives successives donnent *x*(*t*) et *y*(*t*).`,
           okmsg: T`Mouvement uniforme à l'horizontale, uniformément accéléré (vers le bas) à la verticale.` },
+        pyq,
         { kind: 'qcm', ask: T`La balise retombe au sol (*y* = 0) à l'instant *t* = \frac{2 *v*_{0} sin α}{*g*}. Quelle est l'expression de la portée *d* ?`, opts: por,
           why: T`On remplace *t* dans *x*(*t*) : *d* = *v*_{0} cos α × \frac{2 *v*_{0} sin α}{*g*} = \frac{*v*_{0}^{2} × 2 sin α cos α}{*g*}, et 2 sin α cos α = sin(2α).`,
           okmsg: T`*d* = \frac{*v*_{0}^{2} sin(2α)}{*g*}.` },
@@ -1170,12 +1185,12 @@ PZ.push({ id: '6B', mod: 5, dev: 'Lanceur de balises', title: 'Tir de la balise'
       guide: [
         { kind: 'qcm', help: T`Les frottements sont négligeables : seul le poids s'exerce. Deuxième loi de Newton : *m* *a* = *m* *g*.`, ask: T`Que peut-on dire de l'accélération de la balise pendant son vol ?`,
           opts: OPT(['Elle est verticale, vers le bas, de valeur *g* = 3,71 m·s^{−2}', 'Elle est nulle, car plus rien ne pousse la balise', 'Elle a la direction de la vitesse initiale', 'Elle diminue au cours du vol'], 0) },
+        Object.assign({ help: T`Une accélération est une variation de vitesse divisée par la durée de cette variation, comme une vitesse est une variation de position divisée par une durée.` }, pyq),
         { kind: 'qcm', help: T`Le vecteur vitesse initiale est incliné de α au-dessus de l'horizontale : le côté adjacent à l'angle α est horizontal.`, ask: T`Quelles sont les coordonnées de la vitesse initiale ?`,
           opts: OPT(['*v*_{0x} = *v*_{0} cos α et *v*_{0y} = *v*_{0} sin α', '*v*_{0x} = *v*_{0} sin α et *v*_{0y} = *v*_{0} cos α', '*v*_{0x} = *v*_{0} et *v*_{0y} = 0', '*v*_{0x} = 0 et *v*_{0y} = *v*_{0}'], 0) },
         { kind: 'qcm', help: T`*a*_{x} = 0 et *a*_{y} = −*g* : on cherche deux primitives successives, avec la balise partant de l'origine.`, ask: T`${repere} Quelles sont les équations horaires de la balise ?`, opts: hor },
         { kind: 'qcm', help: T`*y* = 0 donne *t* = \frac{2 *v*_{0} sin α}{*g*}. Remplacez *t* dans *x*(*t*), puis utilisez 2 sin α cos α = sin(2α).`, ask: T`Quelle est l'expression de la portée *d* ?`, opts: por },
-        { kind: 'num', help: T`2α = ${2 * p.al}°. Vérifiez que la calculatrice est réglée en degrés.`, ask: T`Calculez sin(2α).`, unit: '', ans: s2, tolAbs: 0.005 },
-        { kind: 'num', help: T`D'après l'expression de la portée : *v*_{0}^{2} = \frac{*g* *d*}{sin(2α)} = \frac{3,71 × ${p.d}}{${n(s2, 3)}}.`, ask: T`Calculez *v*_{0}^{2}.`, unit: 'm^{2}·s^{−2}', ans: v2, tol: 0.015 },
+        { kind: 'num', help: T`D'après l'expression de la portée : *v*_{0}^{2} = \frac{*g* *d*}{sin(2α)}, avec 2α = ${2 * p.al}° (calculatrice réglée en degrés) : sin(2α) = ${n(s2, 3)}.`, ask: T`Calculez *v*_{0}^{2}.`, unit: 'm^{2}·s^{−2}', ans: v2, tol: 0.015 },
         { kind: 'num', help: T`*v*_{0} = \sqrt{${n(v2, 3)}}. Le lanceur tire avec la valeur que vous donnez : regardez où retombe la balise.`, ask: T`Calculez *v*_{0}, puis tirez.`, unit: 'm·s^{−1}', ans, tol: 0.015, shoot: true, submit: 'Tirer la balise' }
       ],
       hints: [
