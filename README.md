@@ -113,6 +113,13 @@ Notez votre nom en face d'une tâche avant de la commencer, pour éviter de trav
 | Essai sur tablettes, téléphones et réseau du lycée (version fichier unique dans Moodle) | aucun, sauf correction | |
 | Fiche de séance imprimable pour l'enseignant (déroulé, rôles, consignes) | `js/ui.js` (espace enseignant) ou un document à part | Hauke et Claude |
 | Essai avec une classe et retours d'élèves | | |
+| **Proposition à valider : guidage ciblé.** Aujourd'hui, une question ratée renvoie à toute la version guidée puis au début de la panne, même pour les questions déjà réussies. Idée : ne guider que la question ratée, puis continuer à la question suivante. Détail complet, découpage et scénarios de test : [`docs/guidage-cible.md`](docs/guidage-cible.md) | voir les tâches A à F ci-dessous | |
+| Guidage ciblé, tâche A : moteur (les pannes sans `q` gardent le comportement actuel) | `js/ui.js` | |
+| Guidage ciblé, tâche B : tests du rattachement des étapes guidées | `tests/verifier.js` | |
+| Guidage ciblé, tâche C : étiqueter les étapes guidées des modules 1 et 2 | `js/puzzles.js` (1A à 2E) | |
+| Guidage ciblé, tâche D : étiqueter les étapes guidées des modules 3 et 4 | `js/puzzles.js` (3A à 4E) | |
+| Guidage ciblé, tâche E : étiqueter les étapes guidées des modules 5 et 6 | `js/puzzles.js` (5A à 6E) | |
+| Guidage ciblé, tâche F : rendre `q` obligatoire et retirer l'ancien comportement (après A, C, D, E) | `tests/verifier.js`, `js/ui.js` | |
 
 On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des équipes dépend de leur liste, et les anciens codes ne seraient plus lisibles.
 
