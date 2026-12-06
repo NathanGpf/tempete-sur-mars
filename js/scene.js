@@ -251,7 +251,7 @@ const Scene = (() => {
   }
   /* ---------- décollage : pas de tir, traversée de l'atmosphère, orbite et amarrage au Galilée ----------
      Temps (s) : allumage 0, décollage T_LIFT, montée à partir de A_START, orbite à partir de O_START, fin END. */
-  const T_LIFT = 1.6, A_START = 5.0, A_FADE = 0.9, O_START = 19.0, END = 31.5, DOCK_K = 0.8, DOCK_T = O_START + DOCK_K * (END - 1 - O_START);
+  const T_LIFT = 1.6, A_START = 5.0, A_FADE = 0.5, O_START = 19.0, END = 31.5, DOCK_K = 0.8, DOCK_T = O_START + DOCK_K * (END - 1 - O_START);
   const sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
   const rgb = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (a == null ? 1 : a) + ')';
@@ -1158,6 +1158,7 @@ const Scene = (() => {
       if (L.time < A_START && typeof Space3D !== 'undefined') Space3D.prepare();
       if (L.time > 0.4 && L.time < A_START && smoke.length < 260) for (let i = 0; i < 4; i++) smoke.push({ x: 1430 + (Math.random() - 0.5) * 40, y: 556, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 30, r: 10 + Math.random() * 18, a: 0.75 });
       if (!L.docked && L.time >= DOCK_T) { L.docked = true; Sound.dock(); }
+      if (!L.boom && L.time >= A_START + 3.5 && L.time < A_START + 4.5) { L.boom = true; if (Sound.boom) Sound.boom(); }
       if (!L.done && L.time >= END) { L.done = true; const cb = L.cb; setTimeout(cb, reduce ? 400 : 0); }
     }
     for (const s of smoke) { s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 1 - 0.6 * dt; s.r += 26 * dt; s.a -= 0.11 * dt; }
@@ -1338,6 +1339,8 @@ const Sound = (() => {
       } catch (e) { /* son indisponible */ }
     },
     dock() { tone([98, 73], 0.16, 'square'); },
+    /* bang du passage du mur du son : deux coups sourds rapprochés (onde en N) */
+    boom() { if (!on || !ac) return; const t0 = ac.currentTime, len = ac.sampleRate * 0.9, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < len; i++) { const t = i / ac.sampleRate; b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 7 * (Math.exp(-t * 9) + 0.8 * (t > 0.12 ? Math.exp(-(t - 0.12) * 9) : 0)); } const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = 0.32; s.connect(g); g.connect(ac.destination); s.start(t0); },
     thunder() { if (!on || !ac) return; const t0 = ac.currentTime, len = ac.sampleRate * 1.6, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < len; i++) { b = 0.995 * b + 0.005 * (Math.random() * 2 - 1); d[i] = b * 9 * Math.exp(-i / len * 3); } const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = 0.25; s.connect(g); g.connect(ac.destination); s.start(t0); },
     get on() { return on; }
   };

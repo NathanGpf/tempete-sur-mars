@@ -4,7 +4,7 @@
    Appelé par scene.js pendant le décollage. Sans WebGL, scene.js garde sa version 2D.
 
    Unités : kilomètres. Mars est une sphère de rayon 3 390 km centrée en (0, −R, 0) ;
-   la base est à l'origine, dans Meridiani Planum. Repère au niveau de la base :
+   la base est à l'origine, au sud de Valles Marineris. Repère au niveau de la base :
    x vers l'est, y vers le haut, z vers le sud. Tout est dessiné relativement à la caméra.
 
    Une image se fait en trois passes :
@@ -18,10 +18,11 @@
    =================================================================== */
 const Space3D = (() => {
   const R = 3390, KM = 0.001, D2R = Math.PI / 180;
-  const SUN_DIR = norm([-0.35, 0.75, 0.56]);
-  /* la base : Meridiani Planum (1,95° S ; 5,53° O), près du site d'atterrissage d'Opportunity */
-  const LAT0 = -1.95 * D2R, LON0 = -5.53 * D2R;
-  const REG = [-40.361, 43.414, 21.108, -20.398];   /* zone détaillée de la carte : longitudes, latitudes (degrés) */
+  const SUN_DIR = norm([0.6, 0.37, 0.72]);   /* Soleil à l'est-sud-est : il éclaire de face le front de la tempête, tourné vers la base */
+  /* la base : sur le plateau au sud de Valles Marineris (22° S ; 58° O) ; depuis l'orbite, le canyon
+     apparaît au nord-ouest, comme sur les photos de la sonde Viking */
+  const LAT0 = -22 * D2R, LON0 = -58 * D2R;
+  const REG = [-100.0195, -4.043, 10.0195, -37.969];   /* zone détaillée de la carte : longitudes, latitudes (degrés) */
   const STORM_C = [-420, 60];                        /* centre de la tempête, en km (est, sud) depuis la base */
   const IMG = { map: 'img/mars-carte.webp', reg: 'img/mars-region.webp', mw: 'img/voie-lactee.webp' };
   let cv = null, gl = null, failed = false, P = {}, MESH = {}, TEX = {}, quadBuf = null, partBuf = null, ext = {};
@@ -76,6 +77,46 @@ const Space3D = (() => {
 
   const VS_QUAD = `attribute vec2 aQ; varying vec2 vQ; void main(){ vQ=aQ; gl_Position=vec4(aQ,0.,1.); }`;
 
+  /* la tempête : distance au front et hauteur du sommet, communes au shader du monde et à la passe de la carte */
+  const STORM_GLSL = `
+    /* distance (km) au front de la tempête, positive à l'intérieur */
+    float stormDist(vec2 s){
+      vec2 q=s-SC; float r=length(q);
+      float a=1.7*exp(-r/240.), c=cos(a), sn=sin(a);
+      vec2 w=vec2(c*q.x-sn*q.y, sn*q.x+c*q.y);
+      float e=(nz(w/1100.+vec2(.31,.17)).a-.5)*240.+(nz(w/190.+vec2(.6,.2)).r-.5)*45.
+             +(nz(w/38.+vec2(.2,.7)).g-.5)*22.+(nz(w/11.+vec2(.5,.1)).b-.5)*6.;
+      return uStormR+e-r;
+    }
+    float cover(vec2 s){ return smoothstep(-8.,40.,stormDist(s)); }
+    /* hauteur du sommet de la tempête (km), d'après la distance dd au front (positive à l'intérieur) :
+       un bourrelet de gros rouleaux le long du front, puis une masse plus basse ; les rouleaux bouillonnent */
+    float stormH(vec2 s, float dd){
+      float edge=smoothstep(-10.,30.,dd);
+      float ridge=exp(-pow((dd-45.)/40.,2.));
+      float d0=texture2D(uDome,s/900.+.37).b;
+      float r1=texture2D(uDome,s/320.+vec2(uTime*.0016,uTime*.0006)).r;
+      float r2=texture2D(uDome,s/290.+vec2(-uTime*.0011,uTime*.0014)+.41).r;
+      float r3=nz(s/700.+vec2(uTime*.0004,-uTime*.0003)).r*.6+nz(s/260.+vec2(-uTime*.0008,0.)).g*.4;
+      float d2=texture2D(uDome,s/110.+vec2(-uTime*.0024,uTime*.0016)).g;
+      float rr=max(r1,r2);
+      /* le front : un mur de gros rouleaux jusqu'à 30 km d'altitude (les tempêtes martiennes montent à 40 km et plus) */
+      return edge*(4.+3.*d0+ridge*(17.*rr*rr+4.*d0)+(1.-ridge)*(5.*r3+2.*d2));
+    }
+    vec2 storm(vec2 s){ float dd=stormDist(s); return vec2(smoothstep(-8.,40.,dd),stormH(s,dd)); }`;
+  /* passe de la carte de la tempête : couverture, hauteur (km / 20), distance au front ((km + 400) / 800) */
+  const FS_SMAP = `precision highp float;
+    varying vec2 vQ;
+    uniform vec2 uSMapC; uniform float uSMapR, uTime, uStormR;
+    uniform sampler2D uNoise, uDome;
+    const vec2 SC=vec2(${STORM_C[0]}.,${STORM_C[1]}.);
+    vec4 nz(vec2 p){ return texture2D(uNoise,p); }
+    ${STORM_GLSL}
+    void main(){
+      vec2 s=uSMapC+vQ*uSMapR; float dd=stormDist(s);
+      gl_FragColor=vec4(smoothstep(-8.,40.,dd),clamp(stormH(s,dd)/40.,0.,1.),clamp(dd/800.+.5,0.,1.),1.);
+    }`;
+
   /* passe 1 : Mars, tempête, nuages de glace, atmosphère. Sortie : couleur et transparence du ciel (pour les étoiles) */
   const FS_WORLD = `precision highp float;
     varying vec2 vQ;
@@ -86,8 +127,9 @@ const Space3D = (() => {
     uniform vec4 uRegB;
     uniform vec4 uFl[8];
     uniform float uFk[8];
-    uniform sampler2D uMap, uReg, uNoise, uDome;
-    const float PI=3.14159265, HS=11., HTOP=16., HICE=26.;
+    uniform sampler2D uMap, uReg, uNoise, uDome, uSMap;
+    uniform vec2 uSMapC; uniform float uSMapR;
+    const float PI=3.14159265, HS=11., HTOP=32., HICE=36.;
     const vec3 SCAT=vec3(.60,.33,.18), SUN=vec3(2.3,2.15,1.95);
     const vec2 SC=vec2(${STORM_C[0]}.,${STORM_C[1]}.);
     ${NOISE}
@@ -101,29 +143,22 @@ const Space3D = (() => {
       return t1>0.;
     }
     /* la tempête : couverture (0 à 1) et hauteur du sommet (km), en coordonnées locales s = (est, sud) */
-    /* distance (km) au front de la tempête, positive à l'intérieur */
-    float stormDist(vec2 s){
-      vec2 q=s-SC; float r=length(q);
-      float a=1.7*exp(-r/240.), c=cos(a), sn=sin(a);
-      vec2 w=vec2(c*q.x-sn*q.y, sn*q.x+c*q.y);
-      float e=(nz(w/1100.+vec2(.31,.17)).a-.5)*240.+(nz(w/190.+vec2(.6,.2)).r-.5)*45.
-             +(nz(w/38.+vec2(.2,.7)).g-.5)*22.+(nz(w/11.+vec2(.5,.1)).b-.5)*6.;
-      return uStormR+e-r;
-    }
-    float cover(vec2 s){ return smoothstep(-8.,40.,stormDist(s)); }
-    /* hauteur du sommet de la tempête (km) : grandes boursouflures qui roulent lentement */
-    float stormH(vec2 s, float cv){
-      float d1=texture2D(uDome,s/300.+vec2(uTime*.0005,uTime*.0002)).r;
-      float d2=texture2D(uDome,s/110.+vec2(-uTime*.001,uTime*.0007)).g;
-      float d0=texture2D(uDome,s/1500.+.37).b;
-      return smoothstep(0.,.75,cv)*(2.5+4.5*d0+5.*d1+2.6*d2);
+    ${STORM_GLSL}
+    /* carte de la tempête (calculée dans une passe à part) : couverture, hauteur du sommet (km), distance au front (km) */
+    vec3 smap(vec2 s){
+      vec2 uv=(s-uSMapC)/(2.*uSMapR)+.5;
+      if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) return vec3(0.,0.,-400.);
+      vec4 t=texture2D(uSMap,uv);
+      return vec3(t.r,t.g*40.,t.b*800.-400.);
     }
     /* relief fin des volutes, seulement pour l'éclairage */
+    /* relief fin des volutes (choux-fleurs), seulement pour l'éclairage : pas de stries vues de biais */
     vec2 bump(vec2 s){
-      float e=.4;
-      vec2 q=s/34.+uTime*.002;
-      float a=texture2D(uDome,q).g, ax=texture2D(uDome,q+vec2(e/34.,0.)).g, az=texture2D(uDome,q+vec2(0.,e/34.)).g;
-      return vec2(a-ax,a-az)*2.2;
+      vec2 q=s/110.+vec2(-uTime*.0024,uTime*.0016), q2=s/38.+vec2(uTime*.004,-uTime*.003);
+      float e=.012;
+      float a=texture2D(uDome,q).g, ax=texture2D(uDome,q+vec2(e,0.)).g, az=texture2D(uDome,q+vec2(0.,e)).g;
+      float b=texture2D(uDome,q2).g, bx=texture2D(uDome,q2+vec2(e,0.)).g, bz=texture2D(uDome,q2+vec2(0.,e)).g;
+      return vec2(a-ax,a-az)*1.25+vec2(b-bx,b-bz)*.35;
     }
     /* éclairs : lueur dans le nuage, large halo, et éclairs rampants (traits fins qui serpentent sur le sommet) */
     float flash(vec2 s){
@@ -150,8 +185,11 @@ const Space3D = (() => {
       return smoothstep(.52,.84,a*.62+b*.38)*smoothstep(.25,.95,wv)*smoothstep(.40,.64,m);
     }
     /* relief fin du sol (bruit à plusieurs échelles, atténué tout seul au loin par les mipmaps) */
-    float det(vec2 s){
-      return (nz(s/95.).g-.5)*.5+(nz(s/21.).b-.5)*.42+(nz(s/4.3).g-.5)*.34+(nz(s/.9).b-.5)*.26+(nz(s/.19).r-.5)*.2+(nz(s/.045).g-.5)*.14;
+    /* relief fin du sol : chaque octave s'efface quand elle devient plus petite que le pixel (pas de stries au loin) */
+    float oct(float sc, float foot){ return clamp(log2(sc/(foot*6.)),0.,1.); }
+    float det(vec2 s, float foot){
+      return (nz(s/95.).g-.5)*.5*oct(95.,foot)+(nz(s/21.).b-.5)*.42*oct(21.,foot)+(nz(s/4.3).g-.5)*.34*oct(4.3,foot)
+            +(nz(s/.9).b-.5)*.26*oct(.9,foot)+(nz(s/.19).r-.5)*.2*oct(.19,foot)+(nz(s/.045).g-.5)*.14*oct(.045,foot);
     }
     vec2 crater(vec2 p){
       vec2 i=floor(p), f=fract(p);
@@ -166,7 +204,7 @@ const Space3D = (() => {
     }
     vec3 haze(vec3 c, float t, float nd){
       float davg=uH<.5?1.:HS/uH*(1.-exp(-uH/HS));
-      float od=davg*t*.011;
+      float od=davg*t*mix(.011,.006,smoothstep(60.,300.,uH));
       vec3 ins=vec3(.44,.29,.18)*SUN*.36*smoothstep(-.2,.35,nd);
       return c*exp(-od)+ins*(1.-exp(-od));
     }
@@ -181,23 +219,23 @@ const Space3D = (() => {
       a=mix(a,ar,wr);
       a=pow(a,vec3(2.2)); float l=dot(a,vec3(.3,.55,.15)); a=mix(vec3(l),a,1.05)*.92;
       vec2 s=n.xz*uR;
-      float dd=det(s), off=clamp(foot*3.,.03,30.);
-      float rel=1.+(dd-det(s+uLs*off))*2.6;
+      float dd=det(s,foot), off=clamp(foot*3.,.03,30.);
+      float rel=1.+(dd-det(s+uLs*off,foot))*2.6;
       vec2 k2=crater(s/1.2+3.7)*clamp(log2(1.2/(foot*5.)),0.,1.)*.6;
       a*=(1.+dd*.9)*(1.-k2.y);
       float nd=dot(n,uL);
       float diff=max(nd,0.)*.9+smoothstep(-.12,.15,nd)*.08;
       float relief=clamp(rel*(1.+k2.x*.8),.4,1.9);
       /* ombre portée par le mur de poussière, du côté opposé au Soleil */
-      relief*=1.-.55*smoothstep(.15,.5,cover(s+uLs*9.));
+      relief*=1.-.55*smoothstep(.15,.5,smap(s+uLs*9.).x);
       vec3 c=(a*diff*SUN*relief+a*SCAT*.1*smoothstep(-.2,.3,nd))*.62;
       /* voile de poussière autour de la tempête : le bord n'est jamais net, vu de loin */
-      float veil=smoothstep(-110.,10.,stormDist(s))*.6;
+      float veil=smoothstep(-110.,10.,smap(s).z)*.6;
       return mix(c,vec3(.50,.37,.24)*SUN*(.15+.55*max(nd,0.))*.62,veil);
     }
     /* poussière soulevée près du sol par la tempête (épaisse au pas de tir, elle s'éclaircit en altitude) */
     float dustOD(float t, float mu){
-      float HD=2.6, k=.26*uDust, h0=max(uH,0.); t=min(t,4000.);
+      float HD=2.6, k=.26*uDust, h0=max(uH,0.); t=min(t,60.);   /* même portée au-dessus et au-dessous de l'horizon : pas de cassure */
       if(abs(mu)<.02) return k*exp(-h0/HD)*t;
       float h1=max(h0+mu*t,0.);
       return k*HD/mu*(exp(-h0/HD)-exp(-h1/HD));
@@ -206,7 +244,7 @@ const Space3D = (() => {
       float ha, path; vec3 upA;
       if(b>=0.){ ha=uH; path=HS/(max(dot(d,normalize(o)),0.)+.04); upA=normalize(o); }
       else { ha=sqrt(max(dot(o,o)-b*b,0.))-uR; path=HS/.04; upA=normalize(o-b*d); }
-      float dens=exp(-max(ha,0.)/HS), od=dens*path*.12;
+      float dens=exp(-max(ha,0.)/HS), od=dens*path*mix(.12,.045,step(b,0.)*smoothstep(60.,300.,uH));
       float sl=smoothstep(-.18,.25,dot(upA,uL));
       vec3 s=(SCAT*1.25+vec3(.16,.30,.55)*pow(max(cosT,0.),10.)*1.4)*(1.-exp(-od))*sl*SUN*.62;
       /* couches de brume détachées au-dessus du limbe, vues depuis l'orbite */
@@ -227,75 +265,72 @@ const Space3D = (() => {
       if(b<0.){ float hc=sqrt(max(dot(o,o)-b*b,0.))-uR, w=uPix*max(-b,.5)*1.1; cov=1.-smoothstep(-w,w,hc); }
       if(cov>.002){
         float t=tg>0.?tg:-b; vec3 n=normalize(o+t*d);
-        col=mix(col,haze(ground(n,t),t,dot(n,uL)),cov); vis*=1.-cov; tSurf=t;
+        /* près de l'horizon, le sol se fond dans la couleur du ciel : pas de ligne nette */
+        vec3 gc=haze(ground(n,t),t,dot(n,uL)); gc=mix(gc,sk.rgb,smoothstep(.45,1.,t/sqrt(cc))*.85);
+        col=mix(col,gc,cov); vis*=1.-cov; tSurf=t;
       }
-      /* la tempête : sommet en relief, cherché pas à pas le long du rayon */
+      /* la tempête : poussière en volume, lue dans la carte (couverture, hauteur du sommet) recalculée à chaque image ;
+         éclairage avec ombres internes (deux échantillons vers le Soleil) et éclairs qui illuminent la masse */
       float t0, t1;
-      if(shell(o,d,HTOP,t0,t1)){
-        float tA=uH>HTOP?t0:0., tB=tg>0.?min(t1,tg):t1;
-        tB=min(tB,tA+900.);
-        vec3 pA=o+d*tA, pB=o+d*tB, pM=o+d*(.5*(tA+tB));
-        float dmin=min(min(length(normalize(pA).xz*uR-SC),length(normalize(pB).xz*uR-SC)),length(normalize(pM).xz*uR-SC));
-        float wv=1.-smoothstep(22.,40.,uH);
-        if(tB>tA&&dmin<uStormR+200.&&wv>0.){
-          /* près du sol : densité de poussière accumulée le long du rayon (bords doux, éclairs dans la masse) */
-          float t2=min(tB,tA+420.), T=1.; vec3 acc=vec3(0.);
-          float jit=hs(vec3(gl_FragCoord.xy,uTime));
-          for(int i=0;i<22;i++){
-            float k0=(float(i)+jit)/22., k1=(float(i)+1.+jit)/22.;
-            float ta=tA+(t2-tA)*k0*k0, tb=tA+(t2-tA)*k1*k1, ds=tb-ta;
-            vec3 p=o+d*(.5*(ta+tb)); float lp=length(p); vec2 s=(p/lp).xz*uR; float h=lp-uR;
-            float c=cover(s);
-            if(c>.01){
-              float H=stormH(s,c), den=c*smoothstep(H+.8,H-2.5,h)*.32;
-              if(den>.001){
-                float lit=smoothstep(H-7.,H,h);
-                vec3 cs=vec3(.30,.17,.10)*SUN*(.10+.42*lit*max(uL.y,0.))+vec3(.70,.78,1.)*flash(s)*.5*exp(-max(H-h,0.)/5.);
-                float a=1.-exp(-den*ds);
-                acc+=T*a*cs; T*=1.-a;
-                if(T<.02) break;
+      if(shell(o,d,HTOP+1.,t0,t1)){
+        bool above=uH>HTOP+1.;
+        float tA=above?t0:0., tB=tg>0.?min(t1,tg):t1;
+        tB=min(tB,tA+(above?260.:220.));
+        vec3 pM=o+d*(.5*(tA+tB));
+        if(tB>tA&&length(normalize(pM).xz*uR-uSMapC)<uSMapR*1.45){
+          float T=1., tHit=-1.; vec3 acc=vec3(0.);
+          /* motif de Bayer 4×4 (régulier, fondu par l'agrandissement) plutôt qu'un bruit au hasard : pas de grain */
+          vec2 fc=mod(floor(gl_FragCoord.xy),4.);
+          float jit=(mod(fc.x+fc.y*2.,4.)*4.+mod(fc.y,2.)*2.+mod(floor(fc.x*.5)+floor(fc.y*.5)*2.,4.)*.25)/16.;
+          /* 1. recherche grossière de l'entrée dans la poussière (seulement vue d'au-dessus ;
+             dans la couche, la marche fine part de la caméra avec des pas qui s'allongent) */
+          float tE=above?-1.:tA, tPrev=tA;
+          for(int i=0;i<26;i++){
+            if(!above) break;
+            float k=(float(i)+jit)/26., t=mix(tA,tB,k*k);
+            vec3 p=o+d*t; float lp=length(p); vec3 m=smap((p/lp).xz*uR);
+            if(m.x>.01&&lp-uR<m.y+1.2){ tE=tPrev; break; }
+            tPrev=t;
+          }
+          /* 2. marche fine à partir de l'entrée : la surface visible et l'intérieur proche */
+          if(tE>=0.){
+            float fp=max(tE*uPix,.05), ds=above?clamp(fp*2.5,.35,2.2):.4, gr=above?.06:.62;
+            /* éclairs : calculés une fois, au point d'entrée (ils éclairent la masse depuis l'intérieur) */
+            vec3 pe=o+d*tE; float flE=flash((pe/length(pe)).xz*uR);
+            float t=tE+ds*jit;
+            for(int i=0;i<38;i++){
+              if(t>tB) break;
+              vec3 p=o+d*t; float lp=length(p); vec2 s=(p/lp).xz*uR; float h=lp-uR;
+              vec3 m=smap(s);
+              if(m.x>.01&&h<m.y+1.2){
+                float den=m.x*smoothstep(m.y+1.2,m.y-1.8,h);
+                /* bords effilochés : un bruit en volume ronge le sommet (effacé quand il devient plus fin que le pixel) */
+                float er=clamp(3./(max(t*uPix,.05)*6.+.001),0.,1.);
+                den*=mix(1.,smoothstep(.0,.55,vn(vec3(s*.3,h*.55)+vec3(uTime*.06,0.,uTime*.04))+(m.y-h)*.22-.25),er);
+                den*=1.1*(above?1.:1.-smoothstep(150.,215.,t));
+                if(den>.002){
+                  vec3 p1=p+uL*2.2, p2=p+uL*7., p3=p+uL*20.;
+                  float l1=length(p1), l2=length(p2), l3=length(p3);
+                  vec3 m1=smap((p1/l1).xz*uR), m2=smap((p2/l2).xz*uR), m3=smap((p3/l3).xz*uR);
+                  float d1=m1.x*smoothstep(m1.y+1.2,m1.y-1.8,l1-uR), d2=m2.x*smoothstep(m2.y+1.2,m2.y-1.8,l2-uR), d3=m3.x*smoothstep(m3.y+1.2,m3.y-1.8,l3-uR);
+                  float Tl=exp(-(d1*2.2+d2*4.8+d3*13.)*1.1);
+                  float amb=mix(.22,1.,smoothstep(m.y-12.,m.y,h));
+                  vec3 alb=vec3(.64,.48,.32)*mix(1.,.8,smoothstep(70.,220.,m.z));
+                  vec3 cs=alb*(SUN*Tl*.8+vec3(.12,.11,.12)*.45*amb+SCAT*.06*amb);
+                  if(flE>.001) cs+=vec3(.86,.9,1.)*flE*.6*exp(-max(m.y-h,0.)/6.);
+                  float a=1.-exp(-den*ds);
+                  acc+=T*a*cs; T*=1.-a;
+                  if(tHit<0.&&T<.6) tHit=t;
+                  if(T<.02) break;
+                }
               }
+              t+=ds*(1.+float(i)*gr);
             }
           }
-          col=mix(col,acc+T*col,wv); vis*=mix(1.,T,wv);
-        }
-        if(tB>tA&&dmin<uStormR+200.&&wv<1.){
-          float t=tA, th=-1., near=1., tn0=0.;
-          for(int i=0;i<44;i++){
-            vec3 p=o+d*t; float lp=length(p); vec2 s=(p/lp).xz*uR;
-            float c=cover(s), dh=lp-uR-(c>.002?stormH(s,c):0.);
-            if(c>.01&&dh<.04){ th=t; break; }
-            /* rayon qui frôle le sommet : on retient de combien, pour des bords flous */
-            if(c>.05){ float k=dh/(.6+t*.01); if(k<near){ near=k; tn0=t; } }
-            t+=max(dh*.55,.04+t*.0015);
-            if(t>tB) break;
-          }
-          if(th<0.&&near<1.){
-            vec3 n=normalize(o+d*tn0); vec2 s=n.xz*uR;
-            float f=(1.-near)*(1.-near)*.85;
-            vec3 dc=vec3(.34,.20,.12)*SUN*(.22+.4*max(dot(n,uL),0.))*.62;
-            f*=(1.-wv)*(1.-smoothstep(40.,150.,uH)); col=mix(col,haze(dc,tn0,dot(n,uL)),f); vis*=1.-f;
-          }
-          if(th>0.){
-            vec3 p=o+d*th; vec3 n=normalize(p); vec2 s=n.xz*uR;
-            float e=.8, c0=cover(s), h0=stormH(s,c0);
-            float hx=stormH(s+vec2(e,0.),cover(s+vec2(e,0.))), hz=stormH(s+vec2(0.,e),cover(s+vec2(0.,e)));
-            vec3 tn0=normalize(vec3(-(hx-h0)/e,0.,-(hz-h0)/e)+n);
-            /* flancs raides du front : lisses et dans l'ombre, sans le grain du sommet (évite les stries) */
-            float steep=smoothstep(.25,.7,1.-dot(tn0,n));
-            vec2 bm=bump(s)*(1.-steep);
-            vec3 tn=normalize(vec3(-(hx-h0)/e+bm.x,0.,-(hz-h0)/e+bm.y)+n);
-            float ld=dot(tn,uL);
-            float hsun=stormH(s+uLs*3.,cover(s+uLs*3.));
-            float sh=smoothstep(-3.,.5,h0-hsun);
-            float dif=clamp(ld,0.,1.)*mix(.5,1.,sh)*.85+.14;
-            float ao=mix(.42,1.,smoothstep(2.,11.,h0));
-            vec3 alb=mix(vec3(.30,.19,.115),vec3(.54,.39,.26),smoothstep(3.,12.,h0))*(.9+.2*mix(nz(s/30.).b,.5,steep))*(.8+.4*nz(s/170.+vec2(uTime*.0005,0.)).a);
-            alb*=mix(.62,1.,smoothstep(.5,5.,length(p)-uR));
-            vec3 sc=(alb*SUN*dif*.66+alb*SCAT*.22)*ao*mix(1.,.62,steep);
-            float fl=flash(s); sc+=vec3(.72,.80,1.)*(fl+fl*fl*.5)*(1.5-.6*clamp(h0/14.,0.,1.));
-            float edge=smoothstep(.0,.55,c0)*(1.-wv);
-            col=mix(col,haze(sc,th,dot(n,uL)),edge); vis*=1.-edge; tSurf=th;
+          if(T<.999){
+            float tt=tHit>0.?tHit:tB; vec3 nn=normalize(o+d*tt);
+            col=haze(acc,tt,dot(nn,uL))*(1.-T)/max(1.-T,.001)+T*col; vis*=T;
+            if(tHit>0.) tSurf=min(tSurf,tHit);
           }
         }
       }
@@ -304,7 +339,7 @@ const Space3D = (() => {
         float tc=uH>HICE?t0:t1;
         if(tc>0.&&tc<tSurf){
           vec3 n=normalize(o+d*tc); vec2 s=n.xz*uR;
-          float dn=ice(s)*(1.-smoothstep(.0,.3,cover(s)));
+          float dn=ice(s)*(1.-smoothstep(.0,.3,smap(s).x));
           if(dn>0.){
             float ld=dot(n,uL);
             vec3 cl=vec3(.84,.88,.97)*SUN*(.22+.5*max(ld,0.))*.5;
@@ -374,7 +409,8 @@ const Space3D = (() => {
   const FS_MESH = `${DERIV}precision highp float;
     varying vec3 vN, vW, vL, vLN; varying vec2 vT;
     uniform vec3 uCol, uEmis, uL, uSun, uAmbUp, uAmbDn, uUpW;
-    uniform float uKind, uSpec, uShin, uHeat, uExp, uTime;
+    uniform float uKind, uSpec, uShin, uHeat, uExp, uTime, uFire;
+    uniform sampler2D uHull;
     ${NOISE}
     /* lignes d'une grille, adoucies selon la taille du pixel */
     float grid(vec2 g, vec2 fw, float wdt){ vec2 f=abs(fract(g)-.5)*2.; vec2 e=fw*2.+1e-4; vec2 l=smoothstep(1.-wdt-e,1.-wdt+e,f); return max(l.x,l.y); }
@@ -403,6 +439,15 @@ const Space3D = (() => {
       } else if(uKind>3.5&&uKind<4.5){     /* feuille dorée froissée */
         float w=vn(vec3(vT*9.,3.))*.6+vn(vec3(vT*31.,5.))*.4;
         col=vec3(.70,.42,.10)*(.45+.95*w); spec=1.6; shin=22.;
+      } else if(uKind>7.5&&uKind<8.5){     /* navette : peinture dessinée une fois dans une toile (panneaux, nom, suie) */
+        vec4 t=texture2D(uHull,vT);
+        col=pow(t.rgb,vec3(2.2))*1.1; spec=.25+.9*t.a; shin=mix(40.,90.,t.a);
+      } else if(uKind>8.5&&uKind<9.5){     /* tuyère : métal bleui et doré par la chaleur */
+        float k=clamp((-14.6-vL.y)/4.,0.,1.);
+        col=mix(vec3(.32,.20,.10),vec3(.10,.11,.14),smoothstep(.05,.45,k));
+        col=mix(col,vec3(.06,.06,.065),smoothstep(.6,1.,k));
+        col*=.85+.3*vn(vec3(atan(vL.z,vL.x)*8.,vL.y*3.,1.));
+        spec=1.3; shin=30.;
       } else if(uKind>6.5&&uKind<7.5){     /* navette : tuiles noires sur le ventre, lignes de panneaux */
         float belly=(1.-smoothstep(-.55,-.15,normalize(vLN).x))*step(vL.y,15.);
         col=mix(col,vec3(.03,.03,.035),belly);
@@ -416,7 +461,14 @@ const Space3D = (() => {
       float s=pow(max(dot(n,h),0.),shin)*spec*smoothstep(0.,.1,nd);
       float fr=pow(1.-max(dot(n,v),0.),5.);
       vec3 c=col*(max(nd,0.)*uSun+amb)+uSun*s*.5+fr*amb*.8;
-      if(uHeat>0.){ float k=smoothstep(18.5,23.,vL.y); c+=vec3(1.,.34,.08)*uHeat*k*k*(1.3+.9*vn(vec3(vL*1.6+vec3(0.,uTime*6.,0.)))); }
+      /* échauffement : le nez rougit puis blanchit, la chaleur gagne la coque vers l'arrière */
+      if(uHeat>0.){
+        float k=smoothstep(13.,23.,vL.y), fl=.8+.4*vn(vec3(vL*1.4+vec3(0.,uTime*9.,0.)));
+        vec3 hc=mix(vec3(.9,.18,.04),vec3(1.,.75,.38),k*k);
+        c+=hc*uHeat*k*k*fl*2.2;
+      }
+      /* intérieur de la tuyère porté au rouge pendant la poussée */
+      if(uFire>0.&&uKind>8.5&&uKind<9.5) c+=vec3(1.,.45,.15)*uFire*smoothstep(-17.5,-14.6,vL.y)*1.4;
       c+=uEmis;
       gl_FragColor=vec4(tone(c*uExp),1.);
     }`;
@@ -448,6 +500,34 @@ const Space3D = (() => {
       vec3 c=mix(vec3(1.,.97,.9),vec3(1.,.56,.22),smoothstep(.02,.55,t)*(1.-uCore*.6));
       c=mix(c,vec3(.62,.72,1.),uVac*smoothstep(.0,.5,t)*.75);
       gl_FragColor=vec4(c*a,1.);
+    }`;
+  /* effets de vitesse autour de la navette : cône de vapeur, gaine de plasma, onde de choc */
+  const FS_FX = `precision highp float;
+    varying vec3 vN, vW, vL, vLN; varying vec2 vT;
+    uniform float uMode, uAlpha, uTime; uniform vec3 uLight;
+    ${NOISE}
+    void main(){
+      vec3 n=normalize(vN), v=normalize(-vW); float fz=abs(dot(n,v));
+      float ang=atan(vL.z,vL.x);
+      if(uMode<.5){
+        /* cône de vapeur au passage du mur du son : collerette blanche nette devant, effilochée derrière */
+        float t=clamp((7.6-vL.y)/18.,0.,1.);
+        float st=vn(vec3(ang*2.5,vL.y*.35+uTime*22.,1.))*.55+vn(vec3(ang*7.,vL.y*.9+uTime*38.,4.))*.3+vn(vec3(ang*20.,vL.y*2.6+uTime*60.,7.))*.15;
+        float a=uAlpha*smoothstep(0.,.03,t)*(1.-smoothstep(.05,.85,t))*(.55+.45*(1.-fz))*smoothstep(.2,.75,st+.25*(1.-t));
+        a=clamp(a*2.6,0.,.96);
+        gl_FragColor=vec4(uLight*a,a);
+      } else if(uMode<1.5){
+        /* gaine de plasma autour du nez : bords lumineux, filets qui filent vers l'arrière */
+        float k=smoothstep(12.5,23.5,vL.y);
+        float st=vn(vec3(ang*7.,vL.y*1.2+uTime*60.,2.))*.6+vn(vec3(ang*19.,vL.y*3.+uTime*90.,5.))*.4;
+        float a=uAlpha*pow(1.-fz,1.4)*(.25+.9*k)*(.45+.9*st);
+        gl_FragColor=vec4(mix(vec3(1.,.32,.07),vec3(1.,.82,.55),k)*a,1.);
+      } else {
+        /* onde de choc devant le nez : un arc incandescent */
+        float t=clamp((25.2-vL.y)/13.,0.,1.);
+        float a=uAlpha*pow(1.-fz,2.2)*(1.-smoothstep(.15,1.,t))*(.8+.2*sin(uTime*47.+ang*3.));
+        gl_FragColor=vec4(vec3(1.,.6,.28)*a,1.);
+      }
     }`;
   /* fumée et lueurs : panneaux toujours face à la caméra */
   const VS_PART = `attribute vec3 aP; attribute vec2 aT; attribute vec4 aC; attribute float aS;
@@ -529,20 +609,118 @@ const Space3D = (() => {
     return { vb, ib, n: g.i.length };
   }
 
+  /* surface de révolution autour de y : prof = [[rayon, y], ...] ; u = tour (0 à 1), v donné par vOf(y) */
+  function lathe(g, T, prof, seg, vOf) {
+    const base = g.v.length / 8, m = prof.length;
+    for (let j = 0; j < m; j++) {
+      const a0 = prof[Math.max(0, j - 1)], a1 = prof[Math.min(m - 1, j + 1)];
+      const dr = a1[0] - a0[0], dy = a1[1] - a0[1], L = Math.hypot(dr, dy) || 1, nr = dy / L, ny = -dr / L;
+      for (let k = 0; k <= seg; k++) {
+        const a = k / seg * Math.PI * 2, c = Math.cos(a), s2 = Math.sin(a);
+        vert(g, T, [c * prof[j][0], prof[j][1], s2 * prof[j][0]], [c * nr, ny, s2 * nr], k / seg, vOf ? vOf(prof[j][1]) : prof[j][1]);
+      }
+    }
+    for (let j = 0; j < m - 1; j++) for (let k = 0; k < seg; k++) { const a = base + j * (seg + 1) + k, b = a + seg + 1; g.i.push(a, b, a + 1, a + 1, b, b + 1); }
+  }
+  /* plaque plane épaisse (aileron) : contour dans le plan (x, y), épaisseur selon z */
+  function plate(g, T, poly, th) {
+    const n = poly.length, h = th / 2;
+    for (const sz of [1, -1]) {
+      const b = g.v.length / 8;
+      poly.forEach(([x, y]) => vert(g, T, [x, y, sz * h], [0, 0, sz], x, y));
+      for (let k = 1; k < n - 1; k++) g.i.push(b, b + k, b + k + 1);
+    }
+    for (let k = 0; k < n; k++) {
+      const p = poly[k], q = poly[(k + 1) % n], d = norm([q[1] - p[1], -(q[0] - p[0]), 0]), b = g.v.length / 8;
+      vert(g, T, [p[0], p[1], h], d, 0, 0); vert(g, T, [q[0], q[1], h], d, 1, 0); vert(g, T, [q[0], q[1], -h], d, 1, 1); vert(g, T, [p[0], p[1], -h], d, 0, 1);
+      g.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+  }
+  /* peinture de la navette, dessinée une fois : u = tour de la coque, v = hauteur (nez en haut de la toile).
+     Mêmes couleurs que la fusée du gros plan 2D : coque blanc cassé, bande rouille, ailerons gris foncé. */
+  const HULL_Y0 = -14.2, HULL_Y1 = 23.2;
+  const hullV = (y) => (HULL_Y1 - y) / (HULL_Y1 - HULL_Y0);
+  function makeHull() {
+    const Wt = 1024, Ht = 2048, cv2 = document.createElement('canvas'); cv2.width = Wt; cv2.height = Ht;
+    const g = cv2.getContext('2d'), Y = (y) => hullV(y) * Ht;
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    g.fillStyle = '#ebe5dc'; g.fillRect(0, 0, Wt, Ht);
+    /* panneaux : 8 colonnes, rangées de 2,4 m, teinte très légèrement différente d'un panneau à l'autre */
+    for (let y = -14.2; y < 14; y += 2.4) for (let c = 0; c < 8; c++) {
+      const v = Math.round((rnd() - 0.5) * 10); g.fillStyle = 'rgba(' + (v > 0 ? '255,255,255,' : '60,50,40,') + Math.abs(v) / 100 + ')';
+      g.fillRect(c * Wt / 8, Y(Math.min(y + 2.4, 14)), Wt / 8, Y(y) - Y(Math.min(y + 2.4, 14)));
+    }
+    /* nez : légère teinte grise, pointe ablative sombre */
+    let gr = g.createLinearGradient(0, Y(23.2), 0, Y(14)); gr.addColorStop(0, '#3e3833'); gr.addColorStop(0.12, '#5a524b'); gr.addColorStop(0.2, '#d9d3ca'); gr.addColorStop(1, 'rgba(235,229,220,0)');
+    g.fillStyle = gr; g.fillRect(0, Y(23.2), Wt, Y(14) - Y(23.2));
+    /* joints et rivets */
+    g.fillStyle = 'rgba(70,60,52,.38)';
+    for (let y = -14.2 + 2.4; y < 14; y += 2.4) g.fillRect(0, Y(y) - 1, Wt, 2);
+    for (let c = 0; c < 8; c++) g.fillRect(c * Wt / 8 - 1, Y(14), 2, Y(-14.2) - Y(14));
+    g.fillStyle = 'rgba(70,60,52,.22)';
+    for (let y = -14.2 + 2.4; y < 14; y += 2.4) for (let x = 6; x < Wt; x += 14) g.fillRect(x, Y(y) - 5, 2, 2);
+    /* bande rouille (comme la 2D), bague sombre */
+    gr = g.createLinearGradient(0, Y(7.4), 0, Y(6)); gr.addColorStop(0, '#b65a32'); gr.addColorStop(1, '#9c4a28');
+    g.fillStyle = gr; g.fillRect(0, Y(7.4), Wt, Y(6) - Y(7.4));
+    g.fillStyle = '#3a3430'; g.fillRect(0, Y(12.1), Wt, Y(11.5) - Y(12.1));
+    /* nom écrit le long de la coque, côté caméra, et drapeau */
+    const uName = 0.27 * Wt;
+    g.save(); g.translate(uName, Y(-8.6)); g.rotate(-Math.PI / 2); g.scale(1, -1);   /* u tourne dans l'autre sens que la toile */
+    g.fillStyle = '#2c2724'; g.font = 'bold 92px "Helvetica Neue", Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText('DU CHÂTELET', 0, 0);
+    g.restore();
+    const fy = Y(10.4), fh = Y(8.9) - Y(10.4);
+    [['#c8303a', 0], ['#f4f2ee', 1], ['#22408f', 2]].forEach(([c, k]) => { g.fillStyle = c; g.fillRect(uName - 45 + k * 30, fy, 30, fh); });
+    g.strokeStyle = 'rgba(40,35,30,.4)'; g.lineWidth = 2; g.strokeRect(uName - 45, fy, 90, fh);
+    /* hublots du poste de pilotage (le canal alpha porte la brillance) */
+    g.fillStyle = '#141619';
+    for (const du of [-0.045, 0, 0.045]) { g.beginPath(); if (g.roundRect) g.roundRect(uName + du * Wt - 18, Y(16.2), 36, Y(15.2) - Y(16.2), 9); else g.rect(uName + du * Wt - 18, Y(16.2), 36, Y(15.2) - Y(16.2)); g.fill(); }
+    /* suie et coulures au pied, salissures le long des joints */
+    gr = g.createLinearGradient(0, Y(-6), 0, Y(-14.2)); gr.addColorStop(0, 'rgba(50,40,34,0)'); gr.addColorStop(0.6, 'rgba(50,40,34,.35)'); gr.addColorStop(1, 'rgba(35,28,24,.75)');
+    g.fillStyle = gr; g.fillRect(0, Y(-6), Wt, Y(-14.2) - Y(-6));
+    for (let k = 0; k < 90; k++) {
+      const x = rnd() * Wt, len = (2 + rnd() * 7) * 55, w = 2 + rnd() * 6;
+      const sg = g.createLinearGradient(0, Y(-14.2), 0, Y(-14.2) - len); sg.addColorStop(0, 'rgba(40,32,26,' + (0.2 + 0.25 * rnd()) + ')'); sg.addColorStop(1, 'rgba(40,32,26,0)');
+      g.fillStyle = sg; g.fillRect(x, Y(-14.2) - len, w, len);
+    }
+    /* brillance : peinture satinée, hublots très brillants, suie mate */
+    const img = g.getImageData(0, 0, Wt, Ht), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const l = (d[i] + d[i + 1] + d[i + 2]) / 3, glass = d[i] < 30 && d[i + 2] < 35 && d[i + 2] >= d[i];
+      d[i + 3] = glass ? 255 : Math.round(Math.max(0, Math.min(1, (l - 90) / 150)) * 110);
+    }
+    g.putImageData(img, 0, 0);
+    return cv2;
+  }
   /* la navette Du Châtelet : axe y, centre du corps à l'origine, pointe du nez à y = 23 m */
   function buildShip() {
-    const body = Geo(), orange = Geo(), dark = Geo(), bell = Geo();
-    cyl(body, ID, 2.2, 2.2, -14, 14, 32, false);
-    let prev = 2.2;
-    for (let k = 1; k <= 10; k++) { const y0 = 14 + (k - 1) * 0.9, y1 = 14 + k * 0.9, r = 2.2 * Math.pow(1 - Math.pow(k / 10, 1.9), 0.62); cyl(body, ID, prev, Math.max(r, 0.05), y0, y1, 32, false); prev = Math.max(r, 0.05); }
-    cyl(orange, ID, 2.23, 2.23, 6, 7.4, 32, false);
-    cyl(dark, ID, 2.23, 2.23, 11.5, 12.1, 32, false);
-    cyl(dark, ID, 0.45, 0.45, 22.6, 23.05, 12, true);               /* collerette d'amarrage */
-    cyl(bell, ID, 1.15, 2.0, -14, -18.2, 28, false);
-    cyl(dark, ID, 2.2, 1.2, -14, -14.2, 28, true);
-    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; box(dark, rotY(a, [Math.cos(a) * 3.7, -10.5, -Math.sin(a) * 3.7]), 3.2, 6.5, 0.32); }
-    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; box(dark, rotY(a, [Math.cos(a) * 2.25, 18.6, -Math.sin(a) * 2.25]), 0.5, 0.9, 0.9); }   /* propulseurs d'attitude */
-    MESH.ship = { body: upload(body), orange: upload(orange), dark: upload(dark), bell: upload(bell) };
+    const hull = Geo(), dark = Geo(), bell = Geo(), fins = Geo(), grey = Geo();
+    /* coque et nez en ogive, d'un seul tenant : jupe légèrement évasée en bas */
+    const prof = [[2.3, -14.2], [2.27, -13.6], [2.2, -12.6]];
+    for (let y = -12.6 + 1.2; y < 14; y += 1.2) prof.push([2.2, y]);
+    prof.push([2.2, 14]);
+    for (let k = 1; k <= 16; k++) { const f = k / 16; prof.push([Math.max(0.42, 2.2 * Math.pow(1 - Math.pow(f, 1.9), 0.6)), 14 + 9 * f]); }
+    lathe(hull, ID, prof, 48, hullV);
+    /* adaptateur d'amarrage à la pointe */
+    lathe(grey, ID, [[0.46, 22.9], [0.5, 23.05], [0.5, 23.45], [0.32, 23.55], [0.01, 23.56]], 20);
+    /* arrière : cône de poussée sombre, tuyère en cloche */
+    lathe(dark, ID, [[2.3, -14.2], [1.7, -14.45], [1.0, -14.6], [0.01, -14.62]], 32);
+    const bp = []; for (let k = 0; k <= 12; k++) { const t = k / 12; bp.push([0.62 + 1.38 * (1 - Math.pow(1 - t, 2.2)), -14.6 - 4.1 * t]); }
+    lathe(bell, ID, bp, 36);
+    /* quatre ailerons en flèche, gris foncé comme en 2D */
+    const fin = [[2.15, -14.0], [2.15, -7.2], [4.9, -11.4], [4.9, -14.9]];
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; plate(fins, rotY(a), fin, 0.3); }
+    /* goulotte de câbles le long de la coque, propulseurs d'attitude, anneau de la bande */
+    box(grey, rotY(Math.PI, [-2.28, -1, 0]), 0.22, 24, 0.5, false);
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; box(dark, rotY(a, [Math.cos(a) * 2.25, 18.6, -Math.sin(a) * 2.25]), 0.45, 0.8, 0.8, false); }
+    MESH.ship = { hull: upload(hull), dark: upload(dark), bell: upload(bell), fins: upload(fins), grey: upload(grey) };
+    /* effets de vitesse : cône de vapeur, gaine de plasma et onde de choc devant le nez */
+    const vap = Geo(), vp = []; for (let k = 0; k <= 12; k++) { const t = k / 12; vp.push([2.45 + 6.5 * Math.pow(t, 0.75), 7.6 - 18 * t]); }
+    lathe(vap, ID, vp, 40);
+    const sh = Geo(), spf = [[2.5, 12.5]]; for (let k = 1; k <= 14; k++) { const f = k / 14; spf.push([Math.max(0.05, 2.5 * Math.pow(1 - Math.pow(f, 1.9), 0.6) + 0.25), 14 + 9.8 * f]); }
+    lathe(sh, ID, spf, 36);
+    const bw = Geo(), bwp = []; for (let k = 0; k <= 14; k++) { const t = k / 14, y = 25.2 - 13 * t * t; bwp.push([Math.sqrt(Math.max(0, (25.2 - y) * 3.4)) + 0.02, y]); }
+    lathe(bw, ID, bwp, 40);
+    MESH.fx2 = { vapor: upload(vap), sheath: upload(sh), bow: upload(bw) };
   }
   /* le Galilée : poutre selon x, modules sous la poutre, port d'amarrage en (0, −11, 0) tourné vers le bas */
   function buildStation() {
@@ -683,7 +861,7 @@ const Space3D = (() => {
       ext.aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
       ext.par = gl.getExtension('KHR_parallel_shader_compile');
       P.world = program(VS_QUAD, FS_WORLD); P.comp = program(VS_QUAD, FS_COMP); P.mesh = program(VS_MESH, FS_MESH);
-      P.plume = program(VS_PLUME, FS_PLUME); P.part = program(VS_PART, FS_PART);
+      P.plume = program(VS_PLUME, FS_PLUME); P.part = program(VS_PART, FS_PART); P.fx = program(VS_MESH, FS_FX); P.smap = program(VS_QUAD, FS_SMAP);
     },
     () => {
       if (ext.par && Object.values(P).some((pr) => !gl.getProgramParameter(pr.p, ext.par.COMPLETION_STATUS_KHR))) return false;
@@ -694,6 +872,7 @@ const Space3D = (() => {
       partBuf = gl.createBuffer();
       buildShip(); buildStation(); buildFx();
     },
+    () => { TEX.hull = texture(makeHull(), { mip: true }); },
     () => { if (!noiseData) noiseData = makeNoise(256, 0); },
     () => { if (!noiseData.ready) makeNoise(256, 1, noiseData); },
     () => { if (!noiseData.ready) makeNoise(256, 2, noiseData); },
@@ -714,7 +893,7 @@ const Space3D = (() => {
     () => { calibrate(); }
   ];
   function lostContext() {
-    gl = null; cv = null; stage = 0; P = {}; MESH = {}; TEX = {}; fbo = null; fboTex = null; fboW = 0; fboH = 0; quadBuf = null; partBuf = null;
+    gl = null; cv = null; stage = 0; P = {}; MESH = {}; TEX = {}; fbo = null; fboTex = null; fboW = 0; fboH = 0; quadBuf = null; partBuf = null; smapFbo = null; smapTex = null;
   }
   function step(sync) {
     if (gl === null && stage > 0) return false;
@@ -755,7 +934,7 @@ const Space3D = (() => {
   /* mesure de la vitesse de la carte graphique sur l'image la plus coûteuse (au-dessus de la tempête),
      pour choisir d'emblée la bonne résolution du monde au décollage */
   function calibrate() {
-    const W0 = 480, H0 = 270, c = camAct2(9);
+    const W0 = 320, H0 = 180, c = camAct2(9);
     cv.width = W0; cv.height = H0;
     setCamera(c.pos, c.look, c.up, c.fov, W0, H0); cam.exp = 0.95; cam.dust = 1;
     /* lire un pixel oblige la carte graphique à finir l'image : la durée mesurée est réelle */
@@ -784,6 +963,25 @@ const Space3D = (() => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); fboW = w; fboH = h;
   }
+  /* carte de la tempête : 512 × 512 texels sur 1 520 km de côté, recalculée à chaque image (elle bouillonne) */
+  const SMAP_R = 760, SMAP_N = 512;
+  let smapFbo = null, smapTex = null;
+  function drawStormMap(time) {
+    if (!smapFbo) {
+      smapFbo = gl.createFramebuffer(); smapTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, smapTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SMAP_N, SMAP_N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, smapFbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, smapTex, 0);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, smapFbo); gl.viewport(0, 0, SMAP_N, SMAP_N);
+    const pr = P.smap; gl.useProgram(pr.p);
+    gl.uniform2f(pr.u('uSMapC'), STORM_C[0], STORM_C[1]); gl.uniform1f(pr.u('uSMapR'), SMAP_R);
+    gl.uniform1f(pr.u('uTime'), time); gl.uniform1f(pr.u('uStormR'), stormR);
+    bindTex(0, TEX.noise, pr, 'uNoise'); bindTex(1, TEX.domes, pr, 'uDome');
+    quad(pr);
+  }
   function bindTex(unit, t, pr, name) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(pr.u(name), unit); }
   function quad(pr) { gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); const a = pr.a('aQ'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); off(); }
   function camUniforms(pr) {
@@ -793,6 +991,7 @@ const Space3D = (() => {
   /* passes 1 et 2 : le monde en basse résolution, puis le ciel étoilé en pleine résolution */
   function drawWorld(stars, w, h, ws, time) {
     const ww = Math.max(48, Math.round(w * ws / 16) * 16), wh = Math.max(32, Math.round(ww * h / w));
+    drawStormMap(time);
     target(ww, wh);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, ww, wh);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
@@ -805,7 +1004,8 @@ const Space3D = (() => {
     const FL = new Float32Array(32), FK = new Float32Array(8);
     flashes.slice(0, 8).forEach((f, k) => { FL.set([f.x, f.z, f.r, f.i], k * 4); FK[k] = f.seed || 0; });
     gl.uniform4fv(pr.u('uFl'), FL); gl.uniform1fv(pr.u('uFk'), FK); gl.uniform1f(pr.u('uDust'), cam.dust || 0);
-    bindTex(0, TEX.map, pr, 'uMap'); bindTex(1, TEX.reg, pr, 'uReg'); bindTex(2, TEX.noise, pr, 'uNoise'); bindTex(3, TEX.domes, pr, 'uDome');
+    bindTex(0, TEX.map, pr, 'uMap'); bindTex(1, TEX.reg, pr, 'uReg'); bindTex(2, TEX.noise, pr, 'uNoise'); bindTex(3, TEX.domes, pr, 'uDome'); bindTex(4, smapTex, pr, 'uSMap');
+    gl.uniform2f(pr.u('uSMapC'), STORM_C[0], STORM_C[1]); gl.uniform1f(pr.u('uSMapR'), SMAP_R);
     quad(pr);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
     pr = P.comp; gl.useProgram(pr.p); camUniforms(pr);
@@ -828,7 +1028,8 @@ const Space3D = (() => {
     gl.uniformMatrix4fv(pr.u('uVP'), false, VPo); gl.uniformMatrix4fv(pr.u('uM'), false, M);
     gl.uniform3fv(pr.u('uCol'), mat.col); gl.uniform3fv(pr.u('uEmis'), mat.emis || [0, 0, 0]);
     gl.uniform1f(pr.u('uKind'), mat.kind || 0); gl.uniform1f(pr.u('uSpec'), mat.spec == null ? 0.35 : mat.spec); gl.uniform1f(pr.u('uShin'), mat.shin || 40);
-    gl.uniform1f(pr.u('uHeat'), mat.heat || 0); gl.uniform1f(pr.u('uExp'), cam.exp); gl.uniform1f(pr.u('uTime'), light.time);
+    gl.uniform1f(pr.u('uHeat'), mat.heat || 0); gl.uniform1f(pr.u('uExp'), cam.exp); gl.uniform1f(pr.u('uTime'), light.time); gl.uniform1f(pr.u('uFire'), mat.fire || 0);
+    if (mat.kind === 8 && TEX.hull) bindTex(0, TEX.hull, pr, 'uHull');
     gl.uniform3fv(pr.u('uL'), SUN_DIR); gl.uniform3fv(pr.u('uSun'), light.sun); gl.uniform3fv(pr.u('uAmbUp'), light.up); gl.uniform3fv(pr.u('uAmbDn'), light.dn); gl.uniform3fv(pr.u('uUpW'), light.upW);
     gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); off();
   }
@@ -845,14 +1046,27 @@ const Space3D = (() => {
     gl.drawElements(gl.TRIANGLES, MESH.plume.n, gl.UNSIGNED_SHORT, 0); off();
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
-  const WHITE = { col: [0.80, 0.79, 0.76], kind: 7, spec: 0.5, shin: 50 };
+  function drawFx(m, M, mode, alpha, col) {
+    if (alpha < 0.01) return;
+    const pr = P.fx; gl.useProgram(pr.p); bindMesh(pr, m);
+    gl.uniformMatrix4fv(pr.u('uVP'), false, VPo); gl.uniformMatrix4fv(pr.u('uM'), false, M);
+    gl.uniform1f(pr.u('uMode'), mode); gl.uniform1f(pr.u('uAlpha'), alpha); gl.uniform1f(pr.u('uTime'), light.time); gl.uniform3fv(pr.u('uLight'), col || [1, 1, 1]);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, mode === 0 ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE); gl.depthMask(false);
+    gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); off();
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
   function frameOf(axis) { const Y = norm(axis), Z0 = Math.abs(Y[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], X = norm(cross(Y, Z0)), Z = cross(X, Y); return { X, Y, Z }; }
-  function drawShip(pos, axis, heat) {
-    const B = frameOf(axis), M = model(rel(pos), B.X, B.Y, B.Z, KM), s = MESH.ship;
-    drawMesh(s.body, M, Object.assign({}, WHITE, { heat }));
-    drawMesh(s.orange, M, { col: [0.62, 0.14, 0.03], spec: 0.3 });
-    drawMesh(s.dark, M, { col: [0.05, 0.05, 0.055], spec: 0.4, shin: 30 });
-    drawMesh(s.bell, M, { col: [0.16, 0.13, 0.11], spec: 1.0, shin: 28 });
+  /* o : heat (échauffement 0 à 1), fire (poussée), vapor (cône de vapeur), vapCol (couleur de la vapeur éclairée) */
+  function drawShip(pos, axis, o) {
+    o = o || {};
+    const B = frameOf(axis), M = model(rel(pos), B.X, B.Y, B.Z, KM), s = MESH.ship, heat = o.heat || 0;
+    drawMesh(s.hull, M, { col: [1, 1, 1], kind: 8, heat });
+    drawMesh(s.fins, M, { col: [0.105, 0.088, 0.078], spec: 0.35, shin: 30 });
+    drawMesh(s.dark, M, { col: [0.03, 0.028, 0.026], spec: 0.4, shin: 30 });
+    drawMesh(s.grey, M, { col: [0.32, 0.31, 0.30], spec: 0.6, shin: 50 });
+    drawMesh(s.bell, M, { col: [0, 0, 0], kind: 9, fire: o.fire || 0 });
+    if (o.vapor) drawFx(MESH.fx2.vapor, M, 0, o.vapor, o.vapCol);
+    if (heat > 0.02) { drawFx(MESH.fx2.sheath, M, 1, 0.9 * heat); drawFx(MESH.fx2.bow, M, 2, 0.8 * heat); }
     return B;
   }
   function drawStation(S, yaw, dk, tm) {
@@ -987,8 +1201,10 @@ const Space3D = (() => {
     cam.exp = 0.95; cam.dust = 1;
     const dens = Math.exp(-r.alt / 11), att = Math.exp(-0.9 * Math.exp(-c.pos[1] / 2.6));   /* Soleil voilé par la poussière basse */
     light = { time: t2, sun: [2.2 * att, 2.05 * att, 1.9 * att], up: [(0.30 * dens + 0.015) * att, (0.17 * dens + 0.017) * att, (0.10 * dens + 0.025) * att], dn: [0.20 * att, 0.09 * att, 0.045 * att], upW: c.up };
-    const heat = 0.75 * Math.exp(-Math.pow((t2 - 5.6) / 1.5, 2));
-    const noz = add(r.pos, mul(r.axis, -18.2 * KM)), vel = mul(sub(rocketAt(t2 + 0.05).pos, r.pos), 20);
+    /* passage du mur du son (cône de vapeur), puis échauffement du nez dans l'air qui s'amincit */
+    const vapor = 0.9 * Math.exp(-Math.pow((t2 - 3.5) / 0.75, 2));
+    const heat = Math.min(1, 1.05 * Math.exp(-Math.pow((t2 - 6.3) / 1.7, 2)));
+    const noz = add(r.pos, mul(r.axis, -18.6 * KM)), vel = mul(sub(rocketAt(t2 + 0.05).pos, r.pos), 20);
     /* première image : la colonne de fumée qui monte déjà du pas de tir */
     if (!seeded) {
       seeded = true;
@@ -1016,21 +1232,35 @@ const Space3D = (() => {
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     /* lumières de la base, avalées par la poussière */
     if (r.alt < 12) { const a = 1 - sm((r.alt - 2) / 10); for (const [x, z] of [[0.08, 0.05], [-0.06, 0.09], [0.12, -0.04], [-0.1, -0.07], [0.02, 0.14]]) glow([x, 0.004, z], [1, 0.86, 0.66], 0.012, 0.8 * a); if (t2 % 1.2 < 0.35) glow([0, 0.06, 0], [1, 0.2, 0.15], 0.01, a); }
-    const B = drawShip(r.pos, r.axis, heat);
+    const B = drawShip(r.pos, r.axis, { heat, fire: 1, vapor, vapCol: [0.94 * att, 0.92 * att, 0.89 * att] });
+    /* le cône de vapeur laisse derrière lui des lambeaux de condensation */
+    if (dt > 0 && vapor > 0.15 && !lowMode) for (let i = 0; i < Math.ceil(6 * vapor); i++) {
+      const a = Math.random() * 6.28, rr = 2.8 + Math.random() * 3;
+      const p = add(add(r.pos, mul(B.Y, (4 - Math.random() * 6) * KM)), add(mul(B.X, Math.cos(a) * rr * KM), mul(B.Z, Math.sin(a) * rr * KM)));
+      emit(p, mul(vel, 0.55), 0.5 + 0.4 * Math.random(), (2.5 + 2 * Math.random()) * KM, 0.012, [0.93 * att, 0.92 * att, 0.9 * att, 0.5 * vapor], true);
+    }
+    /* étincelles de la gaine de plasma, arrachées au nez et laissées derrière */
+    if (dt > 0 && heat > 0.2 && !lowMode) for (let i = 0; i < Math.ceil(10 * heat); i++) {
+      const a = Math.random() * 6.28, yy = 15 + Math.random() * 8, rr = 2.4 * Math.pow(1 - Math.pow((yy - 14) / 9.5, 1.9), 0.6) + 0.3;
+      const p = add(add(r.pos, mul(B.Y, yy * KM)), add(mul(B.X, Math.cos(a) * rr * KM), mul(B.Z, Math.sin(a) * rr * KM)));
+      emit(p, add(mul(vel, 0.85), mul(B.Y, -0.05)), 0.18 + 0.2 * Math.random(), (0.5 + Math.random()) * KM, 0.002, [1, 0.6 + 0.3 * Math.random(), 0.3, 0.9 * heat], false);
+    }
     /* panache : étroit avec disques de Mach dans l'air épais, grande cloche bleutée dans le vide */
     const vac = sm((r.alt - 18) / 45), fl = 1 + 0.05 * Math.sin(t2 * 47);
     const dk = Math.pow(1 - vac, 3);
     drawPlume(noz, B, { r0: 1.9, r1: 3.2 + 22 * vac, shape: 1 - 0.45 * vac, len: (30 + 80 * vac) * fl, alpha: 1.0 - 0.9 * vac, vac, dia: 1.4 * dk });
     drawPlume(noz, B, { r0: 1.5, r1: 0.6 + 5 * vac, shape: 1, len: (16 + 10 * vac) * fl, alpha: 0.9 - 0.55 * vac, core: 1, dia: 0.8 * dk });
     glow(add(noz, mul(r.axis, -2 * KM)), [1, 0.7, 0.4], (14 + 10 * vac) * KM, 0.5);
-    if (heat > 0.05) glow(add(r.pos, mul(r.axis, 22 * KM)), [1, 0.45, 0.15], 5 * KM, 0.6 * heat);
+    if (heat > 0.05) glow(add(r.pos, mul(r.axis, 23.5 * KM)), [1, 0.55, 0.22], 9 * KM, 0.75 * heat);
     drawAllParts();
     return { alt: r.alt, speed: r.speed };
   }
 
   /* ---------- acte 3 : orbite et amarrage ---------- */
   const S0 = [0, 400, 0];
-  const K3 = [[0, 85, 70, 205, 0, -42, 0], [4, 72, 52, 168, 0, -40, 0], [8, 58, 26, 125, 0, -24, 0], [9.8, 52, 20, 112, 0, -20, 0], [13, 98, 58, 205, 0, -14, 0]];
+  /* caméra au-dessus du Galilée, plongée d'environ 38° vers le nord : Mars remplit l'image (Valles Marineris, la tempête),
+     le limbe et la Voie lactée en haut, comme sur les photos prises depuis la Station spatiale */
+  const K3 = [[0, 70, 120, 230, 0, -70, 0], [4, 55, 95, 190, 0, -55, 0], [8, 45, 70, 150, 0, -40, 0], [9.8, 40, 62, 135, 0, -36, 0], [13, 80, 118, 228, 0, -26, 0]];
   function stLocal(p) { const c = Math.cos(YAW), s = Math.sin(YAW); return add(S0, mul([c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]], KM)); }
   function shipPath(u, dockU) {
     const P0 = [-12, -140, 8], P1 = [-2, -72, -1], PD = [0, -34, 0];
@@ -1045,7 +1275,7 @@ const Space3D = (() => {
     light = { time: u, sun: [2.3, 2.15, 1.95], up: [0.008, 0.01, 0.018], dn: [0.20, 0.085, 0.04], upW: [0, 1, 0] };
     const sp = shipPath(u, dockU), c = Math.cos(YAW), s = Math.sin(YAW);
     const pos = stLocal(sp.p), axis = norm([-Math.sin(sp.tilt) * c, Math.cos(sp.tilt), Math.sin(sp.tilt) * s]);
-    const noz = add(pos, mul(axis, -18.2 * KM));
+    const noz = add(pos, mul(axis, -18.6 * KM));
     if (dt > 0 && sp.rcs > 0 && Math.random() < dt * 14) {
       const side = Math.random() < 0.5 ? 1 : -1, dir = [side * c, 0, -side * s];
       emit(add(pos, add(mul(axis, 18.6 * KM), mul(dir, 2.6 * KM))), mul(dir, 0.004), 0.7, 0.0012, 0.004, [0.86, 0.88, 0.92, 0.55 * sp.rcs], true);
@@ -1057,7 +1287,7 @@ const Space3D = (() => {
     VPo = vp(0.003, 3);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     drawStation(S0, YAW, docked, u);
-    const B = drawShip(pos, axis, 0);
+    const B = drawShip(pos, axis, { fire: sp.burn });
     if (sp.burn > 0) {
       drawPlume(noz, B, { r0: 1.8, r1: 22, shape: 0.5, len: 70 * sp.burn, alpha: 0.55 * sp.burn, vac: 1 });
       drawPlume(noz, B, { r0: 1.4, r1: 3, shape: 1, len: 14 * sp.burn, alpha: 0.8 * sp.burn, core: 1, vac: 1 });

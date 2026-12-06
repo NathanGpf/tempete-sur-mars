@@ -745,6 +745,14 @@ function endGame(kind) {
     setTimeout(() => curtain('La tempête recouvre la base', 'La fenêtre de tir est passée. L\'équipage reste à l\'abri dans l\'habitat et décollera à la prochaine accalmie. Votre bilan montre les notions qui ont tenu et celles à reprendre d\'ici l\'épreuve.'), Scene.reduce ? 0 : 1200);
   }
 }
+/* « Revoir le décollage » depuis le bilan : la séquence se rejoue, puis le bilan revient (rien n'est réenregistré) */
+function replayLaunch() {
+  closeSheet();
+  const skip = h('button', { class: 'btn small skip', onclick: () => { Scene.skipLaunch(); skip.remove(); } }, 'Passer la séquence');
+  if (!Scene.reduce) document.body.append(skip);
+  $('#hud').hidden = true;
+  Scene.launch(() => { skip.remove(); showReport(); });
+}
 function curtain(title, text) {
   const c = h('div', { class: 'curtain clear', role: 'dialog', 'aria-modal': 'true' }, '<div class="box"><h2>' + title + '</h2><p>' + text + '</p></div>');
   c.querySelector('.box').append(h('button', { class: 'btn primary', onclick: () => { c.remove(); showReport(); } }, 'Voir le bilan'));
@@ -799,6 +807,7 @@ function showReport() {
   } }, 'Copier le code');
   function selectCode() { const r = document.createRange(); r.selectNodeContents($('#bcode')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); cp.textContent = 'Code sélectionné : Ctrl+C'; }
   act.append(cp);
+  if (aBord) act.append(h('button', { class: 'btn', onclick: replayLaunch }, 'Revoir le décollage'));
   if (!S.end) act.append(h('button', { class: 'btn', onclick: () => { layer.remove(); refresh(); } }, 'Retour à la base'));
   let armed = false;
   const nw = h('button', { class: 'btn', onclick: () => { if (!armed) { armed = true; nw.textContent = 'Confirmer : effacer cette partie'; return; } store(null); layer.remove(); S = null; showTitle(); } }, 'Nouvelle mission');

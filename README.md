@@ -130,6 +130,6 @@ On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des �
 - Polices Latin Modern : GUST Font License.
 - Données martiennes : NASA, Mars Fact Sheet.
 - Paysage du décor : panorama du rover Curiosity aux « Murray Buttes », cratère Gale (NASA/JPL-Caltech/MSSS, PIA20765, domaine public), ciel retiré et couleurs retravaillées (`img/mars-murray-buttes.webp`).
-- Carte de Mars du décollage en 3D : Solar System Scope, d'après les données de la NASA, licence CC BY 4.0 (https://www.solarsystemscope.com/textures/). Carte entière réduite (`img/mars-carte.webp`) et zone de Meridiani Planum recadrée (`img/mars-region.webp`), couleurs ramenées aux teintes « caramel » des photos de la sonde Viking 1 (NASA).
+- Carte de Mars du décollage en 3D : Solar System Scope, d'après les données de la NASA, licence CC BY 4.0 (https://www.solarsystemscope.com/textures/). Carte entière réduite (`img/mars-carte.webp`) et zone de Valles Marineris recadrée en pleine résolution (`img/mars-region.webp`), couleurs ramenées aux teintes « caramel » des photos de la sonde Viking 1 (NASA).
 - Voie lactée : ESO/S. Brunier, licence CC BY 4.0 (https://www.eso.org/public/images/eso0932a/). Panorama réassemblé à partir de deux résolutions, niveaux du noir ajustés (`img/voie-lactee.webp`).
 - Questions inspirées d'annales du baccalauréat (sources indiquées dans chaque panne).
