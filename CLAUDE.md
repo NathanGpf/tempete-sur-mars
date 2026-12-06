@@ -40,7 +40,8 @@ Ne fusionnez jamais la pull request d'une autre personne, et ne contournez jamai
 | `index.html` | page ; charge les scripts dans l'ordre `core`, `puzzles`, `espace3d`, `scene`, `ui` |
 | `js/core.js` | outils : nombres à la française, mini-langage des formules, lecture et correction des réponses, code bilan |
 | `js/puzzles.js` | modules (`MODS`), thèmes (`THEMES`), schémas (`FIG`) et les 30 pannes (`PZ`) |
-| `js/espace3d.js` | décollage en 3D (WebGL pur, sans bibliothèque) : atmosphère, orbite, amarrage au Galilée |
+| `js/espace3d.js` | décollage en 3D (WebGL pur, sans bibliothèque) : Mars (carte réelle), tempête et éclairs, nuages, Voie lactée, orbite, amarrage au Galilée ; résolution ajustée en continu |
+| `img/` | photos du décor (Curiosity), carte de Mars et Voie lactée du décollage 3D : crédits et licences dans le `README.md` |
 | `js/scene.js` | panorama de Mars au canvas, tempête (= chronomètre), décollage (gros plan 2D puis 3D), son |
 | `js/ui.js` | écrans, règles du jeu, feuille de panne, mode guidé, bilan, espace enseignant |
 | `css/style.css`, `css/polices.css` | apparence ; polices Latin Modern dans `fonts/` |

@@ -114,6 +114,7 @@ Notez votre nom en face d'une tâche avant de la commencer, pour éviter de trav
 | Fiche de séance imprimable pour l'enseignant (déroulé, rôles, consignes) | `js/ui.js` (espace enseignant) ou un document à part | Hauke et Claude |
 | Essai avec une classe et retours d'élèves | | |
 | Décor réaliste : photo de Mars (Curiosity), mur de tempête animé, sable soufflé, mode allégé automatique | `js/scene.js`, `img/`, `outils/fichier-unique.py` | Nathan et Claude |
+| Décollage en 3D : vraie carte de Mars, tempête vue d'en haut avec éclairs, nuages, Voie lactée, amarrage au Galilée | `js/espace3d.js`, `js/scene.js`, `img/` | Nathan et Claude |
 | **Proposition à valider : guidage ciblé.** Aujourd'hui, une question ratée renvoie à toute la version guidée puis au début de la panne, même pour les questions déjà réussies. Idée : ne guider que la question ratée, puis continuer à la question suivante. Détail complet, découpage et scénarios de test : [`docs/guidage-cible.md`](docs/guidage-cible.md) | voir les tâches A à F ci-dessous | |
 | Guidage ciblé, tâche A : moteur (les pannes sans `q` gardent le comportement actuel) | `js/ui.js` | |
 | Guidage ciblé, tâche B : tests du rattachement des étapes guidées | `tests/verifier.js` | |
@@ -129,4 +130,6 @@ On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des �
 - Polices Latin Modern : GUST Font License.
 - Données martiennes : NASA, Mars Fact Sheet.
 - Paysage du décor : panorama du rover Curiosity aux « Murray Buttes », cratère Gale (NASA/JPL-Caltech/MSSS, PIA20765, domaine public), ciel retiré et couleurs retravaillées (`img/mars-murray-buttes.webp`).
+- Carte de Mars du décollage en 3D : Solar System Scope, d'après les données de la NASA, licence CC BY 4.0 (https://www.solarsystemscope.com/textures/). Carte entière réduite (`img/mars-carte.webp`) et zone de Meridiani Planum recadrée (`img/mars-region.webp`).
+- Voie lactée : ESO/S. Brunier, licence CC BY 4.0 (https://www.eso.org/public/images/eso0932a/). Panorama réassemblé à partir de deux résolutions, niveaux du noir ajustés (`img/voie-lactee.webp`).
 - Questions inspirées d'annales du baccalauréat (sources indiquées dans chaque panne).
