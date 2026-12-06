@@ -64,8 +64,9 @@ function allMods() { return MODS.every((_, m) => modOk(m)); }
 function canLaunch() { return allMods() && ambers() <= maxAmber(); }
 function recMod() { const s = (S.num - 1) % 6; for (let k = 0; k < 6; k++) { const m = (s + k) % 6; if (!modOk(m)) return m; } return -1; }
 function recDev(m) { const d = modDevs(m), s = (S.num - 1 + m) % 5; for (let k = 0; k < 5; k++) { const p = d[(s + k) % 5]; if (!S.res[p.id]) return p.id; } return null; }
-/* reprise d'un appareil « à revoir » : seulement après une autre panne (espacement) */
-function canRetry(r) { return r && r.st === 3 && S.seq > r.at; }
+/* reprise d'un appareil « à revoir » : tout de suite si une question ratée a été reprise en mode guidé,
+   sinon après une autre panne (espacement) */
+function canRetry(r) { return r && r.st === 3 && (r.gd || S.seq > r.at); }
 function progress() { return S.fmt === 'L' ? 0.18 : Math.min(1, Math.max(0, 1 - S.left / S.dur)); }
 function log(text, who) { S.journal.push({ t: stamp(), who: who || 'Kepler', text }); if (S.journal.length > 60) S.journal.shift(); }
 function syncScene() { if (!S) return; Scene.set({ p: progress(), mods: MODS.map((_, m) => (modOk(m) ? 1 : 0)), eff: effects() }); Sound.level(progress()); }
@@ -445,7 +446,7 @@ function closeSheet() {
   const l = $('#sheet'); if (l) l.remove();
   if (cur && !cur.done && !cur.preview && S && (cur.mode === 'play' || cur.mode === 'guide'))
     S.pend[cur.id] = { v: cur.v, mode: cur.mode, step: cur.step, tries: cur.tries, log: cur.log, errs: cur.errs, sub: cur.sub, hints: cur.hints, conf: cur.conf, dur: cur.dur, first: cur.first,
-      gq: cur.gq, back: cur.back, glog: cur.glog, only: cur.only, vals: cur.vals, failed: cur.failed };
+      gq: cur.gq, gdq: cur.gdq, back: cur.back, glog: cur.glog, only: cur.only, vals: cur.vals, failed: cur.failed };
   cur = null;
 }
 function openPuzzle(id, opt) {
@@ -466,7 +467,7 @@ function openPuzzle(id, opt) {
   const keep = pd;
   cur = { id, p, v, q, mode, first: keep && keep.first != null ? keep.first : first, preview: !!opt.preview, step: keep ? keep.step : 0, tries: keep && keep.tries ? keep.tries : 0, log: keep ? keep.log : [], errs: keep ? keep.errs : 0, sub: keep ? keep.sub : 0,
     hints: keep ? keep.hints : 0, conf: keep ? keep.conf : 0, dur: keep ? keep.dur : 0, done: mode === 'review',
-    gq: keep && keep.gq ? keep.gq : [], back: keep && keep.back >= 0 ? keep.back : -1, glog: keep && keep.glog ? keep.glog : [], only, vals: keep && keep.vals ? keep.vals : [], failed: keep ? keep.failed : null };
+    gq: keep && keep.gq ? keep.gq : [], gdq: keep && keep.gdq ? keep.gdq : [], back: keep && keep.back >= 0 ? keep.back : -1, glog: keep && keep.glog ? keep.glog : [], only, vals: keep && keep.vals ? keep.vals : [], failed: keep ? keep.failed : null };
   if (mode === 'guide') cur.gsteps = opt.preview ? q.guide : guideOf(cur.back);
   /* reprise ciblée : les questions réussies la dernière fois sont affichées comme faites ; on pose la première question ratée */
   if (!keep && mode === 'play' && only) { cur.step = only[0]; logSkipped(0, only[0]); }
@@ -723,8 +724,10 @@ function record(ok) {
   const id = cur.id, fq = ok ? [] : cur.gq.slice().sort((a, b) => a - b);
   delete S.pend[id];
   /* fq : questions ratées (guidées ou non), seules reposées à la reprise ; gardé dans la sauvegarde, pas dans le code bilan */
-  if (cur.first) S.res[id] = { st: ok ? (cur.errs === 0 && cur.hints === 0 ? 1 : 2) : 3, conf: cur.conf, hints: cur.hints, tries: Math.min(7, cur.sub), dur: cur.dur, v: cur.v, fq };
-  else { const r = S.res[id]; r.v = cur.v; r.dur += cur.dur; r.fq = fq; r.st = ok ? 4 : 3; delete r.gd; }
+  /* gd : une question ratée a été reprise en mode guidé, la reprise avec d'autres valeurs est permise tout de suite */
+  const gd = !ok && cur.gdq.length ? 1 : 0;
+  if (cur.first) S.res[id] = { st: ok ? (cur.errs === 0 && cur.hints === 0 ? 1 : 2) : 3, conf: cur.conf, hints: cur.hints, tries: Math.min(7, cur.sub), dur: cur.dur, v: cur.v, fq, gd };
+  else { const r = S.res[id]; r.v = cur.v; r.dur += cur.dur; r.fq = fq; r.st = ok ? 4 : 3; r.gd = gd; }
   S.seq++; S.res[id].at = S.seq;
   if (ok) { const g = reglage(cur.q.steps, cur.vals); if (g) { S.res[id].set = g.set; S.res[id].val = g.val; } }
   log(cur.p.dev + (ok ? ' réparé' + (S.res[id].set ? ', réglé sur ' + S.res[id].set : '') + '.' : ' réparé en mode dégradé : ' + (fq.length > 1 ? 'questions ' + fq.map((x) => x + 1).join(' et ') : 'question ' + (fq[0] + 1)) + ' à revoir.'));
@@ -764,6 +767,7 @@ function endGuide() {
   const k = cur.back, s = cur.q.steps[k];
   cur.log.push({ ask: s.ask, got: 'Reprise en mode guidé. Le pupitre retient la valeur correcte : ' + ansText(s) + '.' });
   cur.mode = 'play'; cur.glog = []; cur.gsteps = null; cur.back = -1; cur.step = k;
+  if (!cur.gdq.includes(k)) cur.gdq.push(k);
   if (S && !cur.preview) { S.gdOnce = 1; log(cur.p.dev + ' : question ' + (k + 1) + ' reprise en mode guidé.'); save(); }
   advance(nextQ(k) >= 0 ? 'Mode guidé terminé. Question suivante, avec les mêmes valeurs.' : '');
 }
@@ -778,11 +782,22 @@ function showCorrection(ok, review) {
     verdictTxt = '<p class="verdict ' + (r.st === 3 ? 'no' : 'ok') + '">' + (r.st === 3 ? 'Appareil réparé en mode dégradé' : 'Appareil réparé') + '</p>' +
       (r.st === 3 ? '<p>' + (fq ? (fq.length > 1 ? 'Questions ' + fq.map((x) => x + 1).join(' et ') + ' à revoir. ' : 'Question ' + (fq[0] + 1) + ' à revoir. ') : '') +
         'Vous pourrez ' + (fq ? 'la reprendre' + (fq.length > 1 ? ' (ces questions seulement)' : '') : 'reprendre cette panne') + ' avec d\'autres valeurs après avoir traité une autre panne.</p>' : '');
-  } else verdictTxt = ok ? '<p class="verdict ok">Appareil réparé</p>' : '<p class="verdict no">Appareil réparé en mode dégradé</p><p>La notion est à revoir. Vous pourrez reprendre ' + (cur.gq.length > 1 ? 'les questions ratées' : 'la question ratée') + ' avec d\'autres valeurs après avoir traité une autre panne.</p>';
+  } else if (ok) verdictTxt = '<p class="verdict ok">Appareil réparé</p>';
+  else {
+    const nf = cur.gq.length, qs = nf > 1 ? 'les questions ratées' : 'la question ratée';
+    verdictTxt = '<p class="verdict no">Appareil réparé en mode dégradé</p><p>La notion est à revoir. ' + (canRetry(S && S.res[cur.id]) ?
+      'Vous venez de la travailler pas à pas : relisez la correction, puis reprenez ' + qs + ' tout de suite avec d\'autres valeurs, ou plus tard.' :
+      'Vous pourrez reprendre ' + qs + ' avec d\'autres valeurs après avoir traité une autre panne.') + '</p>';
+  };
   c.innerHTML = verdictTxt + '<h3>Correction</h3><p class="sol">' + q.sol + '</p><div class="keep"><b>À retenir</b><br>' + q.keep + '</div>' +
     '<p class="notion"><b>Notion travaillée</b> : ' + p.notion + ' (' + THEMES[p.th].toLowerCase() + ').</p>' + (p.src ? '<p class="small">' + p.src + '</p>' : '');
   const act = h('div', { class: 'actions' });
-  if (!cur.preview) act.append(h('button', { class: 'btn primary', onclick: backFromSheet }, S && S.end ? 'Fermer' : 'Retour au module'));
+  const again = !cur.preview && !review && !ok && S && !S.end && canRetry(S.res[cur.id]);
+  if (again) {
+    const id = cur.id, nf = cur.gq.length;
+    act.append(h('button', { class: 'btn primary', onclick: () => openPuzzle(id) }, 'Reprendre ' + (nf > 1 ? 'les questions ratées' : 'la question ratée') + ' avec d\'autres valeurs'),
+      h('button', { class: 'btn', onclick: backFromSheet }, 'Plus tard, retour au module'));
+  } else if (!cur.preview) act.append(h('button', { class: 'btn primary', onclick: backFromSheet }, S && S.end ? 'Fermer' : 'Retour au module'));
   else act.append(h('button', { class: 'btn', onclick: backFromSheet }, 'Fermer'));
   c.append(act);
   if (!review) setTimeout(() => c.scrollIntoView({ behavior: Scene.reduce ? 'auto' : 'smooth', block: 'start' }), 60);
