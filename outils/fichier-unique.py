@@ -15,7 +15,7 @@ def police(m):
     return "url(data:font/woff;base64,%s)" % donnees
 
 css = re.sub(r"url\('\.\./fonts/([^']+)'\)", police, lire('css/polices.css')) + '\n' + lire('css/style.css')
-js = '\n'.join(lire('js/' + f) for f in ['core.js', 'puzzles.js', 'scene.js', 'ui.js'])
+js = '\n'.join(lire('js/' + f) for f in ['core.js', 'puzzles.js', 'espace3d.js', 'scene.js', 'ui.js'])
 # images du dossier img/ citées dans les scripts (ex. le paysage martien) : intégrées en data URI
 def image(m):
     chemin = os.path.join(RACINE, 'img', m.group(1))

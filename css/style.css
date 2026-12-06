@@ -363,7 +363,8 @@ code.py { font-family: var(--mono); font-size: .92em; white-space: pre-wrap; }
 .credit { margin-top: 1.6rem; font-size: .78em; color: var(--dust); opacity: .8; }
 
 /* décollage : bouton pour passer la séquence */
-.skip { position: fixed; right: 1rem; bottom: 1rem; z-index: 35; background: rgba(10,8,8,.55); }
+.skip { position: fixed; right: 1rem; bottom: 1rem; z-index: 35; background: rgba(12,10,10,.62); color: #f4e9de; border: 1px solid rgba(255,236,218,.5); }
+.skip:hover { background: rgba(30,24,22,.8); }
 
 /* bilan après l'amarrage : console du Galilée devant la vue en orbite */
 .layer.station { background: radial-gradient(ellipse at 50% 35%, rgba(2,4,8,.2), rgba(2,3,6,.8)); }

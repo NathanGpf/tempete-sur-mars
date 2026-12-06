@@ -251,7 +251,7 @@ const Scene = (() => {
   }
   /* ---------- décollage : pas de tir, traversée de l'atmosphère, orbite et amarrage au Galilée ----------
      Temps (s) : allumage 0, décollage T_LIFT, montée à partir de A_START, orbite à partir de O_START, fin END. */
-  const T_LIFT = 1.6, A_START = 5.0, O_START = 12.8, END = 24.5, DOCK_K = 0.8;
+  const T_LIFT = 1.6, A_START = 5.0, O_START = 13.0, END = 25.5, DOCK_K = 0.8, DOCK_T = O_START + DOCK_K * (END - 1 - O_START);
   const sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
   const rgb = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (a == null ? 1 : a) + ')';
@@ -435,6 +435,14 @@ const Scene = (() => {
   }
   function drawSpace(tm, aA) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    /* version 3D (js/espace3d.js) si WebGL est disponible ; sinon, la version 2D ci-dessous */
+    if (typeof Space3D !== 'undefined' && Space3D.available()) {
+      const c3 = Space3D.render(tm, W, H, { T: T_LIFT, A: A_START, O: O_START, D: DOCK_T, low, reduce });
+      if (c3) {
+        ctx.save(); ctx.globalAlpha = aA; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(c3, 0, 0, W, H); ctx.restore();
+        Space3D.overlay(ctx, W, H, aA); return;
+      }
+    }
     const aO = sm((tm - O_START) / 1.0);
     ctx.save();
     if (aO < 1) { GA = aA; drawAscent(tm); }
@@ -1146,7 +1154,7 @@ const Scene = (() => {
       const L = st.launch; L.time += dt;
       const tt = Math.max(0, L.time - T_LIFT); L.lift = 0.5 * 26 * tt * tt * (1 + tt * 0.6);
       if (L.time > 0.4 && L.time < A_START && smoke.length < 260) for (let i = 0; i < 4; i++) smoke.push({ x: 1430 + (Math.random() - 0.5) * 40, y: 556, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 30, r: 10 + Math.random() * 18, a: 0.75 });
-      if (!L.docked && orbitK(L.time) >= DOCK_K) { L.docked = true; Sound.dock(); }
+      if (!L.docked && L.time >= DOCK_T) { L.docked = true; Sound.dock(); }
       if (!L.done && L.time >= END) { L.done = true; const cb = L.cb; setTimeout(cb, reduce ? 400 : 0); }
     }
     for (const s of smoke) { s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 1 - 0.6 * dt; s.r += 26 * dt; s.a -= 0.11 * dt; }
@@ -1225,7 +1233,7 @@ const Scene = (() => {
     project(wx, wy) { const s = scaleNow(); return { x: (wx - cam.x) * s + W / 2, y: (wy - cam.y) * s + H / 2 }; },
     onFrame(fn) { frameCb = fn; },
     pause(b) { running = !b; if (running) kick(); },
-    launch(cb) { st.mode = 'launch'; smoke = []; st.launch = { time: reduce ? END : 0, lift: 0, cb, done: false, docked: reduce }; Sound.launch(); running = true; kick(); },
+    launch(cb) { st.mode = 'launch'; smoke = []; if (typeof Space3D !== 'undefined') Space3D.reset(); st.launch = { time: reduce ? END : 0, lift: 0, cb, done: false, docked: reduce }; Sound.launch(); running = true; kick(); },
     /* « Passer la séquence » : aller directement à la navette amarrée */
     skipLaunch() { const L = st.launch; if (L && !L.done) { L.time = Math.max(L.time, END - 1.2); smoke = []; } },
     reset() { st.launch = null; smoke = []; rep = []; },
@@ -1238,6 +1246,7 @@ const Scene = (() => {
     hasInterior(m) { return !!INT[m]; },
     devBox(m, i) { const hgt = DEV_H[INT[m][i]], x = slots(m)[i]; return { x: x - 19, y: GY - 6 - hgt - 18, w: 38, h: hgt + 18 }; },
     redraw() { draw(); },
+    launchTime() { return st.launch ? st.launch.time : -1; },
     get reduce() { return reduce; }
   };
 })();
