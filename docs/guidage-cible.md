@@ -1,7 +1,7 @@
 # Proposition : guidage ciblé sur la question ratée
 
-Statut : **proposition de Nathan, à valider par l'équipe avant de commencer**
-(donnez votre avis dans la pull request qui ajoute ce document, ou dans une discussion avec Nathan).
+Statut : **réalisé** (tâches A à F, par Nathan et Claude). Les 30 pannes sont étiquetées et `tests/verifier.js` rend `q`
+obligatoire. Ce document reste la référence du fonctionnement ; la section 2 bis décrit un ajout demandé par Nathan.
 
 Ce document décrit précisément le problème actuel, le comportement voulu, les changements à faire dans le code,
 et la façon de vérifier le résultat. Il est écrit pour qu'un Claude puisse faire le travail sans autre explication.
@@ -92,6 +92,18 @@ Le même enchaînement se produit quelle que soit la question ratée (1, 2, 3 ou
 | Plus tard, après une autre panne | reprise avec d'autres valeurs : questions 1 et 3 affichées comme faites, seule la question 2 est posée |
 
 Aujourd'hui, le même parcours fait faire 6 étapes guidées puis les 3 questions une deuxième fois.
+
+### 2 bis. Ajout : le mini-guidage devient facultatif après le premier
+
+Demandé par Nathan après la proposition : une équipe qui a déjà fait un mini-guidage (dans n'importe quelle panne)
+choisit ensuite, à chaque question ratée :
+
+- « Oui, guider la question k » : le mini-guidage de cette question, comme ci-dessus ;
+- « Non, voir la réponse et continuer » : le pupitre affiche la bonne réponse et l'équipe passe à la question suivante.
+
+La question compte comme ratée dans les deux cas (statut 3, question reposée à la reprise). Le tout premier
+mini-guidage de la partie reste imposé, pour que chaque équipe découvre le mode guidé. L'information est gardée dans
+la sauvegarde locale (`S.gdOnce`), pas dans le code bilan.
 
 ---
 

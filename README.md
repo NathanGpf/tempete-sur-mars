@@ -116,13 +116,7 @@ Notez votre nom en face d'une tâche avant de la commencer, pour éviter de trav
 | Décor réaliste : photo de Mars (Curiosity), mur de tempête animé, sable soufflé, mode allégé automatique | `js/scene.js`, `img/`, `outils/fichier-unique.py` | Nathan et Claude |
 | Décollage en 3D : vraie carte de Mars, tempête vue d'en haut avec éclairs, nuages, Voie lactée, amarrage au Galilée | `js/espace3d.js`, `js/scene.js`, `img/` | Nathan et Claude |
 | Bâtiments mieux intégrés à la photo : ombres portées, sable au pied, contre-jour, navette accordée | `js/scene.js` | Hauke et Claude |
-| **Proposition à valider : guidage ciblé.** Aujourd'hui, une question ratée renvoie à toute la version guidée puis au début de la panne, même pour les questions déjà réussies. Idée : ne guider que la question ratée, puis continuer à la question suivante. Détail complet, découpage et scénarios de test : [`docs/guidage-cible.md`](docs/guidage-cible.md) | voir les tâches A à F ci-dessous | |
-| Guidage ciblé, tâche A : moteur (les pannes sans `q` gardent le comportement actuel) | `js/ui.js` | |
-| Guidage ciblé, tâche B : tests du rattachement des étapes guidées | `tests/verifier.js` | |
-| Guidage ciblé, tâche C : étiqueter les étapes guidées des modules 1 et 2 | `js/puzzles.js` (1A à 2E) | |
-| Guidage ciblé, tâche D : étiqueter les étapes guidées des modules 3 et 4 | `js/puzzles.js` (3A à 4E) | |
-| Guidage ciblé, tâche E : étiqueter les étapes guidées des modules 5 et 6 | `js/puzzles.js` (5A à 6E) | |
-| Guidage ciblé, tâche F : rendre `q` obligatoire et retirer l'ancien comportement (après A, C, D, E) | `tests/verifier.js`, `js/ui.js` | |
+| Guidage ciblé (fait) : une question ratée ne guide que cette question, puis on passe à la suivante ; mini-guidage au choix après le premier ; reprise limitée aux questions ratées. Détail : [`docs/guidage-cible.md`](docs/guidage-cible.md) | `js/ui.js`, `js/puzzles.js` (`q` des étapes guidées), `tests/verifier.js` | Nathan et Claude |
 
 On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des équipes dépend de leur liste, et les anciens codes ne seraient plus lisibles.
 

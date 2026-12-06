@@ -286,6 +286,7 @@ table.res { border-collapse: collapse; width: 100%; font-size: .92em; }
 .qn { display: block; font-family: var(--caps); color: var(--blue-ink); font-size: .9em; margin-bottom: .1rem; }
 .stepdone { border-left: 3px solid var(--ok); background: #fff; padding: .5rem .8rem; margin: 0 0 .6rem; border-radius: 0 3px 3px 0; font-size: .94em; line-height: 1.5; }
 .stepdone .got { color: var(--ok); margin-top: .25rem; }
+.stepdone.missed { border-left: 3px dashed var(--warn); }
 .stepcur { margin-top: .4rem; }
 .banner { background: #fff6dd; border: 1px solid #d9b24a; border-radius: 3px; padding: .6rem .8rem; margin-bottom: 1rem; line-height: 1.5; font-size: .95em; }
 .banner b, .help b { display: block; font-family: var(--caps); font-weight: normal; color: #7a5a0c; }
