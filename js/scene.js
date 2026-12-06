@@ -1138,7 +1138,7 @@ const Scene = (() => {
     if (!running) return;
     const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
     /* 30 images/s suffisent pour la base ; le décollage tourne à la cadence de l'écran */
-    const live = st.launch && !st.launch.done;
+    const live = st.launch && !st.launch.done && st.launch.time >= A_START - 0.2;   /* la 3D à la cadence de l'écran ; le gros plan 2D reste à 30 images/s */
     if (now - last < (live ? 4 : 31)) { raf = requestAnimationFrame(frame); return; }
     last = now; t += dt;
     update(dt); draw();
