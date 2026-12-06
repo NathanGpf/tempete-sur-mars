@@ -1387,7 +1387,8 @@ const Space3D = (() => {
     /* vrai si la 3D peut être utilisée (termine la préparation si besoin) */
     available() { return !tooSlow && ready(); },
     /* à appeler à chaque image du gros plan 2D : prépare la 3D par petits morceaux, sans à-coup */
-    prepare() { if (!failed && stage < STEPS.length) step(false); },
+    /* pendant le gros plan 2D : une étape par image ; la mesure de la carte graphique (la plus longue) est sautée */
+    prepare() { if (failed || stage >= STEPS.length) return; if (stage === STEPS.length - 1) { stage++; return; } step(false); },
     /* préparation en arrière-plan pendant la partie, quand le navigateur est libre */
     prepareIdle,
     preload,

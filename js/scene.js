@@ -48,7 +48,7 @@ const Scene = (() => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, px = fn(x / w, y / h); d[o] = px[0]; d[o + 1] = px[1]; d[o + 2] = px[2]; d[o + 3] = px[3]; }
     g.putImageData(id, 0, 0); return c;
   }
-  let DUST = null, DRIFT = null, GRAIN = null, BILLOW = [];
+  let DUST = null, DRIFT = null, GRAIN = null, BILLOW = [], lq = 0, lqEma = 33;
   function makeTextures() {
     if (DUST) return;
     const oct = [[4, 0.5, 1], [8, 0.27, 2], [16, 0.15, 3], [32, 0.08, 4]].map(([P, a, s]) => [tnoise(100 + s, P), P, a]);
@@ -548,7 +548,7 @@ const Scene = (() => {
   }
   const puffs = Array.from({ length: 7 }, (_, i) => { const r = rng(300 + i); return { o: r(), y: 0.35 + 0.6 * r(), r: 140 + 160 * r(), v: 70 + 90 * r() }; });
   function drawPuffs(time) {
-    if (low) return;
+    if (low || lq) return;
     const a = 0.04 + 0.12 * st.p, span = W + 800;
     for (const q of puffs) {
       const x = ((q.o * span + time * q.v * (1 + st.p)) % span) - 400, y = H * q.y + 20 * Math.sin(time * 0.4 + q.o * 9), r = q.r * Math.max(1, H / 768);
@@ -558,14 +558,14 @@ const Scene = (() => {
     }
   }
   function drawGrain() {
-    if (low || !GRAIN) return;
+    if (low || lq || !GRAIN) return;
     const pat = ctx.createPattern(GRAIN, 'repeat');
     if (pat && pat.setTransform && typeof DOMMatrix !== 'undefined') pat.setTransform(new DOMMatrix().translate(Math.random() * 128, Math.random() * 128));
     ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
   }
   /* mode allégé : si l'ordinateur peine (images trop longues à dessiner), on retire les effets coûteux */
   let low = false, drawCost = 0, drawN = 0;
-  function measure(ms) { if (low || reduce || st.launch) return; drawN++; drawCost = drawCost * 0.95 + ms * 0.05; if (drawN > 90 && drawCost > 24) low = true; }
+  function measure(ms) { if (low || reduce || (st.launch && st.launch.time >= A_START)) return; drawN++; drawCost = drawCost * 0.95 + ms * 0.05; if (drawN > 90 && drawCost > 24) low = true; }
 
   function drawBeacons(g, time) {
     st.mods.forEach((ok, i) => {
@@ -1140,6 +1140,9 @@ const Scene = (() => {
     /* 30 images/s suffisent pour la base ; le décollage tourne à la cadence de l'écran */
     const live = st.launch && !st.launch.done && st.launch.time >= A_START - 0.2;   /* la 3D à la cadence de l'écran ; le gros plan 2D reste à 30 images/s */
     if (now - last < (live ? 4 : 31)) { raf = requestAnimationFrame(frame); return; }
+    /* gros plan 2D du décollage : si les images arrivent trop lentement (écran très fin, carte graphique modeste),
+       la fumée est allégée tout de suite (lq = 1) */
+    if (st.launch && !live && last) { const ft = now - last; lqEma = lqEma * 0.7 + Math.min(ft, 400) * 0.3; if (lqEma > 55) lq = 1; }
     last = now; t += dt;
     update(dt); draw();
     if (!reduce || (st.launch && !st.launch.done)) raf = requestAnimationFrame(frame);
@@ -1156,7 +1159,11 @@ const Scene = (() => {
       const L = st.launch; L.time += dt;
       const tt = Math.max(0, L.time - T_LIFT); L.lift = 0.5 * 26 * tt * tt * (1 + tt * 0.6);
       if (L.time < A_START && typeof Space3D !== 'undefined') Space3D.prepare();
-      if (L.time > 0.4 && L.time < A_START && smoke.length < 260) for (let i = 0; i < 4; i++) smoke.push({ x: 1430 + (Math.random() - 0.5) * 40, y: 556, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 30, r: 10 + Math.random() * 18, a: 0.75 });
+      /* fumée du pas de tir : environ 14 volutes par seconde (7 en mode allégé), 55 au plus (28) */
+      if (L.time > 0.4 && L.time < A_START) {
+        L.sm = (L.sm || 0) + dt * (lq || low ? 7 : 14);
+        for (; L.sm >= 1; L.sm--) if (smoke.length < (lq || low ? 28 : 55)) smoke.push({ x: 1430 + (Math.random() - 0.5) * 40, y: 556, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 30, r: 14 + Math.random() * 22, a: 0.8 });
+      }
       if (!L.docked && L.time >= DOCK_T) { L.docked = true; Sound.dock(); }
       if (!L.boom && L.time >= A_START + 3.5 && L.time < A_START + 4.5) { L.boom = true; if (Sound.boom) Sound.boom(); }
       if (!L.done && L.time >= END) { L.done = true; const cb = L.cb; setTimeout(cb, reduce ? 400 : 0); }
@@ -1193,7 +1200,7 @@ const Scene = (() => {
     ctx.fillStyle = terrain ? '#5a3a2c' : '#4a2f25'; ctx.fillRect(0, 0, W, H);
     const gyS = (GY - cam.y) * s + H / 2; ctx.fillStyle = terrain ? '#3b271d' : '#4e2b1e'; ctx.fillRect(0, gyS, W, H - gyS);
     ctx.setTransform(s * dpr, 0, 0, s * dpr, (W / 2 - cam.x * s + shx) * dpr, (H / 2 - cam.y * s + shy) * dpr);
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = L ? 'medium' : 'high';
     ctx.drawImage(off, 0, 0, WW, WH);
     if (terrain) {   /* bas de la photo, sous le cadre du monde (vue d'ensemble avec le tableau de bord) */
       const th = terrainH(), ih = terrain.naturalHeight, sy = (WH - TY) / th * ih;
@@ -1204,13 +1211,20 @@ const Scene = (() => {
     drawEffects(ctx, t);
     drawRepair(ctx, t);
     rocket(ctx, st.launch ? st.launch.lift : 0, t);
+    ctx.imageSmoothingQuality = 'low';
     for (const [i, q] of smoke.entries()) {
-      const lit = Math.max(0, 1 - Math.abs(q.x - 1430) / 140) * (st.launch && st.launch.time < A_START ? 1 : 0);
+      const lit = lq ? 0 : Math.max(0, 1 - Math.abs(q.x - 1430) / 140) * (st.launch && st.launch.time < A_START ? 1 : 0);
       if (BILLOW.length) {
-        ctx.save(); ctx.globalAlpha = Math.min(1, q.a * 0.9); ctx.translate(q.x, q.y); ctx.rotate(i * 1.7 + q.r * 0.01); const d = q.r * 2.6;
-        ctx.drawImage(BILLOW[i % BILLOW.length], -d / 2, -d / 2, d, d); ctx.restore();
+        /* une volute plus grande que l'écran coûterait cher pour rien : on la plafonne et on l'estompe */
+        let d = q.r * 2.6, al = Math.min(1, q.a * 0.9);
+        const big = d * s / (W * 0.42);
+        if (big > 1) { d /= big; al /= big * big; }
+        if (al > 0.03) {
+          ctx.save(); ctx.globalAlpha = al; ctx.translate(q.x, q.y); ctx.rotate(i * 1.7 + q.r * 0.01);
+          ctx.drawImage(BILLOW[i % BILLOW.length], -d / 2, -d / 2, d, d); ctx.restore();
+        }
       }
-      if (lit > 0) { const rg = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r * 1.2); rg.addColorStop(0, 'rgba(255,196,120,' + (0.35 * lit * q.a).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(255,196,120,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(q.x, q.y, q.r * 1.2, 0, 7); ctx.fill(); }
+      if (lit > 0.05) { const rg = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r * 1.2); rg.addColorStop(0, 'rgba(255,196,120,' + (0.35 * lit * q.a).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(255,196,120,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(q.x, q.y, q.r * 1.2, 0, 7); ctx.fill(); }
     }
     drawStorm(ctx, t);
     drawDrift(ctx, t);
@@ -1253,7 +1267,7 @@ const Scene = (() => {
     project(wx, wy) { const s = scaleNow(); return { x: (wx - cam.x) * s + W / 2, y: (wy - cam.y) * s + H / 2 }; },
     onFrame(fn) { frameCb = fn; },
     pause(b) { running = !b; if (running) kick(); },
-    launch(cb) { st.mode = 'launch'; smoke = []; if (typeof Space3D !== 'undefined') Space3D.reset(); st.launch = { time: reduce ? END : 0, lift: 0, cb, done: false, docked: reduce }; Sound.launch(); running = true; kick(); },
+    launch(cb) { st.mode = 'launch'; smoke = []; lqEma = 33; if (typeof Space3D !== 'undefined') Space3D.reset(); st.launch = { time: reduce ? END : 0, lift: 0, cb, done: false, docked: reduce }; Sound.launch(); running = true; kick(); },
     /* « Passer la séquence » : aller directement à la navette amarrée */
     skipLaunch() { const L = st.launch; if (L && !L.done) { L.time = Math.max(L.time, END - 1.2); smoke = []; } },
     reset() { st.launch = null; smoke = []; rep = []; },
@@ -1331,11 +1345,12 @@ const Sound = (() => {
     launch() {
       if (!on || !ac) return;
       try {
-        const t0 = ac.currentTime, len = ac.sampleRate * 19, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let b = 0;
+        /* 3 s de grondement, joués en boucle (plus rapide à fabriquer que 19 s : pas d'à-coup à l'allumage) */
+        const t0 = ac.currentTime, len = ac.sampleRate * 3, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let b = 0;
         for (let i = 0; i < len; i++) { b = 0.985 * b + 0.015 * (Math.random() * 2 - 1); d[i] = b * 6; }
         const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 240;
         g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 2); g.gain.exponentialRampToValueAtTime(0.35, t0 + 12); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 18.5);
-        s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t0);
+        s.loop = true; s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t0); s.stop(t0 + 19);
       } catch (e) { /* son indisponible */ }
     },
     dock() { tone([98, 73], 0.16, 'square'); },
