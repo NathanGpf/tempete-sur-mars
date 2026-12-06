@@ -358,3 +358,6 @@ code.py { font-family: var(--mono); font-size: .92em; white-space: pre-wrap; }
 /* ---------- vue en coupe dessinée (écrans larges) : zones cliquables posées sur les appareils ---------- */
 .devspot { position: absolute; pointer-events: auto; cursor: pointer; background: transparent; border: 1px dashed transparent; border-radius: 4px; padding: 0; }
 .devspot:hover { border-color: rgba(241,227,211,.7); background: rgba(241,227,211,.06); }
+
+/* crédit de la photo du décor (écran titre) */
+.credit { margin-top: 1.6rem; font-size: .78em; color: var(--dust); opacity: .8; }
