@@ -203,6 +203,7 @@ function showTitle() {
   } }, 'Ouvrir'));
   pc.addEventListener('keydown', (e) => { if (e.key === 'Enter') links.children[3].lastChild.click(); });
   inner.append(links);
+  inner.append(h('p', { class: 'credit' }, 'Paysage : panorama du rover Curiosity, cratère Gale (NASA/JPL-Caltech/MSSS).'));
   ui().append(wrap);
 }
 function resumeFromCode(code, errEl) {

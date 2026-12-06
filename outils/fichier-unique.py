@@ -16,6 +16,14 @@ def police(m):
 
 css = re.sub(r"url\('\.\./fonts/([^']+)'\)", police, lire('css/polices.css')) + '\n' + lire('css/style.css')
 js = '\n'.join(lire('js/' + f) for f in ['core.js', 'puzzles.js', 'scene.js', 'ui.js'])
+# images du dossier img/ citées dans les scripts (ex. le paysage martien) : intégrées en data URI
+def image(m):
+    chemin = os.path.join(RACINE, 'img', m.group(1))
+    if not os.path.exists(chemin): return m.group(0)
+    ext = m.group(1).rsplit('.', 1)[1].lower()
+    mime = {'webp': 'image/webp', 'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg'}[ext]
+    return "'data:%s;base64,%s'" % (mime, base64.b64encode(open(chemin, 'rb').read()).decode())
+js = re.sub(r"'img/([\w.-]+\.(?:webp|png|jpe?g))'", image, js)
 assert '</script' not in js
 page = lire('index.html')
 page = re.sub(r'<link rel="stylesheet"[^>]*>\n?', '', page)

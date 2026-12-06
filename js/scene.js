@@ -22,6 +22,61 @@ const Scene = (() => {
   const nz = vnoise(7), nz2 = vnoise(19), nz3 = vnoise(31), nzS = vnoise(53);
   const BEACON = [[240, 478], [450, 398], [665, 486], [1125, 444], [905, 482], [1467, 322]];
 
+  /* ---------- décor photographique ----------
+     Paysage réel : panorama du rover Curiosity aux « Murray Buttes », cratère Gale (NASA/JPL-Caltech/MSSS,
+     PIA20765, domaine public), ciel retiré et étalonné en tons chauds (img/mars-murray-buttes.webp).
+     Le fichier est dans le dépôt : le jeu marche hors ligne. Sans lui, le décor dessiné d'origine est utilisé. */
+  const TERRAIN_SRC = 'img/mars-murray-buttes.webp', TY = 392;
+  let terrain = null;
+  try { const im = new Image(); im.onload = () => { terrain = im; offKey = ''; if (W) draw(); }; im.src = TERRAIN_SRC; } catch (e) { /* hors navigateur */ }
+  function terrainH() { return terrain ? WW * terrain.naturalHeight / terrain.naturalWidth : 0; }
+
+  /* textures de poussière, calculées une fois : bruit de valeur périodique (raccord sans couture) */
+  function tnoise(seed, P) {
+    const r = rng(seed), v = new Float32Array(P * P);
+    for (let i = 0; i < v.length; i++) v[i] = r();
+    const at = (x, y) => v[(((y % P) + P) % P) * P + (((x % P) + P) % P)];
+    return (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1);
+      return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    };
+  }
+  function texture(w, h, fn) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'), id = g.createImageData(w, h), d = id.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, px = fn(x / w, y / h); d[o] = px[0]; d[o + 1] = px[1]; d[o + 2] = px[2]; d[o + 3] = px[3]; }
+    g.putImageData(id, 0, 0); return c;
+  }
+  let DUST = null, DRIFT = null, GRAIN = null, BILLOW = [];
+  function makeTextures() {
+    if (DUST) return;
+    const oct = [[4, 0.5, 1], [8, 0.27, 2], [16, 0.15, 3], [32, 0.08, 4]].map(([P, a, s]) => [tnoise(100 + s, P), P, a]);
+    const fbm = (u, v) => oct.reduce((acc, [f, P, a]) => acc + a * f(u * P, v * P), 0);
+    /* nuages de la tempête : volutes claires et creux sombres */
+    DUST = texture(256, 256, (u, v) => { const n = Math.min(1, Math.max(0, (fbm(u, v) - 0.2) / 0.65));
+      return [Math.round(84 + 150 * n), Math.round(40 + 112 * n), Math.round(24 + 80 * n), Math.round(255 * (0.35 + 0.6 * n))]; });
+    /* sable soufflé au ras du sol : traînées étirées, plus denses en bas */
+    const sx = [[tnoise(201, 8), 8, 2, 0.6], [tnoise(202, 32), 32, 4, 0.4]];
+    DRIFT = texture(512, 128, (u, v) => { let n = 0; for (const [f, Px, Py, a] of sx) n += a * f(u * Px, v * Py);
+      const k = Math.pow(Math.sin(Math.PI * v), 1.6) * (0.35 + 0.65 * v) * Math.max(0, (n - 0.35) / 0.5);
+      return [224, 168, 120, Math.round(255 * Math.min(1, k) * 0.85)]; });
+    /* volutes du front : boules de poussière éclairées par le soleil (en haut à droite), bord effiloché */
+    BILLOW = [11, 12, 13].map((seed) => {
+      const f1 = tnoise(seed, 6), f2 = tnoise(seed + 50, 14), f3 = tnoise(seed + 90, 30);
+      return texture(192, 192, (u, v) => {
+        const dx = u - 0.5, dy = v - 0.5, d = Math.sqrt(dx * dx + dy * dy) * 2;
+        const n = 0.55 * f1(u * 6, v * 6) + 0.3 * f2(u * 14, v * 14) + 0.15 * f3(u * 30, v * 30);
+        const body = Math.min(1, Math.max(0, (1 - d - 0.35 * (1 - n)) / 0.35));
+        const lit = Math.min(1, Math.max(0, 0.45 + 0.9 * (dx - dy) * 0.9 + 0.5 * (n - 0.5)));
+        return [Math.round(92 + 140 * lit), Math.round(46 + 108 * lit), Math.round(28 + 76 * lit), Math.round(255 * body * 0.92)];
+      });
+    });
+    /* grain de pellicule */
+    const gr = rng(77);
+    GRAIN = texture(128, 128, () => { const l = Math.round(gr() * 255); return [l, l, l, 14]; });
+  }
+
   /* ---------- monde statique (dessiné une fois dans un canvas hors écran) ---------- */
   function ridge(g, base, amp, sc, n, col) {
     g.beginPath(); g.moveTo(-10, WH);
@@ -29,7 +84,55 @@ const Scene = (() => {
     g.lineTo(WW + 10, WH); g.closePath(); g.fillStyle = col; g.fill();
   }
   function box(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+  function drawSkyPhoto(g) {
+    /* ciel poussiéreux de fin de journée, raccordé à la brume de la photo */
+    const sky = g.createLinearGradient(0, 0, 0, TY + 60);
+    sky.addColorStop(0, '#21130e'); sky.addColorStop(0.35, '#55301f'); sky.addColorStop(0.72, '#a2663f'); sky.addColorStop(1, '#d9a173');
+    g.fillStyle = sky; g.fillRect(0, 0, WW, WH);
+    const sx = 1262, sy = 236;
+    let rg = g.createRadialGradient(sx, sy, 0, sx, sy, 220);
+    rg.addColorStop(0, 'rgba(210,228,250,.8)'); rg.addColorStop(0.1, 'rgba(150,190,240,.45)'); rg.addColorStop(0.4, 'rgba(130,165,215,.12)'); rg.addColorStop(1, 'rgba(130,165,215,0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(sx, sy, 220, 0, 7); g.fill();
+    g.fillStyle = '#f6f8ff'; g.beginPath(); g.arc(sx, sy, 7, 0, 7); g.fill();
+    g.fillStyle = 'rgba(235,220,205,.5)'; g.beginPath(); g.ellipse(330, 120, 5, 3.6, -0.4, 0, 7); g.fill();
+    /* voiles de poussière en altitude */
+    const r = rng(5);
+    for (let i = 0; i < 9; i++) {
+      const x = r() * WW, y = 90 + r() * 260, w = 260 + r() * 420, h = 10 + r() * 22;
+      const vg = g.createRadialGradient(x, y, 0, x, y, w);
+      vg.addColorStop(0, 'rgba(214,150,104,' + (0.05 + 0.06 * r()).toFixed(3) + ')'); vg.addColorStop(1, 'rgba(214,150,104,0)');
+      g.save(); g.translate(x, y); g.scale(1, h / w); g.translate(-x, -y); g.fillStyle = vg; g.beginPath(); g.arc(x, y, w, 0, 7); g.fill(); g.restore();
+    }
+    g.drawImage(terrain, 0, TY, WW, terrainH());
+    /* brume sur l'horizon : fond la limite entre la photo et le ciel */
+    const hz = g.createLinearGradient(0, TY - 30, 0, TY + 120);
+    hz.addColorStop(0, 'rgba(216,158,112,0)'); hz.addColorStop(0.35, 'rgba(216,158,112,.38)'); hz.addColorStop(1, 'rgba(216,158,112,0)');
+    g.fillStyle = hz; g.fillRect(0, TY - 30, WW, 150);
+  }
+  /* bâtiments accordés à la photo : teinte poussiéreuse, base ensablée, lumière venant du soleil (à droite) */
+  function gradeBuildings(bg) {
+    bg.save(); bg.globalCompositeOperation = 'source-atop';
+    bg.fillStyle = 'rgba(172,100,58,.24)'; bg.fillRect(0, 0, WW, WH);
+    const side = bg.createLinearGradient(0, 0, WW, 0);
+    side.addColorStop(0, 'rgba(28,14,10,.22)'); side.addColorStop(0.8, 'rgba(28,14,10,0)'); side.addColorStop(1, 'rgba(255,214,170,.06)');
+    bg.fillStyle = side; bg.fillRect(0, 0, WW, WH);
+    const dust = bg.createLinearGradient(0, GY - 60, 0, GY + 4);
+    dust.addColorStop(0, 'rgba(150,92,56,0)'); dust.addColorStop(1, 'rgba(150,92,56,.5)');
+    bg.fillStyle = dust; bg.fillRect(0, GY - 60, WW, 70);
+    bg.restore();
+  }
   function drawWorld(g) {
+    if (terrain) {
+      drawSkyPhoto(g);
+      const b = document.createElement('canvas'); b.width = WW * K; b.height = WH * K;
+      const bg = b.getContext('2d'); bg.scale(K, K);
+      drawBuildings(bg); gradeBuildings(bg);
+      g.drawImage(b, 0, 0, WW, WH);
+      return;
+    }
+    drawDrawnGround(g); drawBuildings(g);
+  }
+  function drawDrawnGround(g) {
     const sky = g.createLinearGradient(0, 0, 0, GY);
     sky.addColorStop(0, '#4a2f25'); sky.addColorStop(0.45, '#9c6544'); sky.addColorStop(0.85, '#d9a77c'); sky.addColorStop(1, '#e8c39c');
     g.fillStyle = sky; g.fillRect(0, 0, WW, WH);
@@ -56,6 +159,8 @@ const Scene = (() => {
     /* traces de rover */
     g.strokeStyle = 'rgba(60,32,22,.35)'; g.lineWidth = 1.2;
     for (const o of [0, 9]) { g.beginPath(); g.moveTo(0, 640 + o); g.bezierCurveTo(400, 600 + o, 700, 640 + o, 1050, 590 + o); g.bezierCurveTo(1200, 575 + o, 1350, 600 + o, 1600, 610 + o); g.stroke(); }
+  }
+  function drawBuildings(g) {
     const L = '#cfc6bd', M = '#9c928a', D = '#5d544e', SH = 'rgba(40,20,14,.35)';
     const shadow = (x, w) => { g.fillStyle = SH; g.beginPath(); g.ellipse(x, GY + 2, w, 5, 0, 0, 7); g.fill(); };
     /* Centrale Curie : générateur à radioisotope + panneaux solaires */
@@ -107,7 +212,7 @@ const Scene = (() => {
     box(g, 1444, 390, 18, 3, D); box(g, 1444, 470, 18, 3, D);
   }
   function ensureWorld() {
-    const key = 'w';
+    const key = terrain ? 'photo' : 'dessin';
     if (off && offKey === key) return;
     off = document.createElement('canvas'); off.width = WW * K; off.height = WH * K;
     const g = off.getContext('2d'); g.scale(K, K); drawWorld(g); offKey = key;
@@ -123,9 +228,9 @@ const Scene = (() => {
       fg.addColorStop(0, 'rgba(255,250,230,1)'); fg.addColorStop(0.3, 'rgba(255,190,90,.95)'); fg.addColorStop(1, 'rgba(255,120,40,0)');
       g.fillStyle = fg; g.beginPath(); g.moveTo(1421, 548); g.quadraticCurveTo(1430, 548 + fl * 2.4, 1439, 548); g.fill();
     }
-    g.fillStyle = '#e9e4de'; g.beginPath(); g.roundRect(1418, 372, 24, 176, 3); g.fill();
+    g.fillStyle = terrain ? '#d9cdc0' : '#e9e4de'; g.beginPath(); g.roundRect(1418, 372, 24, 176, 3); g.fill();
     g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(1432, 372, 10, 176);
-    g.fillStyle = '#e9e4de'; g.beginPath(); g.moveTo(1418, 374); g.quadraticCurveTo(1430, 322, 1442, 374); g.fill();
+    g.fillStyle = terrain ? '#d9cdc0' : '#e9e4de'; g.beginPath(); g.moveTo(1418, 374); g.quadraticCurveTo(1430, 322, 1442, 374); g.fill();
     g.fillStyle = '#b0552f'; g.fillRect(1418, 420, 24, 5);
     g.fillStyle = '#5d544e';
     g.beginPath(); g.moveTo(1418, 520); g.lineTo(1406, 548); g.lineTo(1418, 548); g.fill();
@@ -137,14 +242,49 @@ const Scene = (() => {
   function drawStorm(g, time) {
     const fx = stormFront();
     if (fx < -130) return;
-    const lg = g.createLinearGradient(fx - 420, 0, fx + 60, 0);
-    lg.addColorStop(0, 'rgba(88,44,28,.96)'); lg.addColorStop(0.55, 'rgba(126,66,38,.9)'); lg.addColorStop(0.86, 'rgba(170,98,56,.62)'); lg.addColorStop(1, 'rgba(196,124,74,0)');
-    g.fillStyle = lg; g.beginPath(); g.moveTo(-60, -600);
-    for (let y = -600; y <= WH + 600; y += 12) {
+    const edge = [];
+    for (let y = -700; y <= WH + 500; y += 12) {
       const e = 46 * nzS(y * 0.012 + time * 0.25) + 22 * Math.sin(y * 0.035 + time * 0.9) + 14 * nz(y * 0.05 - time * 0.6);
-      g.lineTo(fx + e - (y < 200 ? Math.min(200 - y, 400) * 0.25 : 0), y);
+      edge.push([fx + e - (y < 200 ? Math.min(200 - y, 400) * 0.25 : 0), y]);
     }
-    g.lineTo(-60, WH + 600); g.closePath(); g.fill();
+    const path = () => { g.beginPath(); g.moveTo(-400, -700); for (const [x, y] of edge) g.lineTo(x, y); g.lineTo(-400, WH + 500); g.closePath(); };
+    const lg = g.createLinearGradient(fx - 620, 0, fx + 60, 0);
+    if (terrain) { lg.addColorStop(0, 'rgba(66,32,20,.98)'); lg.addColorStop(0.45, 'rgba(104,52,30,.95)'); lg.addColorStop(0.82, 'rgba(158,90,52,.82)'); lg.addColorStop(1, 'rgba(196,124,74,0)'); }
+    else { lg.addColorStop(0, 'rgba(88,44,28,.96)'); lg.addColorStop(0.55, 'rgba(126,66,38,.9)'); lg.addColorStop(0.86, 'rgba(170,98,56,.62)'); lg.addColorStop(1, 'rgba(196,124,74,0)'); }
+    g.fillStyle = lg; path(); g.fill();
+    /* nuages qui roulent dans le mur : deux couches de texture à des vitesses différentes */
+    if (DUST && !low) {
+      g.save(); path(); g.clip();
+      const pat = g.createPattern(DUST, 'repeat');
+      if (pat && pat.setTransform) {
+        const M = (tx, ty, sc) => (typeof DOMMatrix !== 'undefined' ? new DOMMatrix().translate(tx, ty).scale(sc) : null);
+        const m1 = M(-time * 14, -time * 9, 1.7), m2 = M(time * 22, -time * 4, 3.4);
+        if (m1) {
+          pat.setTransform(m1); g.globalAlpha = 0.5; g.fillStyle = pat; g.fillRect(fx - 1400, -700, 1520, WH + 1200);
+          const pat2 = g.createPattern(DUST, 'repeat'); pat2.setTransform(m2);
+          g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.45; g.fillStyle = pat2; g.fillRect(fx - 1400, -700, 1520, WH + 1200);
+        }
+      }
+      g.restore();
+    }
+    /* bord éclairé par le soleil : le front de la tempête brille légèrement */
+    g.save(); g.lineJoin = 'round';
+    for (const [w, a] of [[34, 0.07], [14, 0.13], [5, 0.16]]) {
+      g.strokeStyle = 'rgba(240,178,120,' + a + ')'; g.lineWidth = w;
+      g.beginPath(); edge.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+    }
+    g.restore();
+    /* volutes qui roulent le long du front, du sol jusque très haut dans le ciel */
+    if (BILLOW.length) {
+      const n = low ? 9 : 18;
+      for (let k = 0; k < n; k++) {
+        const y = -520 + k * (WH + 560) / n + 14 * Math.sin(time * 0.4 + k), j = 34 * nz2(k * 2.7 + time * 0.3);
+        const x = fx - 40 + j - (y < 200 ? Math.min(200 - y, 400) * 0.25 : 0);
+        const sz = (150 + 120 * nz3(k * 1.9 + 3)) * (y > GY - 80 ? 0.75 : 1), rot = time * (k % 2 ? 0.05 : -0.04) + k;
+        g.save(); g.translate(x, y); g.rotate(rot); g.globalAlpha = 0.9;
+        g.drawImage(BILLOW[k % BILLOW.length], -sz / 2, -sz / 2, sz, sz); g.restore();
+      }
+    }
     /* volutes le long du front */
     for (let k = 0; k < 9; k++) {
       const y = 60 + k * 72 + 18 * Math.sin(time * 0.5 + k), x = fx - 30 + 26 * nz2(k * 3.3 + time * 0.35), r = 70 + 26 * nz3(k * 1.7 + time * 0.2);
@@ -182,6 +322,39 @@ const Scene = (() => {
       g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x - q.vx * 0.05, q.y - q.vy * 0.05); g.stroke();
     }
   }
+  /* sable qui file au ras du sol, sur deux plans (le plus proche va plus vite) */
+  function drawDrift(g, time) {
+    if (!DRIFT) return;
+    const a0 = 0.1 + 0.5 * st.p;
+    for (const [y, hgt, sp, sc, a] of [[GY - 92, 118, 150, 1, a0], [612, 150, 320, 1.9, a0 * 0.8]]) {
+      const pat = g.createPattern(DRIFT, 'repeat-x');
+      if (!pat || !pat.setTransform || typeof DOMMatrix === 'undefined') return;
+      pat.setTransform(new DOMMatrix().translate((time * sp) % (512 * sc), y).scale(sc, hgt / 128));
+      g.globalAlpha = Math.min(0.75, a); g.fillStyle = pat; g.fillRect(0, y, WW, hgt);
+    }
+    g.globalAlpha = 1;
+  }
+  const puffs = Array.from({ length: 7 }, (_, i) => { const r = rng(300 + i); return { o: r(), y: 0.35 + 0.6 * r(), r: 140 + 160 * r(), v: 70 + 90 * r() }; });
+  function drawPuffs(time) {
+    if (low) return;
+    const a = 0.04 + 0.12 * st.p, span = W + 800;
+    for (const q of puffs) {
+      const x = ((q.o * span + time * q.v * (1 + st.p)) % span) - 400, y = H * q.y + 20 * Math.sin(time * 0.4 + q.o * 9), r = q.r * Math.max(1, H / 768);
+      const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
+      rg.addColorStop(0, 'rgba(206,142,96,' + a.toFixed(3) + ')'); rg.addColorStop(1, 'rgba(206,142,96,0)');
+      ctx.fillStyle = rg; ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
+  }
+  function drawGrain() {
+    if (low || !GRAIN) return;
+    const pat = ctx.createPattern(GRAIN, 'repeat');
+    if (pat && pat.setTransform && typeof DOMMatrix !== 'undefined') pat.setTransform(new DOMMatrix().translate(Math.random() * 128, Math.random() * 128));
+    ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
+  }
+  /* mode allégé : si l'ordinateur peine (images trop longues à dessiner), on retire les effets coûteux */
+  let low = false, drawCost = 0, drawN = 0;
+  function measure(ms) { if (low || reduce) return; drawN++; drawCost = drawCost * 0.95 + ms * 0.05; if (drawN > 90 && drawCost > 24) low = true; }
+
   function drawBeacons(g, time) {
     st.mods.forEach((ok, i) => {
       const [x, y] = BEACON[i];
@@ -775,20 +948,28 @@ const Scene = (() => {
   }
   function draw() {
     if (!W) return;
+    const t0 = performance.now();
+    makeTextures();
     ensureWorld();
     const s = scaleNow(); clampCam(s);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#4a2f25'; ctx.fillRect(0, 0, W, H);
-    const gyS = (GY - cam.y) * s + H / 2; ctx.fillStyle = '#4e2b1e'; ctx.fillRect(0, gyS, W, H - gyS);
+    ctx.fillStyle = terrain ? '#21130e' : '#4a2f25'; ctx.fillRect(0, 0, W, H);
+    const gyS = (GY - cam.y) * s + H / 2; ctx.fillStyle = terrain ? '#3b271d' : '#4e2b1e'; ctx.fillRect(0, gyS, W, H - gyS);
     ctx.setTransform(s * dpr, 0, 0, s * dpr, (W / 2 - cam.x * s) * dpr, (H / 2 - cam.y * s) * dpr);
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(off, 0, 0, WW, WH);
+    if (terrain) {   /* bas de la photo, sous le cadre du monde (vue d'ensemble avec le tableau de bord) */
+      const th = terrainH(), ih = terrain.naturalHeight, sy = (WH - TY) / th * ih;
+      if (TY + th > WH) ctx.drawImage(terrain, 0, sy, terrain.naturalWidth, ih - sy, 0, WH, WW, TY + th - WH);
+      ctx.fillStyle = '#3b271d'; ctx.fillRect(0, TY + th - 1, WW, 900);
+    }
     drawBeacons(ctx, t);
     drawEffects(ctx, t);
     drawRepair(ctx, t);
     rocket(ctx, st.launch ? st.launch.lift : 0, t);
     for (const sm of smoke) { ctx.fillStyle = 'rgba(205,170,140,' + sm.a.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(sm.x, sm.y, sm.r, 0, 7); ctx.fill(); }
     drawStorm(ctx, t);
+    drawDrift(ctx, t);
     /* la coupe d'un module est un schéma : la tempête ne la masque pas, seule la poussière passe devant */
     drawInterior(ctx, t);
     drawWaves(ctx);
@@ -796,9 +977,12 @@ const Scene = (() => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (st.p > 0) { ctx.fillStyle = 'rgba(60,26,14,' + (0.32 * st.p).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
     if (flash > 0) { ctx.fillStyle = 'rgba(255,230,200,' + (0.1 * flash).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+    drawPuffs(t);
     const vg = ctx.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.max(W, H) * 0.8);
     vg.addColorStop(0, 'rgba(10,6,5,0)'); vg.addColorStop(1, 'rgba(10,6,5,.55)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    drawGrain();
+    measure(performance.now() - t0);
     if (frameCb) frameCb();
   }
   function resize() {
