@@ -81,9 +81,11 @@ const Space3D = (() => {
     varying vec2 vQ;
     uniform vec3 uFwd, uRight, uUp, uC, uL;
     uniform vec2 uLs;
-    uniform float uTanX, uTanY, uR, uH, uPix, uExp, uTime, uStormR;
+    uniform float uTanX, uTanY, uR, uH, uPix, uExp, uTime, uStormR, uDust;
     uniform mat3 uBody;
-    uniform vec4 uRegB, uFl0, uFl1, uFl2;
+    uniform vec4 uRegB;
+    uniform vec4 uFl[8];
+    uniform float uFk[8];
     uniform sampler2D uMap, uReg, uNoise, uDome;
     const float PI=3.14159265, HS=11., HTOP=16., HICE=26.;
     const vec3 SCAT=vec3(.60,.33,.18), SUN=vec3(2.3,2.15,1.95);
@@ -99,19 +101,22 @@ const Space3D = (() => {
       return t1>0.;
     }
     /* la tempête : couverture (0 à 1) et hauteur du sommet (km), en coordonnées locales s = (est, sud) */
-    float cover(vec2 s){
+    /* distance (km) au front de la tempête, positive à l'intérieur */
+    float stormDist(vec2 s){
       vec2 q=s-SC; float r=length(q);
       float a=1.7*exp(-r/240.), c=cos(a), sn=sin(a);
       vec2 w=vec2(c*q.x-sn*q.y, sn*q.x+c*q.y);
-      float e=(nz(w/1100.+vec2(.31,.17)).a-.5)*240.+(nz(w/190.+vec2(.6,.2)).r-.5)*45.;
-      return smoothstep(-8.,46.,uStormR+e-r);
+      float e=(nz(w/1100.+vec2(.31,.17)).a-.5)*240.+(nz(w/190.+vec2(.6,.2)).r-.5)*45.
+             +(nz(w/38.+vec2(.2,.7)).g-.5)*22.+(nz(w/11.+vec2(.5,.1)).b-.5)*6.;
+      return uStormR+e-r;
     }
+    float cover(vec2 s){ return smoothstep(-8.,40.,stormDist(s)); }
     /* hauteur du sommet de la tempête (km) : grandes boursouflures qui roulent lentement */
     float stormH(vec2 s, float cv){
       float d1=texture2D(uDome,s/300.+vec2(uTime*.0005,uTime*.0002)).r;
       float d2=texture2D(uDome,s/110.+vec2(-uTime*.001,uTime*.0007)).g;
       float d0=texture2D(uDome,s/1500.+.37).b;
-      return smoothstep(0.,.42,cv)*(2.5+4.5*d0+5.*d1+2.6*d2);
+      return smoothstep(0.,.75,cv)*(2.5+4.5*d0+5.*d1+2.6*d2);
     }
     /* relief fin des volutes, seulement pour l'éclairage */
     vec2 bump(vec2 s){
@@ -120,9 +125,22 @@ const Space3D = (() => {
       float a=texture2D(uDome,q).g, ax=texture2D(uDome,q+vec2(e/34.,0.)).g, az=texture2D(uDome,q+vec2(0.,e/34.)).g;
       return vec2(a-ax,a-az)*2.2;
     }
+    /* éclairs : lueur dans le nuage, large halo, et éclairs rampants (traits fins qui serpentent sur le sommet) */
     float flash(vec2 s){
-      vec2 a=s-uFl0.xy, b=s-uFl1.xy, c=s-uFl2.xy;
-      return uFl0.w*exp(-dot(a,a)/(uFl0.z*uFl0.z))+uFl1.w*exp(-dot(b,b)/(uFl1.z*uFl1.z))+uFl2.w*exp(-dot(c,c)/(uFl2.z*uFl2.z));
+      float f=0.;
+      for(int k=0;k<8;k++){
+        vec4 F=uFl[k];
+        if(F.w>.01){
+          vec2 d=s-F.xy; float r2=dot(d,d)/(F.z*F.z);
+          if(r2<16.){
+            vec2 q=d/F.z+uFk[k]*vec2(7.31,3.17);
+            float n=nz(q*.09).r*.6+nz(q*.23).g*.4;
+            float line=exp(-pow((n-.5)/.012,2.))*exp(-r2*.22);
+            f+=F.w*(exp(-r2)+.3*exp(-r2*.2)+1.8*line);
+          }
+        }
+      }
+      return f;
     }
     /* nuages de glace d'eau, fins et étirés par le vent */
     float ice(vec2 s){
@@ -149,7 +167,7 @@ const Space3D = (() => {
     vec3 haze(vec3 c, float t, float nd){
       float davg=uH<.5?1.:HS/uH*(1.-exp(-uH/HS));
       float od=davg*t*.011;
-      vec3 ins=vec3(.46,.22,.11)*SUN*.38*smoothstep(-.2,.35,nd);
+      vec3 ins=vec3(.44,.29,.18)*SUN*.36*smoothstep(-.2,.35,nd);
       return c*exp(-od)+ins*(1.-exp(-od));
     }
     vec3 ground(vec3 n, float t){
@@ -161,7 +179,7 @@ const Space3D = (() => {
       vec3 ar=texture2D(uReg,clamp(ur,0.,1.)).rgb;
       float wr=smoothstep(0.,.05,ur.x)*(1.-smoothstep(.95,1.,ur.x))*smoothstep(0.,.08,ur.y)*(1.-smoothstep(.92,1.,ur.y));
       a=mix(a,ar,wr);
-      a=pow(a,vec3(2.2)); float l=dot(a,vec3(.3,.55,.15)); a=mix(vec3(l),a,.82)*.9;
+      a=pow(a,vec3(2.2)); float l=dot(a,vec3(.3,.55,.15)); a=mix(vec3(l),a,1.05)*.92;
       vec2 s=n.xz*uR;
       float dd=det(s), off=clamp(foot*3.,.03,30.);
       float rel=1.+(dd-det(s+uLs*off))*2.6;
@@ -172,7 +190,17 @@ const Space3D = (() => {
       float relief=clamp(rel*(1.+k2.x*.8),.4,1.9);
       /* ombre portée par le mur de poussière, du côté opposé au Soleil */
       relief*=1.-.55*smoothstep(.15,.5,cover(s+uLs*9.));
-      return (a*diff*SUN*relief+a*SCAT*.1*smoothstep(-.2,.3,nd))*.62;
+      vec3 c=(a*diff*SUN*relief+a*SCAT*.1*smoothstep(-.2,.3,nd))*.62;
+      /* voile de poussière autour de la tempête : le bord n'est jamais net, vu de loin */
+      float veil=smoothstep(-110.,10.,stormDist(s))*.6;
+      return mix(c,vec3(.50,.37,.24)*SUN*(.15+.55*max(nd,0.))*.62,veil);
+    }
+    /* poussière soulevée près du sol par la tempête (épaisse au pas de tir, elle s'éclaircit en altitude) */
+    float dustOD(float t, float mu){
+      float HD=2.6, k=.26*uDust, h0=max(uH,0.); t=min(t,4000.);
+      if(abs(mu)<.02) return k*exp(-h0/HD)*t;
+      float h1=max(h0+mu*t,0.);
+      return k*HD/mu*(exp(-h0/HD)-exp(-h1/HD));
     }
     vec4 sky(vec3 d, vec3 o, float b, float cosT){
       float ha, path; vec3 upA;
@@ -208,7 +236,30 @@ const Space3D = (() => {
         tB=min(tB,tA+900.);
         vec3 pA=o+d*tA, pB=o+d*tB, pM=o+d*(.5*(tA+tB));
         float dmin=min(min(length(normalize(pA).xz*uR-SC),length(normalize(pB).xz*uR-SC)),length(normalize(pM).xz*uR-SC));
-        if(tB>tA&&dmin<uStormR+200.){
+        float wv=1.-smoothstep(22.,40.,uH);
+        if(tB>tA&&dmin<uStormR+200.&&wv>0.){
+          /* près du sol : densité de poussière accumulée le long du rayon (bords doux, éclairs dans la masse) */
+          float t2=min(tB,tA+420.), T=1.; vec3 acc=vec3(0.);
+          float jit=hs(vec3(gl_FragCoord.xy,uTime));
+          for(int i=0;i<22;i++){
+            float k0=(float(i)+jit)/22., k1=(float(i)+1.+jit)/22.;
+            float ta=tA+(t2-tA)*k0*k0, tb=tA+(t2-tA)*k1*k1, ds=tb-ta;
+            vec3 p=o+d*(.5*(ta+tb)); float lp=length(p); vec2 s=(p/lp).xz*uR; float h=lp-uR;
+            float c=cover(s);
+            if(c>.01){
+              float H=stormH(s,c), den=c*smoothstep(H+.8,H-2.5,h)*.32;
+              if(den>.001){
+                float lit=smoothstep(H-7.,H,h);
+                vec3 cs=vec3(.30,.17,.10)*SUN*(.10+.42*lit*max(uL.y,0.))+vec3(.70,.78,1.)*flash(s)*.5*exp(-max(H-h,0.)/5.);
+                float a=1.-exp(-den*ds);
+                acc+=T*a*cs; T*=1.-a;
+                if(T<.02) break;
+              }
+            }
+          }
+          col=mix(col,acc+T*col,wv); vis*=mix(1.,T,wv);
+        }
+        if(tB>tA&&dmin<uStormR+200.&&wv<1.){
           float t=tA, th=-1., near=1., tn0=0.;
           for(int i=0;i<44;i++){
             vec3 p=o+d*t; float lp=length(p); vec2 s=(p/lp).xz*uR;
@@ -222,25 +273,28 @@ const Space3D = (() => {
           if(th<0.&&near<1.){
             vec3 n=normalize(o+d*tn0); vec2 s=n.xz*uR;
             float f=(1.-near)*(1.-near)*.85;
-            vec3 dc=vec3(.50,.31,.19)*SUN*(.3+.35*max(dot(n,uL),0.))*.62;
-            col=mix(col,haze(dc,tn0,dot(n,uL)),f); vis*=1.-f;
+            vec3 dc=vec3(.34,.20,.12)*SUN*(.22+.4*max(dot(n,uL),0.))*.62;
+            f*=(1.-wv)*(1.-smoothstep(40.,150.,uH)); col=mix(col,haze(dc,tn0,dot(n,uL)),f); vis*=1.-f;
           }
           if(th>0.){
             vec3 p=o+d*th; vec3 n=normalize(p); vec2 s=n.xz*uR;
             float e=.8, c0=cover(s), h0=stormH(s,c0);
             float hx=stormH(s+vec2(e,0.),cover(s+vec2(e,0.))), hz=stormH(s+vec2(0.,e),cover(s+vec2(0.,e)));
-            vec2 bm=bump(s);
+            vec3 tn0=normalize(vec3(-(hx-h0)/e,0.,-(hz-h0)/e)+n);
+            /* flancs raides du front : lisses et dans l'ombre, sans le grain du sommet (évite les stries) */
+            float steep=smoothstep(.25,.7,1.-dot(tn0,n));
+            vec2 bm=bump(s)*(1.-steep);
             vec3 tn=normalize(vec3(-(hx-h0)/e+bm.x,0.,-(hz-h0)/e+bm.y)+n);
             float ld=dot(tn,uL);
             float hsun=stormH(s+uLs*3.,cover(s+uLs*3.));
             float sh=smoothstep(-3.,.5,h0-hsun);
-            float dif=pow(clamp(ld*.55+.45,0.,1.),1.3)*mix(.66,1.,sh);
-            float ao=mix(.5,1.,smoothstep(2.,11.,h0));
-            vec3 alb=mix(vec3(.36,.19,.105),vec3(.57,.36,.22),smoothstep(3.,12.,h0))*(.93+.14*nz(s/30.).b);
+            float dif=clamp(ld,0.,1.)*mix(.5,1.,sh)*.85+.14;
+            float ao=mix(.42,1.,smoothstep(2.,11.,h0));
+            vec3 alb=mix(vec3(.30,.19,.115),vec3(.54,.39,.26),smoothstep(3.,12.,h0))*(.9+.2*mix(nz(s/30.).b,.5,steep))*(.8+.4*nz(s/170.+vec2(uTime*.0005,0.)).a);
             alb*=mix(.62,1.,smoothstep(.5,5.,length(p)-uR));
-            vec3 sc=(alb*SUN*dif*.66+alb*SCAT*.22)*ao;
-            float fl=flash(s); sc+=vec3(.70,.78,1.)*(fl+fl*fl*.6)*(1.6-.7*clamp(h0/14.,0.,1.));
-            float edge=smoothstep(.0,.3,c0);
+            vec3 sc=(alb*SUN*dif*.66+alb*SCAT*.22)*ao*mix(1.,.62,steep);
+            float fl=flash(s); sc+=vec3(.72,.80,1.)*(fl+fl*fl*.5)*(1.5-.6*clamp(h0/14.,0.,1.));
+            float edge=smoothstep(.0,.55,c0)*(1.-wv);
             col=mix(col,haze(sc,th,dot(n,uL)),edge); vis*=1.-edge; tSurf=th;
           }
         }
@@ -258,6 +312,13 @@ const Space3D = (() => {
             col=mix(col,haze(cl,tc,ld),a); vis*=1.-a;
           }
         }
+      }
+      if(uDust>0.){
+        float mu=dot(d,normalize(o)), od=dustOD(tSurf,mu);
+        vec3 dc=vec3(.25,.14,.083)*SUN*(.30+.15*max(cosT,0.));
+        col=col*exp(-od)+dc*(1.-exp(-od)); vis*=exp(-od*1.5);
+        /* sous la couche de poussière, le Soleil est voilé : tout est plus sombre près du sol */
+        col*=exp(-uDust*.9*exp(-max(uH,0.)/2.6));
       }
       gl_FragColor=vec4(tone(col*uExp),vis);
     }`;
@@ -378,7 +439,7 @@ const Space3D = (() => {
       vec3 n=normalize(vN), v=normalize(-vW);
       float fz=abs(dot(n,v)), t=vT;
       float fl=.88+.12*sin(uTime*61.+t*31.)+.06*sin(uTime*37.-t*13.);
-      float a=pow(fz,1.7)*pow(1.-t,1.2+1.3*uVac)*uAlpha*fl;
+      float a=pow(fz,1.7)*pow(1.-t,1.2+1.3*uVac)*uAlpha*fl*(1.-smoothstep(.45,.95,t)*uVac);
       /* disques de Mach : des nœuds brillants régulièrement espacés dans le jet, en air dense */
       float dia=0.;
       for(int k=1;k<=5;k++){ float tk=.07*float(k)+.01*float(k*k); dia+=exp(-pow((t-tk)/.016,2.))*(1.-.16*float(k)); }
@@ -512,8 +573,9 @@ const Space3D = (() => {
 
   /* ---------- textures ---------- */
   /* bruit de valeur périodique (256 × 256), quatre canaux à des fréquences différentes */
-  function makeNoise(N) {
-    const d = new Uint8Array(N * N * 4), tmp = new Float32Array(N * N);
+  const NOISE_CH = [[8, 5, 11], [16, 4, 23], [32, 3, 37], [4, 5, 51]];
+  function makeNoise(N, only, d) {
+    d = d || new Uint8Array(N * N * 4); const tmp = new Float32Array(N * N);
     const hash = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
     const vnoise = (x, y, per, s) => {
       const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
@@ -521,7 +583,8 @@ const Space3D = (() => {
       const a = hash(x0, y0, s), b = hash(x1, y0, s), c = hash(x0, y1, s), e = hash(x1, y1, s);
       return a + (b - a) * ux + (c - a) * uy + (a - b - c + e) * ux * uy;
     };
-    [[8, 5, 11], [16, 4, 23], [32, 3, 37], [4, 5, 51]].forEach(([cells, oct, seed], ch) => {
+    NOISE_CH.forEach(([cells, oct, seed], ch) => {
+      if (only != null && ch !== only) return;
       let lo = 1e9, hi = -1e9;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         let s = 0, amp = 0.5, f = cells;
@@ -533,10 +596,11 @@ const Space3D = (() => {
     return d;
   }
   /* dômes arrondis (un par cellule, périodiques) : les volutes en chou-fleur du sommet de la tempête */
-  function makeDomes(N) {
-    const d = new Uint8Array(N * N * 4);
+  function makeDomes(N, only, d) {
+    d = d || new Uint8Array(N * N * 4);
     const hash = (x, y, s) => { let h = (x * 1597334677 + y * 3812015801 + s * 958282133) | 0; h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
     [[12, 3], [24, 5], [6, 7]].forEach(([cells, seed], ch) => {
+      if (only != null && ch !== only) return;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const fx = x / N * cells, fy = y / N * cells, cx = Math.floor(fx), cy = Math.floor(fy);
         let v = 0;
@@ -549,7 +613,7 @@ const Space3D = (() => {
         d[(y * N + x) * 4 + ch] = Math.round(v * 255);
       }
     });
-    for (let i = 0; i < N * N; i++) d[i * 4 + 3] = 255;
+    if (only == null || only === 2) for (let i = 0; i < N * N; i++) d[i * 4 + 3] = 255;
     return d;
   }
   /* lecture du bruit côté JavaScript (bilinéaire, périodique), pour placer le front de la tempête */
@@ -562,7 +626,8 @@ const Space3D = (() => {
   function stormEdge(x, z) {
     const q = [x - STORM_C[0], z - STORM_C[1]], r = Math.hypot(q[0], q[1]), a = 1.7 * Math.exp(-r / 240), c = Math.cos(a), s = Math.sin(a);
     const w = [c * q[0] - s * q[1], s * q[0] + c * q[1]];
-    const e = (noiseAt(3, w[0] / 1100 + 0.31, w[1] / 1100 + 0.17) - 0.5) * 240 + (noiseAt(0, w[0] / 190 + 0.6, w[1] / 190 + 0.2) - 0.5) * 45;
+    const e = (noiseAt(3, w[0] / 1100 + 0.31, w[1] / 1100 + 0.17) - 0.5) * 240 + (noiseAt(0, w[0] / 190 + 0.6, w[1] / 190 + 0.2) - 0.5) * 45
+      + (noiseAt(1, w[0] / 38 + 0.2, w[1] / 38 + 0.7) - 0.5) * 22 + (noiseAt(2, w[0] / 11 + 0.5, w[1] / 11 + 0.1) - 0.5) * 6;
     return stormR + e - r;
   }
   /* rayon de la tempête choisi pour que son front passe à 8 km à l'ouest de la base */
@@ -602,13 +667,18 @@ const Space3D = (() => {
     return false;
   }
 
-  /* ---------- préparation : une étape par appel, pendant le gros plan 2D du décollage ---------- */
-  let stage = 0;
+  /* ---------- préparation : une étape à la fois, en arrière-plan pendant la partie ----------
+     Chaque étape prend quelques dizaines de millisecondes au plus. scene.js les lance quand le navigateur
+     est libre (requestIdleCallback), longtemps avant le décollage ; s'il en reste au moment du décollage,
+     elles se font pendant le gros plan 2D. */
+  let stage = 0, domeData = null, costPx = 0, idleOn = false;
   const STEPS = [
     () => {
       cv = document.createElement('canvas'); cv.width = 16; cv.height = 16;
       gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
       if (!gl) throw new Error('WebGL indisponible');
+      /* contexte perdu (veille, pilote) : tout sera refait au prochain besoin */
+      cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lostContext(); });
       ext.deriv = gl.getExtension('OES_standard_derivatives');
       ext.aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
       ext.par = gl.getExtension('KHR_parallel_shader_compile');
@@ -624,18 +694,28 @@ const Space3D = (() => {
       partBuf = gl.createBuffer();
       buildShip(); buildStation(); buildFx();
     },
+    () => { if (!noiseData) noiseData = makeNoise(256, 0); },
+    () => { if (!noiseData.ready) makeNoise(256, 1, noiseData); },
+    () => { if (!noiseData.ready) makeNoise(256, 2, noiseData); },
+    () => { if (!noiseData.ready) { makeNoise(256, 3, noiseData); noiseData.ready = true; } pinStorm(); },
+    () => { if (!domeData) domeData = makeDomes(256, 0); },
+    () => { if (!domeData.ready) makeDomes(256, 1, domeData); },
+    () => { if (!domeData.ready) { makeDomes(256, 2, domeData); domeData.ready = true; } },
     () => {
-      noiseData = makeNoise(256); pinStorm();
       TEX.noise = texture(noiseData, { n: 256, repeat: true, mip: true });
-      TEX.domes = texture(makeDomes(256), { n: 256, repeat: true, mip: true });
+      TEX.domes = texture(domeData, { n: 256, repeat: true, mip: true });
       TEX.map = solid([196, 98, 60]); TEX.reg = solid([196, 98, 60]); TEX.mw = solid([0, 0, 0]);
       preload();
     },
     () => { photo('map', { repeat: true, mip: true }); },
     () => { photo('reg', { mip: true }); },
     () => { photo('mw', { repeat: true }); },
-    () => { warm(); }
+    () => { warm(); },
+    () => { calibrate(); }
   ];
+  function lostContext() {
+    gl = null; cv = null; stage = 0; P = {}; MESH = {}; TEX = {}; fbo = null; fboTex = null; fboW = 0; fboH = 0; quadBuf = null; partBuf = null;
+  }
   function step(sync) {
     if (gl === null && stage > 0) return false;
     try {
@@ -651,14 +731,39 @@ const Space3D = (() => {
       failed = true; gl = null; stage = STEPS.length; return false;
     }
   }
-  function ready() { if (failed) return false; if (stage < STEPS.length) step(true); if (!failed) { photo('map', { repeat: true, mip: true }); photo('reg', { mip: true }); photo('mw', { repeat: true }); } return !failed && !!gl; }
+  function ready() { if (failed) return false; if (stage < STEPS.length) step(true); if (!failed && gl) { photo('map', { repeat: true, mip: true }); photo('reg', { mip: true }); photo('mw', { repeat: true }); } return !failed && !!gl; }
+  /* préparation en arrière-plan : une étape quand le navigateur est libre, sans gêner le jeu */
+  function prepareIdle() {
+    if (idleOn || failed) return;
+    idleOn = true;
+    const ric = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 2000 }) : (f) => setTimeout(f, 200);
+    const tick = () => {
+      if (failed || stage >= STEPS.length) { idleOn = false; return; }
+      step(false);
+      setTimeout(() => ric(tick), 120);
+    };
+    ric(tick);
+  }
   /* une image minuscule de chaque acte : force le pilote à finir de préparer shaders et textures */
   function warm() {
     const keep = [parts, lastTm, docked, flashT, lastNoz, seeded];
-    render(6, 32, 18, { T: 1.6, A: 5, O: 15, D: 24, dpr: 1, warm: true });
-    render(20, 32, 18, { T: 1.6, A: 5, O: 15, D: 24, dpr: 1, warm: true });
+    render(6, 32, 18, { T: 1.6, A: 5, O: 19, D: 28, dpr: 1, warm: true });
+    render(24, 32, 18, { T: 1.6, A: 5, O: 19, D: 28, dpr: 1, warm: true });
     [parts, lastTm, docked, flashT, lastNoz, seeded] = keep;
     gl.finish();
+  }
+  /* mesure de la vitesse de la carte graphique sur l'image la plus coûteuse (au-dessus de la tempête),
+     pour choisir d'emblée la bonne résolution du monde au décollage */
+  function calibrate() {
+    const W0 = 480, H0 = 270, c = camAct2(9);
+    cv.width = W0; cv.height = H0;
+    setCamera(c.pos, c.look, c.up, c.fov, W0, H0); cam.exp = 0.95; cam.dust = 1;
+    /* lire un pixel oblige la carte graphique à finir l'image : la durée mesurée est réelle */
+    const px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    drawWorld(1, W0, H0, 1, 12); sync();
+    const t0 = performance.now(); drawWorld(1, W0, H0, 1, 12.2); sync();
+    costPx = (performance.now() - t0) / (W0 * H0);
+    if (!(costPx > 2e-6)) costPx = 0;   /* mesure invraisemblable : on garde la valeur prudente par défaut */
   }
 
   /* ---------- rendu ---------- */
@@ -697,8 +802,9 @@ const Space3D = (() => {
     gl.uniform1f(pr.u('uR'), R); gl.uniform1f(pr.u('uH'), hh); gl.uniform1f(pr.u('uPix'), 2 * cam.tanY / wh);
     gl.uniform1f(pr.u('uExp'), cam.exp); gl.uniform1f(pr.u('uTime'), time); gl.uniform1f(pr.u('uStormR'), stormR);
     gl.uniformMatrix3fv(pr.u('uBody'), false, BODY); gl.uniform4f(pr.u('uRegB'), REG[0], REG[1], REG[2], REG[3]);
-    const F = flashes.slice(0, 3); while (F.length < 3) F.push({ x: 1e5, z: 1e5, r: 1, i: 0 });
-    F.forEach((f, k) => gl.uniform4f(pr.u('uFl' + k), f.x, f.z, f.r, f.i));
+    const FL = new Float32Array(32), FK = new Float32Array(8);
+    flashes.slice(0, 8).forEach((f, k) => { FL.set([f.x, f.z, f.r, f.i], k * 4); FK[k] = f.seed || 0; });
+    gl.uniform4fv(pr.u('uFl'), FL); gl.uniform1fv(pr.u('uFk'), FK); gl.uniform1f(pr.u('uDust'), cam.dust || 0);
     bindTex(0, TEX.map, pr, 'uMap'); bindTex(1, TEX.reg, pr, 'uReg'); bindTex(2, TEX.noise, pr, 'uNoise'); bindTex(3, TEX.domes, pr, 'uDome');
     quad(pr);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
@@ -727,7 +833,9 @@ const Space3D = (() => {
     gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); off();
   }
   /* o : rayon à la tuyère et en bout (m), forme (< 1 : cloche), longueur (m), opacité, vide (0 à 1), disques de Mach, cœur */
+  let dbg = {};
   function drawPlume(noz, B, o) {
+    if (dbg.noPlume) return;
     const pr = P.plume; gl.useProgram(pr.p); bindMesh(pr, MESH.plume);
     gl.uniformMatrix4fv(pr.u('uVP'), false, VPo); gl.uniformMatrix4fv(pr.u('uM'), false, model(rel(noz), B.X, B.Y, B.Z, KM, o.len * KM, KM));
     gl.uniform1f(pr.u('uR0'), o.r0); gl.uniform1f(pr.u('uR1'), o.r1); gl.uniform1f(pr.u('uShape'), o.shape);
@@ -768,7 +876,8 @@ const Space3D = (() => {
   /* ---------- particules ---------- */
   let glows = [];
   function emit(p, v, life, size, grow, col, puff, age) { if (parts.length < (lowMode ? 500 : 1300)) parts.push({ p, v, age: age || 0, life, size, grow, col, puff, seed: Math.random() }); }
-  function glow(p, col, size, a) { glows.push({ p, v: [0, 0, 0], age: 0, life: 1, size, grow: 0, col: [col[0], col[1], col[2], a], puff: false, seed: 0, fixed: true }); }
+  function glow(p, col, size, a) {
+    if (dbg.noGlow) return; glows.push({ p, v: [0, 0, 0], age: 0, life: 1, size, grow: 0, col: [col[0], col[1], col[2], a], puff: false, seed: 0, fixed: true }); }
   function stepParts(dt) {
     for (const q of parts) { q.p = add(q.p, mul(q.v, dt)); q.v = mul(q.v, Math.max(0, 1 - 0.9 * dt)); q.age += dt; }
     parts = parts.filter((q) => q.age < q.life);
@@ -801,26 +910,46 @@ const Space3D = (() => {
     drawParts(parts.filter((q) => !q.puff).concat(glows), false); glows = [];
   }
 
-  /* ---------- éclairs dans la tempête ---------- */
-  function stepFlashes(t, dt, rate) {
-    flashes = flashes.filter((f) => f.fixed || t - f.t0 < 0.45);
-    if (dt > 0 && Math.random() < dt * rate) {
-      /* un point bien à l'intérieur de la tempête, de préférence près du front qui fait face à la base */
-      for (let n = 0; n < 12; n++) {
-        const x = -30 - Math.random() * 260, z = (Math.random() - 0.5) * 360;
-        if (stormEdge(x, z) > 40) { flashes.unshift({ x, z, r: 5 + 6 * Math.random(), t0: t, k: 2.5 + 2.5 * Math.random(), i: 0 }); break; }
+  /* ---------- éclairs dans la tempête : nombreux, en grappes qui se répondent ---------- */
+  let pending = [], flashScale = 1;
+  function strike(t, x, z, big) {
+    flashes.push({ x, z, r: (big ? 8 + 10 * Math.random() : 4 + 6 * Math.random()) * flashScale, t0: t, k: (big ? 3 : 1.8) + 2.5 * Math.random(), i: 0,
+      seed: Math.random() * 50, life: 0.3 + 0.4 * Math.random() });
+  }
+  /* rate : éclairs principaux par seconde ; zone : [xmin, xmax, zmin, zmax] en km autour de la base */
+  function stepFlashes(t, dt, rate, zone) {
+    flashes = flashes.filter((f) => f.fixed || t - f.t0 < f.life + 0.05);
+    if (dt > 0) {
+      for (let n = rate * dt; n > 0; n -= 1) {
+        if (Math.random() >= Math.min(1, n)) continue;
+        for (let tries = 0; tries < 12; tries++) {
+          const x = zone[0] + Math.random() * (zone[1] - zone[0]), z = zone[2] + Math.random() * (zone[3] - zone[2]);
+          if (stormEdge(x, z) < 25) continue;
+          strike(t, x, z, true);
+          /* un éclair en appelle d'autres, tout près, dans les dixièmes de seconde qui suivent */
+          for (let j = Math.floor(Math.random() * 4); j > 0; j--) {
+            const a = Math.random() * 6.28, d = (8 + Math.random() * 35) * flashScale;
+            pending.push({ t: t + 0.04 + Math.random() * 0.4, x: x + Math.cos(a) * d, z: z + Math.sin(a) * d });
+          }
+          break;
+        }
       }
+      pending = pending.filter((q) => { if (q.t > t) return true; if (stormEdge(q.x, q.z) > 8) strike(t, q.x, q.z, false); return false; });
     }
-    for (const f of flashes) { if (f.fixed) continue; const u = t - f.t0; f.i = f.k * (Math.exp(-Math.pow((u - 0.03) / 0.025, 2)) + 0.75 * Math.exp(-Math.pow((u - 0.14) / 0.035, 2)) + 0.35 * Math.exp(-Math.pow((u - 0.27) / 0.04, 2))); }
+    const g = (u, c, w) => Math.exp(-Math.pow((u - c) / w, 2));
+    for (const f of flashes) { if (f.fixed) continue; const u = (t - f.t0) / f.life; f.i = f.k * (g(u, 0.06, 0.06) + 0.8 * g(u, 0.36, 0.08) + 0.45 * g(u, 0.72, 0.09)); }
     flashes.sort((a, b) => b.i - a.i);
+    if (flashes.length > 24) flashes.length = 24;
   }
 
   /* ---------- acte 2 : du pas de tir jusqu'au-dessus de la tempête ---------- */
-  const ASC = 10;   /* durée de l'acte en secondes */
+  /* trajectoire : 74 km en 10 s (temps accéléré), puis 4 s de plus au-dessus de la tempête */
+  const ASC = 10, ASC_END = 14;
   function rocketAt(t2) {
-    const f = clamp(t2 / ASC, 0, 1.2);
-    const alt = 0.08 + 74 * Math.pow(f, 2.6), down = 55 * Math.pow(f, 2.9), pitch = 1.1 * Math.pow(Math.min(f, 1), 1.5);
-    return { pos: [down, alt, 0], axis: [Math.sin(pitch), Math.cos(pitch), 0], alt, speed: 2.4 * Math.pow(Math.min(f, 1), 1.6) };
+    const f = clamp(t2 / ASC, 0, ASC_END / ASC + 0.1), f1 = Math.min(f, 1), x = Math.max(0, f - 1);
+    const alt = 0.08 + 74 * Math.pow(f1, 2.6) + 160 * (1 - Math.exp(-1.5 * x)), down = 55 * Math.pow(f1, 2.9) + 160 * x + 60 * x * x;
+    const pitch = 1.1 * Math.pow(f1, 1.5) + 0.35 * x;
+    return { pos: [down, alt, 0], axis: [Math.sin(pitch), Math.cos(pitch), 0], alt, speed: 2.4 * Math.pow(f1, 1.6) + 2.4 * x };
   }
   /* caméra, dans le repère de la fusée (km) : le long de l'axe, côté sud, côté aval ; visée le long de l'axe, vers le bas ; champ */
   const K2 = [
@@ -828,7 +957,9 @@ const Space3D = (() => {
     [2.4, -0.05, 0.065, 0.035, 0.006, 0, 0.92],
     [4.6, 0.004, 0.075, 0.012, 0, 0, 0.86],
     [7.2, 0.085, 0.04, -0.035, -0.22, 0.03, 0.95],
-    [10, 0.13, 0.03, -0.05, -0.32, 0.02, 1.02]];
+    [10, 0.13, 0.03, -0.05, -0.32, 0.02, 1.02],
+    [12, 0.18, 0.05, -0.075, -0.45, 0.03, 1.05],
+    [14, 0.24, 0.075, -0.1, -0.58, 0.04, 1.08]];
   function keyed(K, t) {
     let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
     const a = K[i], b = K[i + 1], k = sm((t - a[0]) / (b[0] - a[0]));
@@ -837,18 +968,25 @@ const Space3D = (() => {
   function camAct2(t2) {
     const r = rocketAt(t2), up = norm(sub(r.pos, [0, -R, 0])), sdir = [0, 0, 1], ndir = norm(cross(r.axis, sdir));
     const k = keyed(K2, Math.max(0, t2));
-    const pos = add(add(add(r.pos, mul(r.axis, k[1])), mul(sdir, k[2])), mul(ndir, k[3]));
-    const look = add(add(r.pos, mul(r.axis, k[4])), mul(up, -k[5]));
-    return { r, up, pos, look, fov: k[6] };
+    let pos = add(add(add(r.pos, mul(r.axis, k[1])), mul(sdir, k[2])), mul(ndir, k[3]));
+    let look = add(add(r.pos, mul(r.axis, k[4])), mul(up, -k[5])), fov = k[6];
+    /* plan d'ouverture : caméra posée au sol à 200 m du pas de tir, comme le gros plan 2D (fusée à droite,
+       mur de la tempête à gauche) ; elle s'envole ensuite pour passer sous la fusée */
+    const w = sm((t2 - 0.2) / 1.7);
+    if (w < 1) {
+      const gp = [-0.08, 0.02, 0.18], D = len(sub(r.pos, gp)), gk = add(r.pos, mul([-0.45, -0.1, 0], D));
+      pos = lerp(gp, pos, w); look = lerp(gk, look, w); fov = 0.75 + (fov - 0.75) * w;
+    }
+    return { r, up, pos, look, fov };
   }
   function act2(t2, dt, W, H, ws) {
     const c = camAct2(t2), r = c.r;
     const shake = lowMode || reduce ? 0 : 0.0012 * Math.exp(-Math.pow((t2 - 4.8) / 1.6, 2)) + 0.0006 * Math.exp(-t2 / 1.2);
     const jit = [(Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake];
     setCamera(add(c.pos, jit), c.look, c.up, c.fov, W, H);
-    cam.exp = 0.95;
-    const dens = Math.exp(-r.alt / 11);
-    light = { time: t2, sun: [2.2, 2.05, 1.9], up: [0.30 * dens + 0.015, 0.17 * dens + 0.017, 0.10 * dens + 0.025], dn: [0.20, 0.09, 0.045], upW: c.up };
+    cam.exp = 0.95; cam.dust = 1;
+    const dens = Math.exp(-r.alt / 11), att = Math.exp(-0.9 * Math.exp(-c.pos[1] / 2.6));   /* Soleil voilé par la poussière basse */
+    light = { time: t2, sun: [2.2 * att, 2.05 * att, 1.9 * att], up: [(0.30 * dens + 0.015) * att, (0.17 * dens + 0.017) * att, (0.10 * dens + 0.025) * att], dn: [0.20 * att, 0.09 * att, 0.045 * att], upW: c.up };
     const heat = 0.75 * Math.exp(-Math.pow((t2 - 5.6) / 1.5, 2));
     const noz = add(r.pos, mul(r.axis, -18.2 * KM)), vel = mul(sub(rocketAt(t2 + 0.05).pos, r.pos), 20);
     /* première image : la colonne de fumée qui monte déjà du pas de tir */
@@ -861,7 +999,7 @@ const Space3D = (() => {
       const n = Math.min(14, Math.ceil(dt * (lowMode ? 60 : 130)));
       for (let i = 0; i < n; i++) {
         const p = lastNoz ? lerp(lastNoz, noz, (i + 1) / n) : noz, jt = () => (Math.random() - 0.5) * 0.004;
-        if (r.alt < 40) emit(add(p, [jt(), jt(), jt()]), add(mul(vel, 0.08), mul(r.axis, -0.02)), 3.4, 0.005, 0.016 + 0.012 * (1 - dens), [0.74, 0.62, 0.52, 0.42 * Math.max(dens, 0.1)], true);
+        if (r.alt < 28) emit(add(p, [jt(), jt(), jt()]), add(mul(vel, 0.08), mul(r.axis, -0.02)), 3.4, 0.005, 0.016 + 0.012 * (1 - dens), [0.74, 0.62, 0.52, 0.42 * Math.max(dens, 0.04)], true);
       }
       if (t2 < 2.2) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.3; emit([Math.cos(a) * 0.02, 0.008, Math.sin(a) * 0.02], [Math.cos(a) * 0.06, 0.003, Math.sin(a) * 0.06], 5, 0.02, 0.03, [0.7, 0.56, 0.45, 0.5], true); }
       /* la couche de nuages de glace : la fusée la traverse vers 26 km */
@@ -871,7 +1009,7 @@ const Space3D = (() => {
       }
     }
     lastNoz = noz;
-    stepParts(dt); stepFlashes(t2, dt, 4.5);
+    stepParts(dt); flashScale = 1; stepFlashes(t2, dt, t2 < 5 ? 4 : 9, [-320, -25, -230, 230]);
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     drawWorld(sm((r.alt - 22) / 45), W, H, ws, t2 + 4);
     VPo = vp(0.002, 80);
@@ -882,7 +1020,7 @@ const Space3D = (() => {
     /* panache : étroit avec disques de Mach dans l'air épais, grande cloche bleutée dans le vide */
     const vac = sm((r.alt - 18) / 45), fl = 1 + 0.05 * Math.sin(t2 * 47);
     const dk = Math.pow(1 - vac, 3);
-    drawPlume(noz, B, { r0: 1.9, r1: 3.2 + 50 * vac, shape: 1 - 0.55 * vac, len: (30 + 110 * vac) * fl, alpha: 1.0 - 0.93 * vac, vac, dia: 1.4 * dk });
+    drawPlume(noz, B, { r0: 1.9, r1: 3.2 + 22 * vac, shape: 1 - 0.45 * vac, len: (30 + 80 * vac) * fl, alpha: 1.0 - 0.9 * vac, vac, dia: 1.4 * dk });
     drawPlume(noz, B, { r0: 1.5, r1: 0.6 + 5 * vac, shape: 1, len: (16 + 10 * vac) * fl, alpha: 0.9 - 0.55 * vac, core: 1, dia: 0.8 * dk });
     glow(add(noz, mul(r.axis, -2 * KM)), [1, 0.7, 0.4], (14 + 10 * vac) * KM, 0.5);
     if (heat > 0.05) glow(add(r.pos, mul(r.axis, 22 * KM)), [1, 0.45, 0.15], 5 * KM, 0.6 * heat);
@@ -903,7 +1041,7 @@ const Space3D = (() => {
   function act3(u, dockU, dt, W, H, ws) {
     const k = keyed(K3, u);
     setCamera(stLocal([k[1], k[2], k[3]]), stLocal([k[4], k[5], k[6]]), [0, 1, 0], 0.82, W, H);
-    cam.exp = 1.0;
+    cam.exp = 1.0; cam.dust = 0;
     light = { time: u, sun: [2.3, 2.15, 1.95], up: [0.008, 0.01, 0.018], dn: [0.20, 0.085, 0.04], upW: [0, 1, 0] };
     const sp = shipPath(u, dockU), c = Math.cos(YAW), s = Math.sin(YAW);
     const pos = stLocal(sp.p), axis = norm([-Math.sin(sp.tilt) * c, Math.cos(sp.tilt), Math.sin(sp.tilt) * s]);
@@ -913,7 +1051,7 @@ const Space3D = (() => {
       emit(add(pos, add(mul(axis, 18.6 * KM), mul(dir, 2.6 * KM))), mul(dir, 0.004), 0.7, 0.0012, 0.004, [0.86, 0.88, 0.92, 0.55 * sp.rcs], true);
     }
     if (!docked && u >= dockU) { docked = true; flashT = u; }
-    stepParts(dt); stepFlashes(u + 30, dt, 2.5);
+    stepParts(dt); flashScale = 2.2; stepFlashes(u + 30, dt, 9, [-950, -20, -480, 560]);
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     drawWorld(1, W, H, ws, u + 20);
     VPo = vp(0.003, 3);
@@ -942,18 +1080,20 @@ const Space3D = (() => {
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const now = performance.now();
     if (!o.warm) {
-      if (lastNow) { const ft = now - lastNow; if (ft < 250) ema = ema * 0.9 + ft * 0.1; }
+      const top = lowMode ? 0.55 : (w * h > 2.5e6 ? 0.6 : 0.8);
+      /* première image de la séquence : résolution choisie d'après la mesure faite pendant la préparation */
+      if (!lastNow) { ws = costPx > 0 ? clamp(Math.sqrt(6.5 / (costPx * w * h)), 0.3, top) : 0.45; ema = 16.7; lastAdapt = now; }
+      else { const ft = now - lastNow; if (ft < 250) ema = ema * 0.8 + ft * 0.2; }
       lastNow = now;
-      if (now - lastAdapt > 500) {
+      if (now - lastAdapt > 250) {
         lastAdapt = now;
-        const top = lowMode ? 0.55 : (w * h > 2.5e6 ? 0.6 : 0.8);
-        if (ema > 20.5) ws = Math.max(0.3, ws * 0.88); else if (ema < 17.6) ws = Math.min(top, ws * 1.07);
+        if (ema > 26) ws = Math.max(0.3, ws * 0.8); else if (ema > 19.5) ws = Math.max(0.3, ws * 0.9); else if (ema < 17.3) ws = Math.min(top, ws * 1.04);
       }
     }
     const wsc = forced || (o.warm ? 0.3 : ws);
     gl.viewport(0, 0, w, h);
     let dt = lastTm < 0 ? 0 : tm - lastTm;
-    if (dt < 0 || dt > 0.5) { parts = []; lastNoz = null; seeded = false; flashes = []; dt = 0; }
+    if (dt < 0 || dt > 0.5) { parts = []; lastNoz = null; seeded = false; flashes = []; pending = []; dt = 0; }
     lastTm = tm;
     const dockU = o.D - o.O;
     if (tm < o.O) { if (docked) { docked = false; flashT = -1; } info = Object.assign({ act: 2, t: tm - o.T }, act2(tm - o.A, dt, w, h, wsc)); }
@@ -989,9 +1129,11 @@ const Space3D = (() => {
     available() { return ready(); },
     /* à appeler à chaque image du gros plan 2D : prépare la 3D par petits morceaux, sans à-coup */
     prepare() { if (!failed && stage < STEPS.length) step(false); },
+    /* préparation en arrière-plan pendant la partie, quand le navigateur est libre */
+    prepareIdle,
     preload,
     render, overlay,
-    reset() { parts = []; glows = []; lastTm = -1; docked = false; flashT = -1; lastNoz = null; info = null; seeded = false; flashes = []; lastNow = 0; },
-    _debug(o) { if (o && 'ws' in o) forced = o.ws; if (o && o.flash) flashes.unshift({ x: o.flash[0], z: o.flash[1], r: 8, t0: 0, k: 0, i: 4, fixed: true }); return { parts: parts.length, fl: flashes.map((f) => [Math.round(f.x), Math.round(f.z), f.i.toFixed(2)]), stormR: Math.round(stormR), gl: !!gl, failed, ws: forced || ws, ema: Math.round(ema * 10) / 10, stage, tex: { map: !!TEX.mapReal, reg: !!TEX.regReal, mw: !!TEX.mwReal } }; }
+    reset() { parts = []; glows = []; lastTm = -1; docked = false; flashT = -1; lastNoz = null; info = null; seeded = false; flashes = []; pending = []; lastNow = 0; },
+    _debug(o) { if (o && 'ws' in o) forced = o.ws; if (o && o.dbg) dbg = o.dbg; if (o && o.flash) flashes.unshift({ x: o.flash[0], z: o.flash[1], r: 8, t0: 0, k: 0, i: 4, fixed: true }); return { prepared: stage >= STEPS.length, parts: parts.length, fl: flashes.map((f) => [Math.round(f.x), Math.round(f.z), f.i.toFixed(2)]), stormR: Math.round(stormR), gl: !!gl, failed, ws: forced || ws, ema: Math.round(ema * 10) / 10, stage, costPx, tex: { map: !!TEX.mapReal, reg: !!TEX.regReal, mw: !!TEX.mwReal } }; }
   };
 })();

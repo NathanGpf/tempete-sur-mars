@@ -227,7 +227,7 @@ const Scene = (() => {
 
   /* ---------- éléments dynamiques ---------- */
   function rocket(g, lift, time) {
-    if (st.launch && st.launch.time > A_START) return;   /* la suite est dessinée dans la scène spatiale */
+    if (st.launch && st.launch.time > A_START + A_FADE) return;   /* la suite est dessinée dans la scène spatiale */
     const y0 = -lift;
     g.save(); g.translate(0, y0);
     if (st.launch) {
@@ -251,7 +251,7 @@ const Scene = (() => {
   }
   /* ---------- décollage : pas de tir, traversée de l'atmosphère, orbite et amarrage au Galilée ----------
      Temps (s) : allumage 0, décollage T_LIFT, montée à partir de A_START, orbite à partir de O_START, fin END. */
-  const T_LIFT = 1.6, A_START = 5.0, O_START = 15.0, END = 27.5, DOCK_K = 0.8, DOCK_T = O_START + DOCK_K * (END - 1 - O_START);
+  const T_LIFT = 1.6, A_START = 5.0, A_FADE = 0.9, O_START = 19.0, END = 31.5, DOCK_K = 0.8, DOCK_T = O_START + DOCK_K * (END - 1 - O_START);
   const sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
   const rgb = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (a == null ? 1 : a) + ')';
@@ -1167,7 +1167,8 @@ const Scene = (() => {
     if (!W) return;
     const t0 = performance.now();
     makeTextures();
-    const L = st.launch, aA = L && L.time >= A_START ? 1 : 0;
+    /* fondu enchaîné du gros plan 2D vers la 3D, dont le premier plan reprend le même cadrage */
+    const L = st.launch, aA = L && L.time >= A_START ? (reduce ? 1 : sm((L.time - A_START) / A_FADE)) : 0;
     if (aA < 1) drawGround();
     if (aA > 0) drawSpace(L.time, aA);
     if (L && !reduce) cutFlash(L.time);
@@ -1175,12 +1176,12 @@ const Scene = (() => {
     measure(performance.now() - t0);
     if (frameCb) frameCb();
   }
-  /* passage du gros plan 2D à la 3D : coupe franche cachée dans l'éclat de la flamme */
+  /* pendant le fondu enchaîné 2D → 3D : un léger voile lumineux, comme l'éclat de la flamme */
   function cutFlash(tm) {
-    const u = tm - A_START, a = u < 0 ? Math.exp(-Math.pow(u / 0.16, 2)) : Math.exp(-u / 0.22);
+    const u = tm - A_START - A_FADE * 0.45, a = Math.exp(-Math.pow(u / 0.4, 2));
     if (a < 0.01) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = 'rgba(255,236,206,' + (0.92 * a).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,226,190,' + (0.22 * a).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H);
   }
   function drawGround() {
     ensureWorld();
@@ -1237,7 +1238,12 @@ const Scene = (() => {
       try { new ResizeObserver(resize).observe(cv); } catch (e) { window.addEventListener('resize', resize); }
       running = true; resize(); kick();
       /* les photos de l'espace se chargent en arrière-plan, bien avant le décollage */
-      if (typeof Space3D !== 'undefined') setTimeout(() => { try { Space3D.preload(); } catch (e) { /* */ } }, 3000);
+      /* les photos de l'espace se chargent tôt ; la 3D se prépare ensuite quand le navigateur est libre,
+         longtemps avant le décollage, pour qu'il n'y ait pas d'à-coup au moment du passage en 3D */
+      if (typeof Space3D !== 'undefined') {
+        setTimeout(() => { try { Space3D.preload(); } catch (e) { /* */ } }, 3000);
+        setTimeout(() => { try { Space3D.prepareIdle(); } catch (e) { /* */ } }, 15000);
+      }
     },
     set(o) { Object.assign(st, o); if (reduce) { target(); cam.x = cam.tx; cam.y = cam.ty; cam.z = cam.tz; draw(); } },
     view(mode, mod) {
@@ -1324,10 +1330,10 @@ const Sound = (() => {
     launch() {
       if (!on || !ac) return;
       try {
-        const t0 = ac.currentTime, len = ac.sampleRate * 15, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let b = 0;
+        const t0 = ac.currentTime, len = ac.sampleRate * 19, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let b = 0;
         for (let i = 0; i < len; i++) { b = 0.985 * b + 0.015 * (Math.random() * 2 - 1); d[i] = b * 6; }
         const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 240;
-        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 2); g.gain.exponentialRampToValueAtTime(0.35, t0 + 9); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 14.5);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 2); g.gain.exponentialRampToValueAtTime(0.35, t0 + 12); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 18.5);
         s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t0);
       } catch (e) { /* son indisponible */ }
     },
