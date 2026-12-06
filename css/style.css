@@ -361,3 +361,23 @@ code.py { font-family: var(--mono); font-size: .92em; white-space: pre-wrap; }
 
 /* crédit de la photo du décor (écran titre) */
 .credit { margin-top: 1.6rem; font-size: .78em; color: var(--dust); opacity: .8; }
+
+/* décollage : bouton pour passer la séquence */
+.skip { position: fixed; right: 1rem; bottom: 1rem; z-index: 35; background: rgba(10,8,8,.55); }
+
+/* bilan après l'amarrage : console du Galilée devant la vue en orbite */
+.layer.station { background: radial-gradient(ellipse at 50% 35%, rgba(2,4,8,.2), rgba(2,3,6,.8)); }
+.layer.station .sheet { border: 12px solid #2b3238; border-radius: 18px; background: #edf1f4;
+  box-shadow: 0 0 0 1px #5b6670, 0 0 0 5px #151a1e, 0 30px 90px rgba(0,0,0,.8); }
+.layer.station .sheet::before { content: ""; position: absolute; inset: -9px; pointer-events: none; border-radius: 16px;
+  background: radial-gradient(circle at 9px 9px, #8a949c 2px, #3a4148 3px, transparent 4px),
+              radial-gradient(circle at calc(100% - 9px) 9px, #8a949c 2px, #3a4148 3px, transparent 4px),
+              radial-gradient(circle at 9px calc(100% - 9px), #8a949c 2px, #3a4148 3px, transparent 4px),
+              radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #8a949c 2px, #3a4148 3px, transparent 4px); }
+.station-bar { display: flex; align-items: center; gap: .55rem; padding: .55rem 1.4rem; background: linear-gradient(#38424c, #252c33);
+  color: #dbe4ec; border-bottom: 1px solid #0f1418; border-radius: 6px 6px 0 0; font-size: .86em; }
+.station-bar b { font-family: var(--caps); font-weight: normal; letter-spacing: .03em; font-size: 1.06em; margin-left: .3rem; }
+.station-bar span:last-child { margin-left: auto; color: #9fb0bf; }
+.station-bar .lamp { width: .55em; height: .55em; border-radius: 50%; background: #74dbb6; box-shadow: 0 0 6px #74dbb6; }
+.station-bar .lamp.amber { background: #f3bd55; box-shadow: 0 0 6px #f3bd55; }
+@media (max-width: 900px) { .station-bar span:last-child { display: none; } .layer.station .sheet { border-width: 8px; } }

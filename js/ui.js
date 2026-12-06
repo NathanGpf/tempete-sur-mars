@@ -736,7 +736,10 @@ function endGame(kind) {
   clearUI();
   if (kind === 'L') {
     Scene.set({ mods: [1, 1, 1, 1, 1, 1] });
-    Scene.launch(() => curtain('La Du Châtelet a quitté Mars', 'Rendez-vous avec le Galilée dans ' + Math.max(2, Math.round((S.fmt === 'L' ? 20 : S.left / 60))) + ' minutes. La tempête a manqué la navette. Votre bilan dit ce qu\'il reste à consolider avant le bac.'));
+    const skip = h('button', { class: 'btn small skip', onclick: () => { Scene.skipLaunch(); skip.remove(); } }, 'Passer la séquence');
+    if (!Scene.reduce) { document.body.append(skip); }
+    $('#hud').hidden = true;   /* cinématique plein écran */
+    Scene.launch(() => { skip.remove(); curtain('Amarrage au Galilée confirmé', 'La Du Châtelet a quitté Mars juste avant la tempête et s\'est amarrée au Galilée. Le compte rendu de mission vous attend à bord : il dit ce qu\'il reste à consolider avant le bac.'); });
   } else {
     Scene.set({ p: 1 }); Scene.view('hub');
     setTimeout(() => curtain('La tempête recouvre la base', 'La fenêtre de tir est passée. L\'équipage reste à l\'abri dans l\'habitat et décollera à la prochaine accalmie. Votre bilan montre les notions qui ont tenu et celles à reprendre d\'ici l\'épreuve.'), Scene.reduce ? 0 : 1200);
@@ -758,9 +761,11 @@ function showReport() {
   ids.forEach((id) => { cnt[res[id] ? res[id].st : 0]++; });
   const falseSure = PZ.filter((p) => { const r = res[p.id]; return r && r.conf === 1 && firstWrong(r); });
   const done = 30 - cnt[0];
-  const out = { L: 'La Du Châtelet a décollé : mission accomplie.', T: 'La tempête a recouvert la base avant le décollage.' }[S.end] || 'Mission en cours.';
-  const layer = h('div', { class: 'layer', id: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Bilan de mission' });
+  const out = { L: 'La Du Châtelet a décollé et s\'est amarrée au Galilée : mission accomplie.', T: 'La tempête a recouvert la base avant le décollage.' }[S.end] || 'Mission en cours.';
+  const aBord = S.end === 'L';   /* navette amarrée : le bilan s'affiche sur une console du Galilée, devant la vue en orbite */
+  const layer = h('div', { class: 'layer' + (aBord ? ' station' : ''), id: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Bilan de mission' });
   const sh = h('article', { class: 'sheet' }), doc = h('div', { class: 'doc' });
+  if (aBord) sh.append(h('div', { class: 'station-bar', 'aria-hidden': 'true' }, '<span class="lamp"></span><span class="lamp"></span><span class="lamp amber"></span><b>Galilée, module de commande</b><span>Orbite de Mars, navette Du Châtelet amarrée</span>'));
   sh.append(doc); layer.append(sh);
   let html = '<h2>Bilan de mission</h2><p class="sub">' + esc(S.team) + ', classe ' + esc(S.cls) + ', équipe ' + S.num + ', format ' + FMT[S.fmt].name.toLowerCase() + '. ' + out + '</p>';
   html += '<div class="stats"><div><strong>' + done + ' / 30</strong><span>pannes traitées</span></div><div><strong>' + cnt[1] + '</strong><span>réussies du premier coup, sans aide</span></div><div><strong>' + (cnt[2] + cnt[4]) + '</strong><span>réussies avec aide ou à la reprise</span></div><div><strong>' + cnt[3] + '</strong><span>à revoir</span></div><div><strong>' + falseSure.length + '</strong><span>fausses certitudes</span></div></div>';
