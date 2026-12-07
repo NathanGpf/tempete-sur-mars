@@ -71,8 +71,7 @@ Nombres dans le code : `pyn(x)` (point décimal, comme en Python).
 
 ## Format d'une panne
 
-Les pannes du module 1 (`1A` à `1E`) suivent le format actuel : copiez-les comme modèle.
-Les modules 2 à 6 sont encore à l'ancien format (une seule question) et sont à convertir.
+Les 30 pannes (modules 1 à 6) suivent toutes le format actuel : copiez celles du module 1 (`1A` à `1E`) comme modèle.
 
 ```js
 PZ.push({ id: '2A', mod: 1, dev: 'Récepteur radio', title: 'Verrouillage de la balise', th: 'O', notion: 'Effet Doppler',
