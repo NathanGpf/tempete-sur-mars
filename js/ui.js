@@ -904,10 +904,11 @@ function showReport() {
   const out = { L: 'La Du Châtelet a décollé et s\'est amarrée au Galilée : mission accomplie.', T: 'La tempête a recouvert la base avant le décollage.' }[S.end] || 'Mission en cours.';
   const aBord = S.end === 'L';   /* navette amarrée : le bilan s'affiche sur une console du Galilée, devant la vue en orbite */
   const layer = h('div', { class: 'layer' + (aBord ? ' station' : ''), id: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Bilan de mission' });
-  const sh = h('article', { class: 'sheet' }), doc = h('div', { class: 'doc' });
+  const sh = h('article', { class: 'sheet' }), doc = h('div', { class: 'doc bilan' });
   if (aBord) sh.append(h('div', { class: 'station-bar', 'aria-hidden': 'true' }, '<span class="lamp"></span><span class="lamp"></span><span class="lamp amber"></span><b>Galilée, module de commande</b><span>Orbite de Mars, navette Du Châtelet amarrée</span>'));
   sh.append(doc); layer.append(sh);
-  let html = '<h2>Bilan de mission</h2><p class="sub">' + esc(S.team) + ', classe ' + esc(S.cls) + ', équipe ' + S.num + ', format ' + FMT[S.fmt].name.toLowerCase() + '. ' + out + '</p>';
+  let html = '<p class="print-only print-tete">Tempête sur Mars, escape game de révision du bac de physique-chimie. Bilan imprimé le ' + dateFr(new Date()) + '.</p>' +
+    '<h2>Bilan de mission</h2><p class="sub">' + esc(S.team) + ', classe ' + esc(S.cls) + ', équipe ' + S.num + ', format ' + FMT[S.fmt].name.toLowerCase() + '. ' + out + '</p>';
   html += '<div class="stats"><div><strong>' + done + ' / 30</strong><span>pannes traitées</span></div><div><strong>' + cnt[1] + '</strong><span>réussies du premier coup, sans aide</span></div><div><strong>' + (cnt[2] + cnt[4]) + '</strong><span>réussies avec aide ou à la reprise</span></div><div><strong>' + cnt[3] + '</strong><span>à revoir</span></div><div><strong>' + falseSure.length + '</strong><span>fausses certitudes</span></div></div>';
   if (falseSure.length) html += '<h3>Fausses certitudes</h3><p>Vous étiez sûrs de vous, et la première réponse était fausse. Ces erreurs-là, une fois corrigées, sont celles qu\'on retient le mieux : relisez leur correction en priorité.</p><ul>' + falseSure.map((p) => '<li>' + p.notion + ' (panne « ' + p.title + ' »)</li>').join('') + '</ul>';
   const by = (st) => PZ.filter((p) => (res[p.id] ? res[p.id].st : 0) === st);
@@ -939,6 +940,8 @@ function showReport() {
   } }, 'Copier le code');
   function selectCode() { const r = document.createRange(); r.selectNodeContents($('#bcode')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); cp.textContent = 'Code sélectionné : Ctrl+C'; }
   act.append(cp);
+  /* version papier ou PDF : le bilan seul, en noir sur blanc (le menu Imprimer du navigateur propose « Enregistrer en PDF ») */
+  act.append(h('button', { class: 'btn', onclick: printBilan }, 'Imprimer ou enregistrer en PDF'));
   if (aBord) act.append(h('button', { class: 'btn', onclick: replayLaunch }, 'Revoir le décollage'));
   if (!S.end) act.append(h('button', { class: 'btn', onclick: () => { layer.remove(); refresh(); } }, 'Retour à la base'));
   let armed = false;
@@ -950,6 +953,14 @@ function showReport() {
   layer.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !S.end) { layer.remove(); refresh(); } });
   trapFocus(layer);
   cp.focus();
+}
+
+function printBilan() {
+  const off = () => document.body.classList.remove('print-bilan');
+  document.body.classList.add('print-bilan');
+  try { window.addEventListener('afterprint', off, { once: true }); window.print(); }
+  catch (e) { toast('Impression impossible ici : utilisez le menu Imprimer du navigateur.'); }
+  setTimeout(off, 1500);
 }
 
 /* ---------- espace enseignant ---------- */

@@ -379,7 +379,27 @@ code.py { font-family: var(--mono); font-size: .92em; white-space: pre-wrap; }
   body.print-fiche .layer { position: static; overflow: visible; background: none; }
   body.print-fiche .fiche { position: absolute; left: 0; top: 0; max-width: none; font-size: 11pt; }
   body.print-fiche #world, body.print-fiche #nuit, body.print-fiche #lumieres, body.print-fiche #spots, body.print-fiche #hud { display: none; }
+  /* bilan d'équipe : le bilan seul, en noir sur blanc, sans boutons ; le statut de chaque panne est écrit en toutes lettres */
+  @page { margin: 14mm 13mm; }
+  body.print-bilan { overflow: visible; background: #fff; }
+  body.print-bilan * { visibility: hidden; }
+  body.print-bilan .bilan, body.print-bilan .bilan * { visibility: visible; color: #000 !important; }
+  body.print-bilan .layer { position: static; overflow: visible; background: none; }
+  body.print-bilan .bilan { position: absolute; left: 0; top: 0; width: 100%; padding: 0; font-size: 10.5pt; line-height: 1.4; }
+  body.print-bilan #world, body.print-bilan #nuit, body.print-bilan #lumieres, body.print-bilan #spots, body.print-bilan #hud, body.print-bilan .toast { display: none; }
+  body.print-bilan .bilan .actions { display: none; }
+  body.print-bilan .bilan .print-only { display: block; }
+  body.print-bilan .bilan h2 { font-size: 20pt; }
+  body.print-bilan .bilan h3 { break-after: avoid; margin-top: 1rem; }
+  body.print-bilan .bilan .stats { gap: 1.6rem; }
+  body.print-bilan .bilan .stats strong { font-size: 16pt; }
+  body.print-bilan .bilan .plan > div, body.print-bilan .bilan tr, body.print-bilan .bilan .code { break-inside: avoid; }
+  body.print-bilan .bilan .chip { background: none !important; border-color: #000 !important; }
+  body.print-bilan .bilan .link { text-decoration: none; text-align: left; }
+  body.print-bilan .bilan .code { border: 1px solid #000; background: none; word-break: break-all; }
 }
+.print-only { display: none; }
+.print-tete { font-size: .85em; margin: 0 0 .6rem; }
 
 /* ---------- vue en coupe dessinée (écrans larges) : zones cliquables posées sur les appareils ---------- */
 .devspot { position: absolute; pointer-events: auto; cursor: pointer; background: transparent; border: 1px dashed transparent; border-radius: 4px; padding: 0; }
