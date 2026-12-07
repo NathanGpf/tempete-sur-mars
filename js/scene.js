@@ -1650,7 +1650,7 @@ const Scene = (() => {
       const shown = before ? fx.from : d.st, kindSt = fixedSt(shown) ? 'ok' : shown === 3 ? 'warn' : 'bad';
       const flick = before && fk >= 0 && !reduce && Math.random() < 0.35;
       const hgt = DEV[kind](g, xs[i], GY - 6, kindSt === 'ok' || flick, tm);
-      g.fillStyle = '#f1e3d3'; g.font = FONT(5.4);   /* numéro de l'appareil : contraste 5,9:1 sur le plancher */ g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.fillStyle = '#f1e3d3'; g.font = FONT(5.4); g.textAlign = 'center'; g.textBaseline = 'alphabetic';   /* numéro de l'appareil : contraste 5,9:1 sur le plancher */
       g.fillText(String(i + 1), xs[i], GY - 0.8); g.textAlign = 'start';
       const segs = plateSegs(kindSt, d.set), w = plateW(g, segs);
       let y = GY - 6 - hgt - 5;
