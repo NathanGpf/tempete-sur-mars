@@ -182,7 +182,8 @@ i { font-style: italic; }
 .answer { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .answer input[type=text] { font-size: 1.15em; width: 11rem; padding: .35em .6em; border: 1px solid var(--ink-2); border-radius: 3px; background: #fff; color: var(--ink); }
 .answer .unit { font-size: 1.1em; }
-.small { font-size: .84em; color: var(--ink-2); }
+/* petits textes des feuilles claires ; pas les petits boutons du bandeau, qui gardent la couleur des boutons */
+.small:not(.btn) { font-size: .84em; color: var(--ink-2); }
 .conf { border: 0; margin: 1rem 0 .4rem; padding: 0; }
 .conf legend { font-size: .9em; color: var(--ink-2); padding: 0; margin-bottom: .3rem; }
 .seg { display: inline-flex; border: 1px solid var(--ink-rule); border-radius: 3px; overflow: hidden; background: #fff; }
