@@ -268,8 +268,112 @@ const Scene = (() => {
   }
   function unit() { return Math.min(H / 768, W / 1100); }
   /* Mars vue d'en haut : sphère éclairée depuis la gauche, limbe brumeux, tempête de poussière visible */
+  /* ---------- Mars vue d'orbite pour la version 2D (sans WebGL, ou ordinateur trop lent pour la 3D) ----------
+     Même vue que la 3D : depuis 400 km d'altitude au-dessus de la base, vers le nord, avec les mêmes photos
+     (carte de Mars, Valles Marineris), le même Soleil et la tempête. Calculée une fois, par petits morceaux,
+     quand le navigateur est libre ; dessinée ensuite comme une simple image. */
+  let MV = null, mvJob = null, mvHor = 96, mvRad = 1800;
+  const MV_W = 1600, MV_H = 640, MV_HOR = 96, MV_F = 812;   /* horizon voulu à la ligne 96 ; focale en pixels */
+  function startMarsView() {
+    if (MV || mvJob || typeof Space3D === 'undefined' || !Space3D.images) return;
+    const im = Space3D.images(), G = Space3D.geo;
+    if (!im || !im.map || !im.reg || !im.map.complete || !im.reg.complete || !im.map.naturalWidth || !im.reg.naturalWidth) { setTimeout(startMarsView, 1500); return; }
+    const grab = (img) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return { w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data }; };
+    let mapD, regD;
+    try { mapD = grab(im.map); regD = grab(im.reg); } catch (e) { return; }
+    const cvs = document.createElement('canvas'); cvs.width = MV_W; cvs.height = MV_H;
+    const g = cvs.getContext('2d'), out = g.createImageData(MV_W, MV_H), o = out.data;
+    const R = G.R, h0 = 400, B = G.BODY, REG = G.REG, L = G.SUN_DIR, SC = G.STORM_C;
+    /* caméra : plongée vers le nord, l'horizon (≈ 26° sous l'horizontale) près du haut de l'image */
+    const dip = Math.acos(R / (R + h0)), pitch = dip + Math.atan((MV_H / 2 - MV_HOR) / MV_F);
+    const fw = [0, -Math.sin(pitch), -Math.cos(pitch)], up = [0, Math.cos(pitch), -Math.sin(pitch)], rt = [1, 0, 0];
+    const ty = MV_H / 2 / MV_F, tx = MV_W / 2 / MV_F, C = [0, -(R + h0), 0], RC2 = (R + h0) * (R + h0);
+    const samp = (T, u, v, out3) => {
+      const x = u * T.w - 0.5, y = v * T.h - 0.5, xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+      const cl = (a, m) => (a < 0 ? 0 : a >= m ? m - 1 : a), x0 = ((xi % T.w) + T.w) % T.w, x1 = (x0 + 1) % T.w, y0 = cl(yi, T.h), y1 = cl(yi + 1, T.h);
+      for (let k = 0; k < 3; k++) {
+        const a = T.d[(y0 * T.w + x0) * 4 + k], b = T.d[(y0 * T.w + x1) * 4 + k], c = T.d[(y1 * T.w + x0) * 4 + k], d = T.d[(y1 * T.w + x1) * 4 + k];
+        out3[k] = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+      }
+    };
+    const hsh = (x, y) => { let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      const a = hsh(xi, yi), b = hsh(xi + 1, yi), c = hsh(xi, yi + 1), d = hsh(xi + 1, yi + 1); return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy; };
+    const A = [0, 0, 0], Bc = [0, 0, 0];
+    let row = 0;
+    const tick = (dl) => {
+      const end = Math.min(MV_H, row + 16);
+      for (; row < end; row++) for (let i = 0; i < MV_W; i++) {
+        const qx = (i + 0.5) / MV_W * 2 - 1, qy = 1 - (row + 0.5) / MV_H * 2;
+        let dx = fw[0] + qx * tx * rt[0] + qy * ty * up[0], dy = fw[1] + qx * tx * rt[1] + qy * ty * up[1], dz = fw[2] + qx * tx * rt[2] + qy * ty * up[2];
+        const dl2 = Math.hypot(dx, dy, dz); dx /= dl2; dy /= dl2; dz /= dl2;
+        /* intersection avec la sphère de Mars (centre C, la caméra à l'origine) */
+        const b = dx * C[0] + dy * C[1] + dz * C[2], c = (C[0] * C[0] + C[1] * C[1] + C[2] * C[2]) - R * R, disc = b * b - c, p = (row * MV_W + i) * 4;
+        if (disc <= 0 || b <= 0) {
+          /* le rayon frôle la planète : fine couche de brume éclairée au-dessus du limbe */
+          const alt = b > 0 ? Math.sqrt(Math.max(0, RC2 - b * b)) - R : 1e9, gw = Math.exp(-alt / 14) * 0.85 + Math.exp(-alt / 45) * 0.25;
+          o[p] = 236; o[p + 1] = 178; o[p + 2] = 140; o[p + 3] = Math.min(255, 255 * gw); continue;
+        }
+        const t = c / (b + Math.sqrt(disc));
+        const nx = (dx * t - C[0]) / R, ny = (dy * t - C[1]) / R, nz = (dz * t - C[2]) / R;
+        /* repère de Mars : latitude, longitude (mêmes conventions que la 3D) */
+        const gx = B[0] * nx + B[3] * ny + B[6] * nz, gy = B[1] * nx + B[4] * ny + B[7] * nz, gz = B[2] * nx + B[5] * ny + B[8] * nz;
+        const lat = Math.asin(Math.max(-1, Math.min(1, gz))), lon = Math.atan2(gy, gx), dlon = lon * 180 / Math.PI, dlat = lat * 180 / Math.PI;
+        samp(mapD, lon / (2 * Math.PI) + 0.5, 0.5 - lat / Math.PI, A);
+        const ur = (dlon - REG[0]) / (REG[1] - REG[0]), vr = (REG[2] - dlat) / (REG[2] - REG[3]);
+        if (ur > 0 && ur < 1 && vr > 0 && vr < 1) {
+          samp(regD, ur, vr, Bc);
+          const w = Math.min(1, ur / 0.04, (1 - ur) / 0.04, vr / 0.06, (1 - vr) / 0.06);
+          for (let k = 0; k < 3; k++) A[k] += (Bc[k] - A[k]) * w;
+        }
+        /* la tempête : grande nappe de poussière claire, bord déchiqueté, ombre des rouleaux */
+        const sx = nx * R - SC[0], sz = nz * R - SC[1], sd = Math.hypot(sx, sz), an = Math.atan2(sz, sx);
+        const edge = 470 + 70 * (vn(an * 3 + 10, 1) - 0.5) + 34 * (vn(an * 14, 7) - 0.5) + 12 * (vn(an * 60, 3) - 0.5), cov = Math.max(0, Math.min(1, (edge - sd) / 22));
+        if (cov > 0) {
+          const px = nx * R, pz = nz * R;
+          const roll = vn(px / 30, pz / 30) * 0.45 + vn(px / 11, pz / 11) * 0.33 + vn(px / 3.5, pz / 3.5) * 0.22, rim = Math.exp(-Math.pow((edge - sd - 20) / 26, 2));
+          const sh = 0.66 + 0.5 * roll + 0.3 * rim;
+          const dust = [205 * sh, 160 * sh, 116 * sh];
+          for (let k = 0; k < 3; k++) A[k] += (Math.min(255, dust[k]) - A[k]) * cov * 0.95;
+        }
+        /* éclairage (Soleil à l'est-sud-est), brume vers l'horizon */
+        const nd = nx * L[0] + ny * L[1] + nz * L[2], lit = Math.max(0.18, Math.min(1.15, 0.35 + 0.9 * nd));
+        const hz = Math.min(1, Math.pow(t / Math.sqrt(h0 * (2 * R + h0)), 3)) * 0.8;
+        o[p] = Math.min(255, A[0] * lit * (1 - hz) + 214 * hz); o[p + 1] = Math.min(255, A[1] * lit * (1 - hz) + 160 * hz); o[p + 2] = Math.min(255, A[2] * lit * (1 - hz) + 118 * hz);
+        o[p + 3] = 255;
+      }
+      if (row < MV_H && (!dl || dl.timeRemaining() > 2)) return tick(dl);
+      if (row < MV_H) { mvJob = schedule(tick); return; }
+      g.putImageData(out, 0, 0);
+      /* où tombe l'horizon (au centre et au bord) : rayon de courbure de l'image, pour l'accorder à la 2D */
+      const hor = (col) => { for (let r = 0; r < MV_H; r++) if (o[(r * MV_W + col) * 4 + 3] === 255) return r; return MV_H; };
+      const h0r = hor(MV_W >> 1), h1r = hor(0), half = MV_W / 2, sg = Math.max(1, h1r - h0r);
+      mvHor = h0r; mvRad = (half * half) / (2 * sg) + sg / 2;
+      MV = cvs; mvJob = null; mapD = regD = null;
+      if (reduce) draw();
+    };
+    const schedule = (f) => (window.requestIdleCallback ? window.requestIdleCallback(f, { timeout: 1500 }) : setTimeout(() => f(null), 60));
+    mvJob = schedule(tick);
+  }
+  /* Mars vue d'orbite (2D) : la photo calculée ci-dessus, posée pour que son horizon suive le cercle de la planète.
+     En montée (cercle plus grand, horizon plus plat), l'image est étirée en largeur et tassée en hauteur. */
+  function marsPhoto(cx, cy, R, a) {
+    if (!MV) return false;
+    const sx = Math.max(W * 1.08 / MV_W, Math.min(R / mvRad, 1.7)), sy = Math.min(sx, sx * sx * mvRad / R);
+    const dw = MV_W * sx, dh = MV_H * sy, x0 = cx - dw / 2, y0 = cy - R - mvHor * sy;
+    ctx.save(); alpha(a);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(MV, x0, y0, dw, dh);
+    if (y0 + dh < H) {   /* écran très haut : le bas de l'image est prolongé par la même couleur */
+      const bg = ctx.createLinearGradient(0, y0 + dh - 2, 0, H); bg.addColorStop(0, '#5e3b27'); bg.addColorStop(1, '#3d271b');
+      ctx.fillStyle = bg; ctx.fillRect(0, y0 + dh - 1, W, H - y0 - dh + 1);
+    }
+    ctx.restore();
+    return true;
+  }
   function globe(cx, cy, R, a, tm) {
     if (a <= 0) return;
+    if (marsPhoto(cx, cy, R, a)) return;
     ctx.save(); alpha(a);
     const ag = ctx.createRadialGradient(cx, cy, R * 0.985, cx, cy, R * 1.045);
     ag.addColorStop(0, 'rgba(238,170,128,.6)'); ag.addColorStop(0.35, 'rgba(214,138,110,.25)'); ag.addColorStop(1, 'rgba(190,120,110,0)');
@@ -416,7 +520,7 @@ const Scene = (() => {
     stars(1, -tm * 2);
     const zs = 1.45 - 0.45 * sm(k / 0.9), zx = W * 0.56, zy = H * 0.44;
     ctx.save(); ctx.translate(zx, zy); ctx.scale(zs, zs); ctx.translate(-zx, -zy);
-    const R = 1.25 * Math.max(W, H * 1.5); globe(W * 0.5, H * 0.76 + R, R, 1, tm);
+    const R = 1.25 * Math.max(W, H * 1.5); globe(W * 0.5, H * 0.5 + R, R, 1, tm);
     const sc = u * 0.6, scx = W * 0.56, scy = H * 0.36 + 4 * u * Math.sin(tm * 0.25), shipSc = sc * 0.85;
     const dockY = scy + 32 * sc + 140 * shipSc, standY = dockY + 70 * u;
     let x, y, ang, o = { flame: 0, plume: 1, heat: 0, time: tm, rcs: 0 };
@@ -1252,11 +1356,11 @@ const Scene = (() => {
       cv = canvas; ctx = cv.getContext('2d');
       try { new ResizeObserver(resize).observe(cv); } catch (e) { window.addEventListener('resize', resize); }
       running = true; resize(); kick();
-      /* les photos de l'espace se chargent en arrière-plan, bien avant le décollage */
       /* les photos de l'espace se chargent tôt ; la 3D se prépare ensuite quand le navigateur est libre,
          longtemps avant le décollage, pour qu'il n'y ait pas d'à-coup au moment du passage en 3D */
       if (typeof Space3D !== 'undefined') {
         setTimeout(() => { try { Space3D.preload(); } catch (e) { /* */ } }, 3000);
+        setTimeout(() => { try { startMarsView(); } catch (e) { /* */ } }, 6000);
         setTimeout(() => { try { Space3D.prepareIdle(); } catch (e) { /* */ } }, 15000);
       }
     },
@@ -1267,7 +1371,7 @@ const Scene = (() => {
     project(wx, wy) { const s = scaleNow(); return { x: (wx - cam.x) * s + W / 2, y: (wy - cam.y) * s + H / 2 }; },
     onFrame(fn) { frameCb = fn; },
     pause(b) { running = !b; if (running) kick(); },
-    launch(cb) { st.mode = 'launch'; smoke = []; lqEma = 33; if (typeof Space3D !== 'undefined') Space3D.reset(); st.launch = { time: reduce ? END : 0, lift: 0, cb, done: false, docked: reduce }; Sound.launch(); running = true; kick(); },
+    launch(cb) { st.mode = 'launch'; smoke = []; lqEma = 33; try { startMarsView(); } catch (e) { /* */ } if (typeof Space3D !== 'undefined') Space3D.reset(); st.launch = { time: reduce ? END : 0, lift: 0, cb, done: false, docked: reduce }; Sound.launch(); running = true; kick(); },
     /* « Passer la séquence » : aller directement à la navette amarrée */
     skipLaunch() { const L = st.launch; if (L && !L.done) { L.time = Math.max(L.time, END - 1.2); smoke = []; } },
     reset() { st.launch = null; smoke = []; rep = []; },

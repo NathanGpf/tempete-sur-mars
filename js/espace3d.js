@@ -122,7 +122,7 @@ const Space3D = (() => {
     varying vec2 vQ;
     uniform vec3 uFwd, uRight, uUp, uC, uL;
     uniform vec2 uLs;
-    uniform float uTanX, uTanY, uR, uH, uPix, uExp, uTime, uStormR, uDust;
+    uniform float uTanX, uTanY, uR, uH, uPix, uExp, uTime, uStormR, uDust, uQ;
     uniform mat3 uBody;
     uniform vec4 uRegB;
     uniform vec4 uFl[8];
@@ -217,11 +217,14 @@ const Space3D = (() => {
       vec3 ar=texture2D(uReg,clamp(ur,0.,1.)).rgb;
       float wr=smoothstep(0.,.05,ur.x)*(1.-smoothstep(.95,1.,ur.x))*smoothstep(0.,.08,ur.y)*(1.-smoothstep(.92,1.,ur.y));
       a=mix(a,ar,wr);
-      a=pow(a,vec3(2.2)); float l=dot(a,vec3(.3,.55,.15)); a=mix(vec3(l),a,1.05)*.92;
+      float orbF=smoothstep(90.,260.,uH);
+      a=pow(a,vec3(2.2)); float l=dot(a,vec3(.3,.55,.15)); a=mix(vec3(l),a,mix(1.05,.8,orbF))*mix(.92,1.,orbF);
       vec2 s=n.xz*uR;
-      float dd=det(s,foot), off=clamp(foot*3.,.03,30.);
-      float rel=1.+(dd-det(s+uLs*off,foot))*2.6;
-      vec2 k2=crater(s/1.2+3.7)*clamp(log2(1.2/(foot*5.)),0.,1.)*.6;
+      /* depuis l'orbite, la photo seule (le relief inventé ferait des stries) */
+      float orb=1.-.9*orbF;
+      float dd=det(s,foot)*orb, off=clamp(foot*3.,.03,30.);
+      float rel=1.+(dd-det(s+uLs*off,foot)*orb)*2.6;
+      vec2 k2=crater(s/1.2+3.7)*clamp(log2(1.2/(foot*5.)),0.,1.)*.6*orb;
       a*=(1.+dd*.9)*(1.-k2.y);
       float nd=dot(n,uL);
       float diff=max(nd,0.)*.9+smoothstep(-.12,.15,nd)*.08;
@@ -298,8 +301,9 @@ const Space3D = (() => {
             /* éclairs : calculés une fois, au point d'entrée (ils éclairent la masse depuis l'intérieur) */
             vec3 pe=o+d*tE; float flE=flash((pe/length(pe)).xz*uR);
             float t=tE+ds*jit;
+            float nMax=uQ>.5?13.:26.;
             for(int i=0;i<26;i++){
-              if(t>tB) break;
+              if(t>tB||float(i)>=nMax) break;
               vec3 p=o+d*t; float lp=length(p); vec2 s=(p/lp).xz*uR; float h=lp-uR;
               vec3 m=smap(s);
               if(m.x>.01&&h<m.y+1.2){
@@ -312,7 +316,7 @@ const Space3D = (() => {
                   vec3 p1=p+uL*2.2, p2=p+uL*7., p3=p+uL*20.;
                   float l1=length(p1), l2=length(p2), l3=length(p3);
                   vec3 m1=smap((p1/l1).xz*uR), m2=smap((p2/l2).xz*uR), m3=smap((p3/l3).xz*uR);
-                  float d1=m1.x*smoothstep(m1.y+1.2,m1.y-1.8,l1-uR), d2=m2.x*smoothstep(m2.y+1.2,m2.y-1.8,l2-uR), d3=m3.x*smoothstep(m3.y+1.2,m3.y-1.8,l3-uR);
+                  float d1=m1.x*smoothstep(m1.y+1.2,m1.y-1.8,l1-uR), d2=m2.x*smoothstep(m2.y+1.2,m2.y-1.8,l2-uR), d3=uQ>.5?d2:m3.x*smoothstep(m3.y+1.2,m3.y-1.8,l3-uR);
                   float Tl=exp(-(d1*2.2+d2*4.8+d3*13.)*1.1);
                   float amb=mix(.22,1.,smoothstep(m.y-12.,m.y,h));
                   vec3 alb=vec3(.64,.48,.32)*mix(1.,.8,smoothstep(70.,220.,m.z));
@@ -324,7 +328,7 @@ const Space3D = (() => {
                   if(T<.02) break;
                 }
               }
-              t+=ds*(1.+float(i)*gr);
+              t+=ds*(1.+float(i)*gr)*(uQ>.5?1.8:1.);
             }
           }
           if(T<.999){
@@ -364,7 +368,7 @@ const Space3D = (() => {
     uniform sampler2D uWorld, uMW;
     uniform mat3 uGal;
     uniform vec3 uFwd, uRight, uUp, uL;
-    uniform float uTanX, uTanY, uPix, uStars, uMWk;
+    uniform float uTanX, uTanY, uPix, uStars, uMWk, uQ;
     const float PI=3.14159265;
     ${NOISE}
     void main(){
@@ -376,6 +380,7 @@ const Space3D = (() => {
         float gl=atan(gd.y,gd.x), gb=asin(clamp(gd.z,-1.,1.));
         vec3 add=pow(texture2D(uMW,vec2(.5-gl/(2.*PI),.5-gb/PI)).rgb,vec3(2.2))*uMWk*uStars;
         for(int k=0;k<2;k++){
+          if(k==1&&uQ>.5) break;
           float sc=k==0?230.:440.;
           vec3 p=d*sc, cell=floor(p);
           float h=hs(cell+float(k)*17.);
@@ -1012,14 +1017,14 @@ const Space3D = (() => {
     gl.uniformMatrix3fv(pr.u('uBody'), false, BODY); gl.uniform4f(pr.u('uRegB'), REG[0], REG[1], REG[2], REG[3]);
     const FL = new Float32Array(32), FK = new Float32Array(8);
     flashes.slice(0, 8).forEach((f, k) => { FL.set([f.x, f.z, f.r, f.i], k * 4); FK[k] = f.seed || 0; });
-    gl.uniform4fv(pr.u('uFl'), FL); gl.uniform1fv(pr.u('uFk'), FK); gl.uniform1f(pr.u('uDust'), cam.dust || 0);
+    gl.uniform4fv(pr.u('uFl'), FL); gl.uniform1fv(pr.u('uFk'), FK); gl.uniform1f(pr.u('uDust'), cam.dust || 0); gl.uniform1f(pr.u('uQ'), qual);
     bindTex(0, TEX.map, pr, 'uMap'); bindTex(1, TEX.reg, pr, 'uReg'); bindTex(2, TEX.noise, pr, 'uNoise'); bindTex(3, TEX.domes, pr, 'uDome'); bindTex(4, smapTex, pr, 'uSMap');
     gl.uniform2f(pr.u('uSMapC'), STORM_C[0], STORM_C[1]); gl.uniform1f(pr.u('uSMapR'), SMAP_R);
     quad(pr);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
     pr = P.comp; gl.useProgram(pr.p); camUniforms(pr);
     gl.uniformMatrix3fv(pr.u('uGal'), false, GAL);
-    gl.uniform1f(pr.u('uPix'), 2 * cam.tanY / h); gl.uniform1f(pr.u('uStars'), stars); gl.uniform1f(pr.u('uMWk'), 0.55);
+    gl.uniform1f(pr.u('uPix'), 2 * cam.tanY / h); gl.uniform1f(pr.u('uStars'), stars); gl.uniform1f(pr.u('uMWk'), 0.55); gl.uniform1f(pr.u('uQ'), qual);
     bindTex(0, fboTex, pr, 'uWorld'); bindTex(1, TEX.mw, pr, 'uMW');
     quad(pr);
   }
@@ -1318,13 +1323,13 @@ const Space3D = (() => {
 
   /* ---------- interface avec scene.js ---------- */
   let lowMode = false, reduce = false, info = null;
-  let ws = 0.6, ema = 16.7, lastNow = 0, lastAdapt = 0, forced = null, slow = 0, slowN = 0, tooSlow = false;
+  let ws = 0.6, ema = 16.7, lastNow = 0, lastAdapt = 0, forced = null, slow = 0, slowN = 0, tooSlow = false, qual = 0, qualT = 0;
   const WS_MIN = 0.2;
   function render(tm, W, H, o) {
     if (!o.warm && (tooSlow || !ready())) return null;
     lowMode = !!o.low; reduce = !!o.reduce;
     /* toile en pixels réels de l'écran (plafonnée), le monde en résolution réduite ajustée à la fluidité */
-    const dpr = o.dpr || 1, s = Math.min(1, 2200 / (W * dpr), Math.sqrt(2.4e6 / (W * H * dpr * dpr)));
+    const dpr = o.dpr || 1, s = Math.min(1, 2200 / (W * dpr), Math.sqrt(2.4e6 / (W * H * dpr * dpr))) * (qual >= 2 ? 0.68 : 1);
     const w = Math.max(32, Math.round(W * dpr * s)), h = Math.max(18, Math.round(H * dpr * s));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const now = performance.now();
@@ -1339,8 +1344,11 @@ const Space3D = (() => {
           /* image lente : la résolution du monde baisse tout de suite, en proportion */
           if (ft > 40 && !forced) { ws = Math.max(WS_MIN, ws * clamp(Math.sqrt(20 / ft), 0.35, 0.9)); lastAdapt = now; }
           /* encore trop lent à la résolution minimale : la suite de la séquence passe en 2D (comme sans WebGL) */
-          /* (plusieurs images de suite : un à-coup isolé, au premier dessin par exemple, ne suffit pas) */
-          if (!forced && ws <= WS_MIN + 1e-3 && ft > 90) { slow += Math.min(ft, 400); slowN++; if (slowN >= 6 && slow > 1200) { tooSlow = true; lastNow = 0; return null; } } else { slow = 0; slowN = 0; }
+          /* à la résolution minimale et encore lent : on allège les calculs (palier 1), puis on réduit la toile (palier 2) ;
+             en dernier recours seulement, la suite passe en 2D. Plusieurs images lentes de suite sont nécessaires
+             (un à-coup isolé, au premier dessin par exemple, ne suffit pas). */
+          if (!forced && ws <= WS_MIN + 1e-3 && ft > 45 && qual < 2 && now - qualT > 400) { qual++; qualT = now; ws = Math.min(0.4, ws * 1.6); }
+          if (!forced && qual >= 2 && ws <= WS_MIN + 1e-3 && ft > 90 && now - qualT > 600) { slow += Math.min(ft, 400); slowN++; if (slowN >= 6 && slow > 1200) { tooSlow = true; lastNow = 0; return null; } } else { slow = 0; slowN = 0; }
         }
       }
       lastNow = now;
@@ -1394,6 +1402,9 @@ const Space3D = (() => {
     preload,
     render, overlay,
     reset() { parts = []; glows = []; lastTm = -1; docked = false; flashT = -1; lastNoz = null; info = null; seeded = false; flashes = []; pending = []; lastNow = 0; },
-    _debug(o) { if (o && 'ws' in o) forced = o.ws; if (o && o.dbg) dbg = o.dbg; if (o && o.flash) flashes.unshift({ x: o.flash[0], z: o.flash[1], r: 8, t0: 0, k: 0, i: 4, fixed: true }); return { tooSlow, tWorld: dbg.tWorld, tParts: dbg.tParts, nParts: dbg.nParts, prepared: stage >= STEPS.length, parts: parts.length, fl: flashes.map((f) => [Math.round(f.x), Math.round(f.z), f.i.toFixed(2)]), stormR: Math.round(stormR), gl: !!gl, failed, ws: forced || ws, ema: Math.round(ema * 10) / 10, stage, costPx, tex: { map: !!TEX.mapReal, reg: !!TEX.regReal, mw: !!TEX.mwReal } }; }
+    /* photos chargées (carte de Mars) : la version 2D de secours s'en sert aussi */
+    images() { preload(); return imgs; },
+    geo: { R, LAT0, LON0, REG, STORM_C, SUN_DIR, BODY },
+    _debug(o) { if (o && 'ws' in o) forced = o.ws; if (o && o.dbg) dbg = o.dbg; if (o && o.flash) flashes.unshift({ x: o.flash[0], z: o.flash[1], r: 8, t0: 0, k: 0, i: 4, fixed: true }); return { tooSlow, qual, tWorld: dbg.tWorld, tParts: dbg.tParts, nParts: dbg.nParts, prepared: stage >= STEPS.length, parts: parts.length, fl: flashes.map((f) => [Math.round(f.x), Math.round(f.z), f.i.toFixed(2)]), stormR: Math.round(stormR), gl: !!gl, failed, ws: forced || ws, ema: Math.round(ema * 10) / 10, stage, costPx, tex: { map: !!TEX.mapReal, reg: !!TEX.regReal, mw: !!TEX.mwReal } }; }
   };
 })();
