@@ -99,18 +99,7 @@ const Scene = (() => {
     const sky = g.createLinearGradient(0, 0, 0, TY + 60);
     sky.addColorStop(0, '#5a3a2c'); sky.addColorStop(0.38, '#86593f'); sky.addColorStop(0.74, '#b48262'); sky.addColorStop(1, '#d1a383');
     g.fillStyle = sky; g.fillRect(0, 0, WW, WH);
-    /* soleil : petit disque blanc (vu de Mars, il paraît un tiers plus petit que depuis la Terre),
-       entouré d'un halo bleuté discret, car la poussière diffuse le bleu vers l'avant ; aucun bord net */
-    const sx = SUNP[0], sy = SUNP[1];
-    const halo = (r, stops) => { const rg = g.createRadialGradient(sx, sy, 0, sx, sy, r); stops.forEach(([o, c]) => rg.addColorStop(o, c)); g.fillStyle = rg; g.fillRect(sx - r, sy - r, 2 * r, 2 * r); };
-    g.save(); g.globalCompositeOperation = 'screen';
-    halo(620, [[0, 'rgba(120,96,80,.30)'], [0.35, 'rgba(96,72,58,.12)'], [1, 'rgba(96,72,58,0)']]);
-    halo(240, [[0, 'rgba(118,146,178,.30)'], [0.3, 'rgba(100,124,154,.16)'], [0.7, 'rgba(90,108,132,.05)'], [1, 'rgba(90,108,132,0)']]);
-    halo(60, [[0, 'rgba(206,222,240,.65)'], [0.4, 'rgba(170,192,220,.25)'], [1, 'rgba(150,175,205,0)']]);
-    halo(14, [[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(250,252,255,.85)'], [1, 'rgba(230,238,250,0)']]);
-    g.restore();
-    g.fillStyle = 'rgba(255,253,248,1)'; g.beginPath(); g.arc(sx, sy, 3.6, 0, 7); g.fill();
-    g.fillStyle = 'rgba(235,220,205,.5)'; g.beginPath(); g.ellipse(330, 120, 5, 3.6, -0.4, 0, 7); g.fill();
+    /* le Soleil et Phobos sont dessinés à chaque image (calque des lumières) : ils bougent entre le jour et la nuit */
     /* voiles de poussière en altitude */
     const r = rng(5);
     for (let i = 0; i < 9; i++) {
@@ -126,19 +115,22 @@ const Scene = (() => {
     g.fillStyle = hz; g.fillRect(0, TY - 30, WW, 150);
   }
   /* le monde fixe : sol (photo ou dessin), ombres portées, liens au sol, puis les modules eux-mêmes */
+  /* Graphismes élevés : le monde fixe est en deux calques, le sol (off) et le premier plan (FRONT : modules et sable),
+     pour glisser entre eux les ombres portées, qui suivent le Soleil quand il se couche ou se lève. */
+  let FRONT = null;
   function drawWorld(g) {
-    if (lowG()) { drawDrawnGround(g); flatBuildings(g); return; }
+    FRONT = null; SHM = []; MODC = []; RSH = null;
+    if (lowG()) { drawDrawnGround(g); flatBuildings(g); buildSky(); return; }
     if (terrain) drawSkyPhoto(g); else drawDrawnGround(g);
     const b = document.createElement('canvas'); b.width = WW * K; b.height = WH * K;
     const bg = b.getContext('2d'); bg.scale(K, K);
-    const mk = document.createElement('canvas'); mk.width = WW; mk.height = WH;
-    drawModules(bg, mk.getContext('2d'));
-    let shade = null;
-    try { shade = softShadow(mk); g.globalAlpha = 0.62; g.drawImage(shade, 0, 0, WW, WH); rocketShadow(); } catch (e) { /* ombres facultatives */ }
-    g.globalAlpha = 1;
+    drawModules(bg);
+    BERM = null; if (terrain) sandBanks(bg);
+    try { SHM[0] = shadowAt(0); rocketShadow(); } catch (e) { /* ombres facultatives */ }
     groundLinks(g); contactShadows(g);
-    g.drawImage(b, 0, 0, WW, WH);
-    if (terrain) sandBanks(g, shade);
+    FRONT = b;
+    buildSky();
+    prepShadows();
   }
   /* graphismes légers : les bâtiments dessinés d'origine, en aplats */
   function flatBuildings(g) {
@@ -197,14 +189,7 @@ const Scene = (() => {
     const sky = g.createLinearGradient(0, 0, 0, GY);
     sky.addColorStop(0, '#4a2f25'); sky.addColorStop(0.45, '#9c6544'); sky.addColorStop(0.85, '#d9a77c'); sky.addColorStop(1, '#e8c39c');
     g.fillStyle = sky; g.fillRect(0, 0, WW, WH);
-    /* soleil couchant : disque blanc, auréole bleue (diffusion par la poussière martienne) */
-    const sx = 1262, sy = 236;
-    let rg = g.createRadialGradient(sx, sy, 0, sx, sy, 170);
-    rg.addColorStop(0, 'rgba(205,225,250,.85)'); rg.addColorStop(0.12, 'rgba(150,190,240,.55)'); rg.addColorStop(0.45, 'rgba(130,165,215,.16)'); rg.addColorStop(1, 'rgba(130,165,215,0)');
-    g.fillStyle = rg; g.beginPath(); g.arc(sx, sy, 170, 0, 7); g.fill();
-    g.fillStyle = '#fbfcff'; g.beginPath(); g.arc(sx, sy, 8, 0, 7); g.fill();
-    /* Phobos */
-    g.fillStyle = 'rgba(235,220,205,.55)'; g.beginPath(); g.ellipse(330, 120, 5, 3.6, -0.4, 0, 7); g.fill();
+    /* Soleil et Phobos : dessinés à chaque image (calque des lumières), voir « jour et nuit » */
     ridge(g, 478, 70, 0.006, nz, '#bb8a68');
     ridge(g, 515, 48, 0.009, nz2, '#a26a49');
     ridge(g, 548, 26, 0.013, nz3, '#8d5638');
@@ -566,14 +551,15 @@ const Scene = (() => {
   const BBOX = [[84, 316, 474, 562], [394, 508, 384, 562], [596, 768, 482, 562], [1054, 1266, 440, 562], [776, 1006, 476, 562], [1358, 1500, 300, 562]];
   const DRAW = [curie, fresnel, lavoisier, sabatier, fourier, newton];
   /* les modules, du plus lointain au plus proche ; chacun projette son ombre depuis sa propre distance */
-  function drawModules(layer, mask) {
+  let MODC = [];   /* dessin de chaque module et sa place, pour recalculer ses ombres */
+  function drawModules(layer) {
     const order = [0, 1, 2, 3, 4, 5].sort((a, b) => PLACE[a].k - PLACE[b].k);
     for (const m of order) {
       const q = PLACE[m], [x0, y0] = toW(m, BBOX[m][0], BBOX[m][2]), [x1, y1] = toW(m, BBOX[m][1], BBOX[m][3]);
       const c = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * K); c.height = Math.ceil((y1 - y0) * K);
       const g = c.getContext('2d'); g.scale(K, K); g.translate(-x0, -y0);
       TF = q; placed(g, m, () => DRAW[m](g)); TF = null; CK = K;
-      try { castInto(mask, c, x0, y0, x0, x1, q.X, q.Y, q.Z); } catch (e) { /* ombres facultatives */ }
+      MODC.push({ c, x0, y0, x1, q });
       layer.drawImage(c, x0, y0, c.width / K, c.height / K);
     }
   }
@@ -581,8 +567,8 @@ const Scene = (() => {
   /* ombres portées : chaque rangée de la silhouette (hauteur h au-dessus du sol) est projetée au sol dans la direction
      opposée au Soleil, vue en perspective ; l'image des ombres est ensuite floutée (ciel poussiéreux : pénombre large).
      src couvre le rectangle du monde qui commence en (ox, oy) ; yb : pied de l'objet ; Z : sa distance (m). */
-  function castInto(dst, src, ox, oy, x0, x1, xc, yb, Z) {
-    const ph = SUN_AZ - (xc - WW / 2) / FP, tE = Math.tan(SUN_EL), sp = Math.sin(ph), cp = Math.cos(ph), pxm = FP / Z;
+  function castInto(dst, src, ox, oy, x0, x1, xc, yb, Z, az, el) {
+    const ph = (az == null ? SUN_AZ : az) - (xc - WW / 2) / FP, tE = Math.tan(el == null ? SUN_EL : el), sp = Math.sin(ph), cp = Math.cos(ph), pxm = FP / Z;
     const proj = (h) => { const L = h / tE, u = -sp * L, z = Z - cp * L; if (z < 5) return null; const rho = Math.hypot(u, z); return [xc + FP * Math.atan2(u, z), HZ + FP * HC / rho, Z / rho]; };
     x0 = Math.max(x0, ox); x1 = Math.min(x1, ox + src.width / K);
     for (let y = Math.floor(yb) - 1; y >= oy; y--) {
@@ -637,26 +623,29 @@ const Scene = (() => {
   /* sable accumulé contre le pied des modules (idée et rendu de Hauke, PR #31) : bourrelets irréguliers remplis avec le sol
      de la photo elle-même, crête éclairée par le soleil rasant, quelques cailloux ; mis à l'échelle de la distance de chaque
      module, et assombris là où tombe une ombre portée */
-  function sandBanks(g, shade) {
+  let BERM = null;
+  function sandBanks(g) {
     const r = rng(41), n = vnoise(83);
+    BERM = document.createElement('canvas'); BERM.width = WW; BERM.height = WH;
+    const bm = BERM.getContext('2d'); bm.fillStyle = '#000';
     FEET.forEach((list, m) => {
       const k = PLACE[m].k, pad = 26 * k;
       for (const [a, b] of list) {
         const [x0, yb] = toW(m, a, GY), [x1] = toW(m, b, GY);
-        const path = (dk) => {
-          g.beginPath(); g.moveTo(x0 - pad, yb + 14 * k);
+        const path = (dk, c) => {
+          c = c || g; c.beginPath(); c.moveTo(x0 - pad, yb + 14 * k);
           for (let x = x0 - pad; x <= x1 + pad; x += 3 * Math.max(0.5, k)) {
             const e = Math.min(1, (x - x0 + pad) / (34 * k), (x1 + pad - x) / (34 * k));
             const hump = (5 + 6 * n(x * 0.06 / k) + 3 * n(x * 0.21 / k + 9)) * k * Math.sin(Math.PI / 2 * Math.max(0, e));
-            g.lineTo(x, yb + (4 + dk) * k - hump);
+            c.lineTo(x, yb + (4 + dk) * k - hump);
           }
-          g.lineTo(x1 + pad, yb + 14 * k); g.closePath();
+          c.lineTo(x1 + pad, yb + 14 * k); c.closePath();
         };
+        path(0, bm); bm.fill();
         for (const [dk, al] of [[-2, 0.35], [0, 0.55], [2, 1]]) {   /* trois passes : bord supérieur adouci */
           g.save(); path(dk); g.clip(); g.globalAlpha = al; g.drawImage(terrain, 0, TY, WW, terrainH()); g.restore();
         }
         g.save(); path(0); g.clip();
-        if (shade) { g.globalAlpha = 0.62; g.drawImage(shade, 0, 0, WW, WH); g.globalAlpha = 1; }
         const cr = g.createLinearGradient(0, yb - 12 * k, 0, yb + 6 * k);   /* crête éclairée par le soleil rasant */
         cr.addColorStop(0, 'rgba(236,178,128,.32)'); cr.addColorStop(1, 'rgba(236,178,128,0)');
         g.fillStyle = cr; g.fillRect(x0 - pad - 4, yb - 14 * k, x1 - x0 + 2 * pad + 8, 22 * k); g.restore();
@@ -1747,7 +1736,7 @@ const Scene = (() => {
     if (!reduce || (st.launch && !st.launch.done)) raf = requestAnimationFrame(frame);
   }
   function update(dt) {
-    target();
+    stepTod(); target();
     const k = reduce ? 1 : 1 - Math.pow(0.04, dt);
     cam.x += (cam.tx - cam.x) * k; cam.y += (cam.ty - cam.y) * (st.launch && st.launch.lift > 0 ? Math.max(k, 0.35) : k); cam.z += (cam.tz - cam.z) * k;
     stepParticles(dt); stepAnims();
@@ -1780,6 +1769,7 @@ const Scene = (() => {
     if (aA > 0) drawSpace(L.time, aA);
     if (L && !reduce) cutFlash(L.time);
     drawGrain();
+    drawLights(aA, t);
     measure(performance.now() - t0);
     if (frameCb) frameCb();
   }
@@ -1806,8 +1796,9 @@ const Scene = (() => {
       if (TY + th > WH) ctx.drawImage(terrain, 0, sy, terrain.naturalWidth, ih - sy, 0, WH, WW, TY + th - WH);
       ctx.fillStyle = '#3b271d'; ctx.fillRect(0, TY + th - 1, WW, 900);
     }
-    if (RSH && !lowG()) {   /* ombre de la navette : s'efface dès qu'elle quitte le sol */
-      const a = Math.max(0, 1 - (st.launch ? st.launch.lift : 0) / 30);
+    if (FRONT) { drawShadows(ctx); ctx.drawImage(FRONT, 0, 0, WW, WH); drawShadows(ctx, true); }
+    if (RSH && !lowG()) {   /* ombre de la navette : s'efface dès qu'elle quitte le sol, ou quand le Soleil se couche */
+      const a = Math.max(0, 1 - (st.launch ? st.launch.lift : 0) / 30) * sunLight();
       if (a > 0) { ctx.globalAlpha = 0.62 * a; ctx.drawImage(RSH, 1340, 545, 260, 155, 1340, 545, 260, 155); ctx.globalAlpha = 1; }
     }
     drawBeacons(ctx, t);
@@ -1847,7 +1838,214 @@ const Scene = (() => {
   function resize() {
     const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1);
     W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    if (lc) { lc.width = cv.width; lc.height = cv.height; }
     target(); cam.x = cam.tx; cam.y = cam.ty; cam.z = cam.tz; draw();
+  }
+  /* ---------- jour et nuit ----------
+     tod va de 0 (plein jour) à 1 (pleine nuit). Le passage est animé : le soir, le Soleil se couche lentement et la
+     lumière baisse (fondu), tandis que Phobos se lève à l'ouest (il se lève à l'ouest et se couche à l'est, car il fait
+     le tour de Mars plus vite qu'elle ne tourne sur elle-même) ; le matin, le Soleil remonte d'un coup, avec un léger
+     rebond. Trois calques :
+     - le canvas du monde, inchangé ;
+     - un voile coloré (div en « multiply ») qui assombrit tout, tempête comprise, sans rien recalculer ;
+     - le calque des lumières (canvas en « screen ») : Soleil et sa lueur bleue au couchant (la poussière martienne
+       diffuse le bleu vers l'avant), étoiles et Voie lactée, Phobos, Deimos, la Terre, balises, hublots, projecteurs,
+       éclairs et flamme de la navette, qui restent lumineux la nuit.
+     En graphismes élevés, les ombres portées suivent le Soleil : elles s'allongent puis s'effacent quand il se couche. */
+  const AMB_KEY = 'tsm-ambiance';
+  let night = (() => { try { return localStorage.getItem(AMB_KEY) === 'nuit'; } catch (e) { return false; } })();
+  let tod = night ? 1 : 0, todA = tod, todB = tod, todT0 = 0, todDur = 0, todPop = false;
+  let veil = null, veilKey = '', lc = null, lx = null, SKY = null, STARF = null, SKYT = null, skyKey = '', SHM = [];
+  const easeIO = (u) => u * u * (3 - 2 * u);
+  const easePop = (u) => { const c = 1.7, v = u - 1; return 1 + (c + 1) * v * v * v + c * v * v; };   /* dépasse un peu, puis revient */
+  function stepTod() {
+    if (todDur <= 0) return;
+    const u = Math.min(1, (performance.now() - todT0) / todDur);
+    tod = todA + (todB - todA) * (todPop ? easePop(u) : easeIO(u));
+    if (u >= 1) { tod = todB; todDur = 0; }
+  }
+  /* trajet du Soleil : de sa place de l'après-midi jusque sous l'horizon, à droite */
+  const horizonY = () => (lowG() || !terrain ? 505 : HZ);
+  function sunPos(p) {
+    const s0 = lowG() || !terrain ? [1262, 236] : SUNP, hz = horizonY(), q = Math.max(-0.25, p * 1.15);
+    return [s0[0] + 150 * q, s0[1] + (hz + 80 - s0[1]) * (0.62 * q + 0.38 * q * Math.abs(q))];
+  }
+  /* part de la lumière directe du Soleil (1 l'après-midi, 0 une fois couché) */
+  function sunLight() {
+    const s0 = sunPos(0), sp = sunPos(tod), hz = horizonY();
+    return sm(Math.max(0, Math.min(1, (hz - sp[1]) / (hz - s0[1]))) / 0.45);
+  }
+  /* ombres pour quelques positions du Soleil le long de son trajet ; entre deux, fondu de l'une à l'autre */
+  const SHQ = [0, 0.22, 0.44, 0.62];
+  function shadowAt(i) {
+    const [x, y] = sunPos(SHQ[i]), el = Math.atan((HZ - y) / FP);
+    if (el < 0.015) return null;
+    const mk = document.createElement('canvas'); mk.width = WW; mk.height = WH;
+    const m = mk.getContext('2d');
+    for (const d of MODC) castInto(m, d.c, d.x0, d.y0, d.x0, d.x1, d.q.X, d.q.Y, d.q.Z, (x - WW / 2) / FP, el);
+    const sh = softShadow(mk);
+    if (BERM) {   /* la même ombre, sur le sable du premier plan */
+      const o = document.createElement('canvas'); o.width = WW; o.height = WH; const og = o.getContext('2d');
+      og.drawImage(sh, 0, 0); og.globalCompositeOperation = 'destination-in'; og.drawImage(BERM, 0, 0); sh.berm = o;
+    }
+    return sh;
+  }
+  let shTimer = 0;
+  function prepShadows() {   /* les autres ombres se calculent quand le navigateur est libre, une par une */
+    clearTimeout(shTimer);
+    const next = () => { const i = SHM.findIndex((v, k) => v === undefined && k < SHQ.length); const j = i < 0 ? SHM.length : i;
+      if (j >= SHQ.length || !FRONT) return; try { SHM[j] = shadowAt(j); } catch (e) { SHM[j] = null; } shTimer = setTimeout(next, 250); };
+    shTimer = setTimeout(next, 1500);
+  }
+  function drawShadows(g, onSand) {
+    const li = sunLight(); if (li <= 0.01) return;
+    const q = Math.max(0, Math.min(SHQ[SHQ.length - 1], tod * 1.15));
+    let i = 0; while (i < SHQ.length - 2 && q > SHQ[i + 1]) i++;
+    const f = Math.max(0, Math.min(1, (q - SHQ[i]) / (SHQ[i + 1] - SHQ[i])));
+    const need = (k) => { if (SHM[k] === undefined) { try { SHM[k] = shadowAt(k); } catch (e) { SHM[k] = null; } } return SHM[k]; };
+    const pick = (c) => (c && onSand ? c.berm : c);
+    const a = pick(need(i)), b = f > 0.02 ? pick(need(i + 1)) : null;
+    if (a) { g.globalAlpha = 0.62 * li * (b ? 1 - f : 1); g.drawImage(a, 0, 0, WW, WH); }
+    if (b) { g.globalAlpha = 0.62 * li * f; g.drawImage(b, 0, 0, WW, WH); }
+    g.globalAlpha = 1;
+  }
+
+  /* ciel ouvert : là où l'on voit le ciel (ni sol, ni module, ni navette) ; étoiles et astres n'apparaissent que là */
+  function buildSky() {
+    SKY = document.createElement('canvas'); SKY.width = WW; SKY.height = WH;
+    const m = SKY.getContext('2d');
+    m.fillStyle = '#fff'; m.fillRect(0, 0, WW, WH);
+    m.globalCompositeOperation = 'destination-out';
+    if (!lowG() && terrain) { for (let i = 0; i < 4; i++) m.drawImage(terrain, 0, TY, WW, terrainH()); m.fillRect(0, HZ - 6, WW, WH); }   /* la brume de la photo cache aussi les étoiles */
+    else { m.fillStyle = '#000'; ridge(m, 478, 70, 0.006, nz, '#000'); }
+    if (FRONT) m.drawImage(FRONT, 0, 0, WW, WH); else flatBuildings(m);
+    STARF = null; skyKey = '';
+  }
+  /* étoiles (et Voie lactée : photo de l'ESO en graphismes élevés), une fois pour toutes */
+  function makeStars() {
+    const c = document.createElement('canvas'); c.width = WW; c.height = WH;
+    const g = c.getContext('2d'), r = rng(77);
+    const mw = !lowG() && typeof Space3D !== 'undefined' && Space3D.images ? Space3D.images().mw : null, mwOk = !!(mw && mw.complete && mw.naturalWidth);
+    g.save(); g.translate(820, 230); g.rotate(-0.42);
+    if (mwOk) {   /* bande centrale de la Voie lactée, posée en travers du ciel */
+      const iw = mw.naturalWidth, ih = mw.naturalHeight;
+      g.globalAlpha = 0.36; g.drawImage(mw, iw * 0.2, ih * 0.36, iw * 0.6, ih * 0.28, -1100, -170, 2200, 340);
+    } else {
+      for (let i = 0; i < 14; i++) {
+        const x = -1000 + i * 150 + r() * 60, w = 160 + r() * 140, rg = g.createRadialGradient(x, 0, 0, x, 0, w);
+        rg.addColorStop(0, 'rgba(170,176,200,.12)'); rg.addColorStop(1, 'rgba(170,176,200,0)');
+        g.save(); g.scale(1, 0.32); g.fillStyle = rg; g.beginPath(); g.arc(x, 0, w, 0, 7); g.fill(); g.restore();
+      }
+    }
+    g.restore();
+    for (let i = 0; i < 900; i++) {
+      const x = r() * WW, y = r() * (horizonY() - 10), b = Math.pow(r(), 3), rad = 0.35 + 1.1 * b, hue = r();
+      g.fillStyle = 'rgba(' + (hue < 0.2 ? '200,215,255' : hue > 0.85 ? '255,228,200' : '238,238,246') + ',' + (0.35 + 0.65 * b).toFixed(2) + ')';
+      g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill();
+      if (b > 0.75) { const rg = g.createRadialGradient(x, y, 0, x, y, 6); rg.addColorStop(0, 'rgba(220,228,255,.35)'); rg.addColorStop(1, 'rgba(220,228,255,0)'); g.fillStyle = rg; g.fillRect(x - 6, y - 6, 12, 12); }
+    }
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(SKY, 0, 0);
+    c.mw = mwOk;
+    return c;
+  }
+  /* astres du moment : dessinés dans un calque du monde, gardé tant que rien ne change */
+  function skyLayer() {
+    const fx = stormFront(), key = tod.toFixed(3) + '|' + Math.round(fx / 6) + '|' + gfx;
+    const mwReady = !lowG() && typeof Space3D !== 'undefined' && Space3D.images && (() => { const m = Space3D.images().mw; return !!(m && m.complete && m.naturalWidth); })();
+    if (!STARF || (!STARF.mw && mwReady && tod > 0.3)) { if (tod > 0.3 || STARF) { STARF = makeStars(); skyKey = ''; } }
+    if (key === skyKey && SKYT) return SKYT;
+    skyKey = key;
+    if (!SKYT) { SKYT = document.createElement('canvas'); SKYT.width = WW; SKYT.height = WH; }
+    const g = SKYT.getContext('2d'), n = Math.max(0, tod), [sx, sy] = sunPos(tod), dusk = Math.exp(-Math.pow((n - 0.55) / 0.22, 2));
+    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, WW, WH);
+    const halo = (x, y, r, stops) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([o, c]) => rg.addColorStop(o, c)); g.fillStyle = rg; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
+    /* le Soleil : petit disque blanc, halo bleuté ; au couchant, la lueur bleue s'élargit et la lumière baisse */
+    const sl = sunLight(), sk = Math.max(0, 1 - n * 0.55);
+    if (sy < horizonY() + 40) {
+      halo(sx, sy, 620, [[0, 'rgba(120,96,80,' + (0.3 * sk * sl).toFixed(3) + ')'], [0.35, 'rgba(96,72,58,' + (0.12 * sk * sl).toFixed(3) + ')'], [1, 'rgba(96,72,58,0)']]);
+      halo(sx, sy, 240 + 180 * dusk, [[0, 'rgba(118,146,178,' + (0.3 + 0.35 * dusk).toFixed(3) + ')'], [0.3, 'rgba(100,124,154,' + (0.16 + 0.2 * dusk).toFixed(3) + ')'], [0.7, 'rgba(90,108,132,.05)'], [1, 'rgba(90,108,132,0)']]);
+      halo(sx, sy, 60, [[0, 'rgba(206,222,240,' + (0.65 * sk).toFixed(3) + ')'], [0.4, 'rgba(170,192,220,.25)'], [1, 'rgba(150,175,205,0)']]);
+      halo(sx, sy, 14, [[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(250,252,255,.85)'], [1, 'rgba(230,238,250,0)']]);
+      g.fillStyle = 'rgba(255,253,248,1)'; g.beginPath(); g.arc(sx, sy, 3.6, 0, 7); g.fill();
+    }
+    /* étoiles et Voie lactée */
+    const sa = sm((n - 0.5) / 0.45);
+    if (sa > 0 && STARF) { g.globalAlpha = sa; g.drawImage(STARF, 0, 0); g.globalAlpha = 1; }
+    /* Phobos se lève à l'ouest (à gauche) ; Deimos, minuscule ; la Terre, point bleu au-dessus du couchant */
+    const pa = sm((n - 0.3) / 0.5), pp = Math.max(0, Math.min(1, (n - 0.25) / 0.75));
+    if (pa > 0) {
+      const px = 70 + 330 * pp, py = horizonY() + 30 - (horizonY() - 120) * Math.sin(pp * Math.PI / 2);
+      halo(px, py, 26, [[0, 'rgba(210,200,190,' + (0.25 * pa).toFixed(3) + ')'], [1, 'rgba(210,200,190,0)']]);
+      g.save(); g.translate(px, py); g.rotate(-0.5);
+      const pg = g.createLinearGradient(-5, 0, 5, 0); pg.addColorStop(0, 'rgba(120,112,106,' + pa.toFixed(3) + ')'); pg.addColorStop(1, 'rgba(226,214,200,' + pa.toFixed(3) + ')');
+      g.fillStyle = pg; g.beginPath(); g.ellipse(0, 0, 6.2, 4.8, 0, 0, 7); g.fill(); g.restore();
+      g.fillStyle = 'rgba(236,232,226,' + (0.8 * pa).toFixed(3) + ')'; g.beginPath(); g.arc(690, 132, 1.1, 0, 7); g.fill();
+    }
+    const ea = sm((n - 0.62) / 0.3);
+    if (ea > 0) { halo(1352, horizonY() - 58, 7, [[0, 'rgba(170,205,255,' + (0.9 * ea).toFixed(3) + ')'], [0.35, 'rgba(150,190,255,' + (0.4 * ea).toFixed(3) + ')'], [1, 'rgba(150,190,255,0)']]); }
+    /* seul le ciel ouvert, et pas à travers la poussière de la tempête */
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(SKY, 0, 0);
+    if (fx > -130) {
+      g.globalCompositeOperation = 'destination-out';
+      const sg = g.createLinearGradient(fx - 40, 0, fx + 220, 0); sg.addColorStop(0, 'rgba(0,0,0,1)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = sg; g.fillRect(-10, 0, fx + 230, WH);
+    }
+    g.globalCompositeOperation = 'source-over';
+    return SKYT;
+  }
+  /* lumières de la base la nuit : balises, hublots, projecteurs, flaques de lumière au pied des modules, éclairs, flamme */
+  function baseLights(g, n, time) {
+    const a = sm((n - 0.42) / 0.45);
+    const glow = (x, y, r, c, al) => { if (al <= 0.01) return; const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, 'rgba(' + c + ',' + al.toFixed(3) + ')'); rg.addColorStop(0.3, 'rgba(' + c + ',' + (al * 0.45).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = rg; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
+    if (a > 0) {
+      FEET.forEach((list, m) => list.forEach(([u, v]) => {   /* éclairage extérieur : flaque chaude au pied */
+        const [xa, y] = toW(m, u, GY), [xb] = toW(m, v, GY), k = PLACE[m].k, cx = (xa + xb) / 2, rx = (xb - xa) / 2 + 14 * k;
+        g.save(); g.translate(cx, y + 2 * k); g.scale(1, 7 * k / rx); glow(0, 0, rx, '255,188,120', 0.32 * a); g.restore();
+      }));
+      st.mods.forEach((ok, i) => {
+        const [x, y] = BEACON[i], on = ok || Math.sin(time * 4 + i) > -0.2;
+        glow(x, y, 26, ok ? '116,219,182' : '255,110,80', (on ? 0.7 : 0.2) * a);
+      });
+      const kf = PLACE[4].k, warm = st.mods[4] || st.eff.warm;
+      for (let k = -3; k <= 3; k++) {
+        const [x, y] = toW(4, 905 + k * 21, 536 - Math.abs(k) * 1.5);
+        glow(x, y, (warm ? 16 : 9) * kf, warm ? '255,206,140' : '210,70,46', (warm ? 0.85 : 0.45) * a);
+      }
+      if (st.eff.tower) for (const y of [330, 400, 470]) { const [x, yy] = toW(5, 1469, y); glow(x, yy, 22, '255,236,200', 0.8 * a); }
+      if (bolt && flash > 0) {   /* éclair dans la tempête : bien visible la nuit (doux, et jamais en rafale) */
+        g.save(); g.strokeStyle = 'rgba(255,236,210,' + (0.8 * flash * a).toFixed(3) + ')'; g.lineWidth = 2; g.shadowColor = 'rgba(255,220,180,.9)'; g.shadowBlur = 16;
+        g.beginPath(); bolt.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); g.restore();
+        glow(bolt[0][0], bolt[0][1] + 60, 260, '255,226,196', 0.16 * flash * a);
+      }
+    }
+    const L = st.launch;   /* flamme de la navette : elle éclaire le pas de tir la nuit */
+    if (L && L.time > 0.3 && L.time < A_START + 0.6 && n > 0.05) {
+      const f = Math.min(1, (L.time - 0.3) / 1.2), y = 556 - L.lift;
+      glow(1430, y, 230, '255,180,110', 0.5 * f * n); glow(1430, y - 4, 60, '255,236,200', 0.8 * f * n);
+    }
+  }
+  /* voile de nuit : couleur de la lumière ambiante (blanc = aucun effet) */
+  const VEIL = [[0, [255, 255, 255]], [0.4, [238, 196, 170]], [0.62, [150, 128, 150]], [0.8, [92, 94, 128]], [1, [64, 72, 110]]];
+  function setVeil(n) {
+    if (!veil) return;
+    let i = 0; while (i < VEIL.length - 2 && n > VEIL[i + 1][0]) i++;
+    const [u0, c0] = VEIL[i], [u1, c1] = VEIL[i + 1], f = Math.max(0, Math.min(1, (n - u0) / (u1 - u0)));
+    const c = c0.map((v, k) => Math.round(v + (c1[k] - v) * f)), key = n < 0.004 ? 'off' : c.join(',');
+    if (key === veilKey) return;
+    veilKey = key;
+    veil.style.opacity = key === 'off' ? '0' : '1';
+    if (key !== 'off') veil.style.backgroundColor = 'rgb(' + key + ')';
+  }
+  function drawLights(aA, time) {
+    if (!lc) return;
+    const L = st.launch, lf = L ? 1 - sm((L.time - A_START + 0.3) / (A_FADE + 0.6)) : 1, n = Math.max(0, tod) * lf;   /* la nuit dure tout le gros plan ; la 3D, elle, suit la navette au soleil */
+    setVeil(n);
+    lx.setTransform(1, 0, 0, 1, 0, 0); lx.clearRect(0, 0, lc.width, lc.height);
+    if (aA >= 1 || !off) return;
+    const s = scaleNow();
+    lx.setTransform(s * dpr, 0, 0, s * dpr, (W / 2 - cam.x * s) * dpr, (H / 2 - cam.y * s) * dpr);
+    if (lf > 0) { lx.globalAlpha = tod > 0.02 ? lf : 1; lx.drawImage(skyLayer(), 0, 0, WW, WH); lx.globalAlpha = 1; }
+    baseLights(lx, n, time);
   }
   function kick() { if (running && !raf) { last = 0; raf = requestAnimationFrame(frame); } }
   /* graphismes élevés : photos de l'espace chargées tôt, 3D et vue d'orbite préparées quand le navigateur est libre */
@@ -1863,6 +2061,12 @@ const Scene = (() => {
   return {
     mount(canvas) {
       cv = canvas; ctx = cv.getContext('2d');
+      /* voile de nuit et calque des lumières, posés juste au-dessus du monde (sous les étiquettes) */
+      try {
+        veil = document.createElement('div'); veil.id = 'nuit'; veil.setAttribute('aria-hidden', 'true');
+        lc = document.createElement('canvas'); lc.id = 'lumieres'; lc.setAttribute('aria-hidden', 'true'); lx = lc.getContext('2d');
+        cv.after(veil, lc);
+      } catch (e) { veil = lc = lx = null; }
       try { new ResizeObserver(resize).observe(cv); } catch (e) { window.addEventListener('resize', resize); }
       running = true; resize(); kick();
       /* les photos de l'espace se chargent tôt ; la 3D se prépare ensuite quand le navigateur est libre,
@@ -1893,6 +2097,16 @@ const Scene = (() => {
     get reduce() { return reduce; },
     /* graphismes : 'high' (élevés) ou 'low' (légers) */
     get gfx() { return gfx; },
+    /* ambiance : jour ou nuit, avec un passage animé (coucher lent, lever qui saute) */
+    get night() { return night; },
+    setNight(on) {
+      on = !!on; if (on === night) return;
+      night = on; try { localStorage.setItem(AMB_KEY, on ? 'nuit' : 'jour'); } catch (e) { /* stockage indisponible */ }
+      todA = tod; todB = on ? 1 : 0; todPop = !on; todT0 = performance.now();
+      todDur = reduce ? 0 : (on ? 4200 : 2400) * Math.min(1, Math.abs(todB - todA) + 0.15);
+      if (!todDur) tod = todB;
+      skyKey = ''; draw(); kick();
+    },
     setGfx(m) {
       m = m === 'low' ? 'low' : 'high';
       if (m === gfx || (st.launch && !st.launch.done)) return;
