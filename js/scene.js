@@ -26,7 +26,7 @@ const Scene = (() => {
      Paysage réel : panorama du rover Curiosity aux « Murray Buttes », cratère Gale (NASA/JPL-Caltech/MSSS,
      PIA20765, domaine public), ciel retiré et étalonné en tons chauds (img/mars-murray-buttes.webp).
      Le fichier est dans le dépôt : le jeu marche hors ligne. Sans lui, le décor dessiné d'origine est utilisé. */
-  const TERRAIN_SRC = 'img/mars-murray-buttes.webp', TY = 392;
+  const TERRAIN_SRC = 'img/mars-murray-buttes.webp', TY = 450;   /* horizon de la photo (ligne 78) en HZ = 528 */
   let terrain = null;
   try { const im = new Image(); im.onload = () => { terrain = im; offKey = ''; if (W) draw(); }; im.src = TERRAIN_SRC; } catch (e) { /* hors navigateur */ }
   function terrainH() { return terrain ? WW * terrain.naturalHeight / terrain.naturalWidth : 0; }
@@ -83,7 +83,6 @@ const Scene = (() => {
     for (let x = -10; x <= WW + 10; x += 6) g.lineTo(x, base - amp * (0.65 * n(x * sc) + 0.35 * n(x * sc * 3.1 + 40)));
     g.lineTo(WW + 10, WH); g.closePath(); g.fillStyle = col; g.fill();
   }
-  function box(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
   function drawSkyPhoto(g) {
     /* ciel poussiéreux de fin de journée, raccordé à la brume de la photo */
     /* ciel martien de fin d'après-midi, d'après les photos des rovers : caramel poussiéreux, plus sombre au zénith */
@@ -92,7 +91,7 @@ const Scene = (() => {
     g.fillStyle = sky; g.fillRect(0, 0, WW, WH);
     /* soleil : petit disque blanc (vu de Mars, il paraît un tiers plus petit que depuis la Terre),
        entouré d'un halo bleuté discret, car la poussière diffuse le bleu vers l'avant ; aucun bord net */
-    const sx = 1262, sy = 318;
+    const sx = SUNP[0], sy = SUNP[1];
     const halo = (r, stops) => { const rg = g.createRadialGradient(sx, sy, 0, sx, sy, r); stops.forEach(([o, c]) => rg.addColorStop(o, c)); g.fillStyle = rg; g.fillRect(sx - r, sy - r, 2 * r, 2 * r); };
     g.save(); g.globalCompositeOperation = 'screen';
     halo(620, [[0, 'rgba(120,96,80,.30)'], [0.35, 'rgba(96,72,58,.12)'], [1, 'rgba(96,72,58,0)']]);
@@ -116,28 +115,16 @@ const Scene = (() => {
     hz.addColorStop(0, 'rgba(216,158,112,0)'); hz.addColorStop(0.35, 'rgba(216,158,112,.38)'); hz.addColorStop(1, 'rgba(216,158,112,0)');
     g.fillStyle = hz; g.fillRect(0, TY - 30, WW, 150);
   }
-  /* bâtiments accordés à la photo : teinte poussiéreuse, base ensablée, lumière venant du soleil (à droite) */
-  function gradeBuildings(bg) {
-    bg.save(); bg.globalCompositeOperation = 'source-atop';
-    bg.fillStyle = 'rgba(172,100,58,.24)'; bg.fillRect(0, 0, WW, WH);
-    const side = bg.createLinearGradient(0, 0, WW, 0);
-    side.addColorStop(0, 'rgba(28,14,10,.22)'); side.addColorStop(0.8, 'rgba(28,14,10,0)'); side.addColorStop(1, 'rgba(255,214,170,.06)');
-    bg.fillStyle = side; bg.fillRect(0, 0, WW, WH);
-    const dust = bg.createLinearGradient(0, GY - 60, 0, GY + 4);
-    dust.addColorStop(0, 'rgba(150,92,56,0)'); dust.addColorStop(1, 'rgba(150,92,56,.5)');
-    bg.fillStyle = dust; bg.fillRect(0, GY - 60, WW, 70);
-    bg.restore();
-  }
+  /* le monde fixe : sol (photo ou dessin), ombres portées des modules, puis les modules eux-mêmes */
   function drawWorld(g) {
-    if (terrain) {
-      drawSkyPhoto(g);
-      const b = document.createElement('canvas'); b.width = WW * K; b.height = WH * K;
-      const bg = b.getContext('2d'); bg.scale(K, K);
-      drawBuildings(bg); gradeBuildings(bg);
-      g.drawImage(b, 0, 0, WW, WH);
-      return;
-    }
-    drawDrawnGround(g); drawBuildings(g);
+    if (terrain) drawSkyPhoto(g); else drawDrawnGround(g);
+    const b = document.createElement('canvas'); b.width = WW * K; b.height = WH * K;
+    const bg = b.getContext('2d'); bg.scale(K, K);
+    drawBuildings(bg);
+    try { g.globalAlpha = 0.62; g.drawImage(castShadows(b), 0, 0, WW, WH); } catch (e) { /* ombres facultatives */ }
+    g.globalAlpha = 1;
+    contactShadows(g);
+    g.drawImage(b, 0, 0, WW, WH);
   }
   function drawDrawnGround(g) {
     const sky = g.createLinearGradient(0, 0, 0, GY);
@@ -167,56 +154,375 @@ const Scene = (() => {
     g.strokeStyle = 'rgba(60,32,22,.35)'; g.lineWidth = 1.2;
     for (const o of [0, 9]) { g.beginPath(); g.moveTo(0, 640 + o); g.bezierCurveTo(400, 600 + o, 700, 640 + o, 1050, 590 + o); g.bezierCurveTo(1200, 575 + o, 1350, 600 + o, 1600, 610 + o); g.stroke(); }
   }
-  function drawBuildings(g) {
-    const L = '#cfc6bd', M = '#9c928a', D = '#5d544e', SH = 'rgba(40,20,14,.35)';
-    const shadow = (x, w) => { g.fillStyle = SH; g.beginPath(); g.ellipse(x, GY + 2, w, 5, 0, 0, 7); g.fill(); };
-    /* Centrale Curie : générateur à radioisotope + panneaux solaires */
-    shadow(170, 120);
-    for (let k = 0; k < 3; k++) {
-      const x0 = 95 + k * 38; box(g, x0 + 15, 528, 2, 32, D);
-      g.fillStyle = '#26324a'; g.beginPath(); g.moveTo(x0, 528); g.lineTo(x0 + 34, 520); g.lineTo(x0 + 34, 534); g.lineTo(x0, 542); g.closePath(); g.fill();
-      g.strokeStyle = 'rgba(150,180,220,.35)'; g.lineWidth = 0.6; g.stroke();
+  /* ---------- modules de la base : rendu réaliste, à l'échelle de la photo ----------
+     Perspective accordée à la photo panoramique de Curiosity : horizon à la ligne HZ, appareil à HC = 2 m du sol,
+     FP pixels par radian. Un module posé sur la ligne GY est donc à ZB = 62,5 m de l'appareil et mesure PXM = 16 px
+     par mètre : habitat de 12 m de large et 4,6 m de haut, antenne de 4 m sur un mât de 9 m, tour de service de 14 m,
+     navette de 11 m. Les cailloux de la photo, autour des modules, ont alors la bonne taille.
+     Lumière : celle du Soleil dessiné dans le ciel, bas (12°), à droite et derrière les modules (contre-jour) :
+     les faces tournées vers nous ne reçoivent que la lumière du ciel, le côté du Soleil porte un liseré clair,
+     les ombres, longues, partent vers la gauche et vers nous.
+     Les volumes (dôme, réservoirs, cylindres, caissons) sont calculés point par point, une seule fois : aucun coût en jeu.
+     Inspirations : habitats imprimés en régolithe (concours 3D-Printed Habitat de la NASA), réacteur Fission Surface
+     Power (NASA), usines de propergol par réaction de Sabatier, antennes paraboliques du Deep Space Network. */
+  const HZ = TY + 78, HC = 2, FP = 1000, ZB = FP * HC / (GY - HZ), PXM = FP / ZB, SUNP = [1262, 318];
+  const SUN_AZ = (SUNP[0] - WW / 2) / FP, SUN_EL = Math.atan((HZ - SUNP[1]) / FP);
+  /* direction du Soleil vue depuis un objet placé en x : [vers la droite, vers le haut, vers l'appareil photo] */
+  function sunAt(x) { const ph = SUN_AZ - (x - WW / 2) / FP, ce = Math.cos(SUN_EL); return [Math.sin(ph) * ce, Math.sin(SUN_EL), -Math.cos(ph) * ce]; }
+  function h2(x, y) { let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+  function n2(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = h2(xi, yi), b = h2(xi + 1, yi), c = h2(xi, yi + 1), d = h2(xi + 1, yi + 1); return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  }
+  const C_SUN = [1.06, 0.97, 0.86], C_SKY = [0.8, 0.61, 0.48], C_GND = [0.62, 0.4, 0.27], HAZE = [0.78, 0.58, 0.44];
+  const AL = { white: [0.82, 0.8, 0.76], alu: [0.6, 0.6, 0.6], steel: [0.36, 0.35, 0.34], dark: [0.15, 0.14, 0.14], gold: [0.8, 0.58, 0.26],
+    rego: [0.62, 0.42, 0.29], pad: [0.47, 0.39, 0.33], dust: [0.6, 0.4, 0.27], red: [0.66, 0.2, 0.12] };
+  const unitV = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  /* éclairage d'un point : Soleil direct, ciel (plus fort sur les faces tournées vers le haut), sol, reflet, liseré */
+  function lightRGB(a, n, L, sp, o) {
+    const d = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]);
+    const sky = 0.44 + 0.22 * n[1] + 0.05 * n[2], gnd = 0.04 + 0.16 * Math.max(0, -n[1]);
+    const hx = L[0], hy = L[1], hz = L[2] + 1, hl = Math.hypot(hx, hy, hz) || 1;
+    const spec = d > 0 ? sp * Math.pow(Math.max(0, (n[0] * hx + n[1] * hy + n[2] * hz) / hl), 30) : 0;
+    const rim = d > 0 ? 0.45 * Math.pow(1 - Math.max(0, n[2]), 3) : 0;
+    for (let k = 0; k < 3; k++) o[k] = 0.9 * (a[k] * (C_SUN[k] * 1.25 * d + C_SKY[k] * sky + C_GND[k] * gnd) + (spec + rim * a[k]) * C_SUN[k]) + 0.1 * HAZE[k];
+    return o;
+  }
+  /* couleur CSS d'une surface plane (normale n) pour les détails tracés au trait */
+  function tone3(a, n, x, k) {
+    const o = lightRGB(a, unitV(n), sunAt(x), 0.2, [0, 0, 0]), m = k == null ? 1 : k, c = (v) => Math.round(Math.min(255, 255 * v * m));
+    return 'rgb(' + c(o[0]) + ',' + c(o[1]) + ',' + c(o[2]) + ')';
+  }
+  /* albédo : grain, salissures, poussière déposée sur le bas (1,2 m) */
+  function alb(base, x, y, s, nk, dust) {
+    const v = 1 + (nk == null ? 0.08 : nk) * (n2(x * 0.8, y * 0.8) - 0.5) * 2 + 0.05 * (h2(x * 7 | 0, y * 7 | 0) - 0.5);
+    const dk = dust === 0 ? 0 : Math.pow(Math.max(0, Math.min(1, (y - GY + 20) / 20)), 1.6) * 0.55;
+    const a = s.a || (s.a = [0, 0, 0]);
+    for (let k = 0; k < 3; k++) a[k] = (base[k] * (1 - dk) + AL.dust[k] * dk) * v;
+    return a;
+  }
+  const darken = (s, k) => { for (let i = 0; i < 3; i++) s.a[i] *= k; };
+  const cover = (dist) => Math.max(0, Math.min(1, dist * K + 0.5));
+  /* peint un volume point par point : f(x, y, s) donne la normale s.n, la couverture s.c, l'albédo s.a, la brillance s.sp */
+  function paint(g, x0, y0, w, h, f) {
+    const W2 = Math.max(1, Math.ceil(w * K)), H2 = Math.max(1, Math.ceil(h * K)), c = document.createElement('canvas');
+    c.width = W2; c.height = H2;
+    const cg = c.getContext('2d'), id = cg.createImageData(W2, H2), d = id.data, L = sunAt(x0 + w / 2), o = [0, 0, 0];
+    const s = { n: null, c: 0, a: null, sp: 0.15 };
+    for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) {
+      s.c = 0; s.sp = 0.15; f(x0 + (i + 0.5) / K, y0 + (j + 0.5) / K, s);
+      if (!(s.c > 0)) continue;
+      lightRGB(s.a, s.n, L, s.sp, o);
+      const p = (j * W2 + i) * 4;
+      d[p] = Math.min(255, 255 * o[0]); d[p + 1] = Math.min(255, 255 * o[1]); d[p + 2] = Math.min(255, 255 * o[2]); d[p + 3] = 255 * Math.min(1, s.c);
     }
-    box(g, 222, 500, 36, 60, M); box(g, 226, 500, 28, 60, L);
-    for (let k = 0; k < 6; k++) { box(g, 212 - 0 * k, 504 + k * 9, 56, 3, D); }
-    box(g, 230, 484, 20, 16, M); box(g, 238, 478, 4, 8, D);
-    /* Transmissions Fresnel */
-    shadow(450, 60); box(g, 420, 532, 62, 28, M); box(g, 424, 536, 54, 24, L);
-    box(g, 447, 410, 6, 124, D);
-    g.save(); g.translate(452, 420); g.rotate(-0.55);
-    g.fillStyle = L; g.beginPath(); g.ellipse(0, 0, 34, 12, 0, Math.PI, 0); g.fill();
-    g.fillStyle = M; g.beginPath(); g.ellipse(0, 0, 34, 4, 0, 0, 7); g.fill();
-    g.strokeStyle = D; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-20, -2); g.lineTo(0, -26); g.lineTo(20, -2); g.stroke();
+    cg.putImageData(id, 0, 0); g.drawImage(c, x0, y0, W2 / K, H2 / K);
+  }
+  /* volumes de base */
+  function vDome(g, cx, base, rx, ry, tex) {   /* dôme : demi-ellipsoïde posé au sol */
+    paint(g, cx - rx - 1, base - ry - 1, 2 * rx + 2, ry + 1, (x, y, s) => {
+      const u = (x - cx) / rx, v = (base - y) / ry, q = u * u + v * v;
+      if (q >= 1 || v < 0) return;
+      s.n = unitV([u / rx, v / ry, Math.sqrt(1 - q) / rx]); s.c = cover((1 - Math.sqrt(q)) * Math.min(rx, ry)); tex(x, y, s, u, v);
+    });
+  }
+  function vCyl(g, x0, x1, y0, y1, tex) {   /* cylindre vertical */
+    const cx = (x0 + x1) / 2, r = (x1 - x0) / 2;
+    paint(g, x0, y0, x1 - x0, y1 - y0, (x, y, s) => {
+      const u = (x - cx) / r; if (Math.abs(u) >= 1) return;
+      s.n = [u, 0, Math.sqrt(1 - u * u)]; s.c = cover((1 - Math.abs(u)) * r) * cover(y - y0) * cover(y1 - y); tex(x, y, s, u);
+    });
+  }
+  function vCone(g, cx, y0, y1, r0, r1, tex) {   /* tronc de cône vertical */
+    const R = Math.max(r0, r1), k = (r1 - r0) / (y1 - y0);
+    paint(g, cx - R, y0, 2 * R, y1 - y0, (x, y, s) => {
+      const r = r0 + k * (y - y0), u = (x - cx) / r; if (Math.abs(u) >= 1) return;
+      s.n = unitV([u, k, Math.sqrt(1 - u * u)]); s.c = cover((1 - Math.abs(u)) * r) * cover(y - y0) * cover(y1 - y); tex(x, y, s, u);
+    });
+  }
+  function vTank(g, x0, x1, yc, r, tex) {   /* réservoir couché, fonds bombés (rapport 2:1 des réservoirs sous pression) */
+    const e = r * 0.55;
+    paint(g, x0, yc - r, x1 - x0, 2 * r, (x, y, s) => {
+      const v = (yc - y) / r; if (Math.abs(v) >= 1) return;
+      let u = 0; if (x < x0 + e) u = (x - x0 - e) / e; else if (x > x1 - e) u = (x - x1 + e) / e;
+      const q = u * u + v * v; if (q >= 1) return;
+      s.n = unitV([u / e, v / r, Math.sqrt(1 - q) / r]); s.c = cover((1 - Math.sqrt(q)) * (u ? e : r)); tex(x, y, s, u, v);
+    });
+  }
+  function vSph(g, cx, cy, r, tex) {   /* sphère */
+    paint(g, cx - r, cy - r, 2 * r, 2 * r, (x, y, s) => {
+      const u = (x - cx) / r, v = (cy - y) / r, q = u * u + v * v; if (q >= 1) return;
+      s.n = [u, v, Math.sqrt(1 - q)]; s.c = cover((1 - Math.sqrt(q)) * r); tex(x, y, s, u, v);
+    });
+  }
+  /* caisson vu de face, arêtes arrondies ; side > 0 : on voit aussi son flanc droit (side px), side < 0 : le gauche */
+  function vBox(g, x0, y0, x1, y1, tex, side) {
+    const sd = side || 0, X0 = x0 + Math.min(0, sd), X1 = x1 + Math.max(0, sd);
+    paint(g, X0, y0, X1 - X0, y1 - y0, (x, y, s) => {
+      if (x >= x0 && x <= x1) {
+        const er = Math.max(0, 1 - (x1 - x) / 1.2), el = Math.max(0, 1 - (x - x0) / 1.2), et = Math.max(0, 1 - (y - y0) / 1.2);
+        s.n = unitV([0.8 * (er - el), 0.8 * et, 1]); s.c = cover(x - x0) * cover(x1 - x) * cover(y - y0) * cover(y1 - y);
+        tex(x, y, s, (x - x0) / (x1 - x0), (y - y0) / (y1 - y0), 0);
+      } else if (sd) {
+        const k = sd > 0 ? (x - x1) / sd : (x0 - x) / -sd; if (y < y0 + k * 1.5) return;
+        s.n = unitV([Math.sign(sd), 0, 0.35]); s.c = cover((1 - k) * Math.abs(sd)) * cover(y - y0 - k * 1.5) * cover(y1 - y);
+        tex(x, y, s, k, (y - y0) / (y1 - y0), 1);
+      }
+    });
+  }
+  function line(g, x0, y0, x1, y1) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+  function poly(g, pts) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); }
+  /* panneaux solaires de la centrale (mêmes quadrilatères que l'effet « panneaux alimentés ») */
+  const SOLAR = [0, 1, 2].map((k) => { const x0 = 95 + k * 38; return [[x0, 528], [x0 + 34, 520], [x0 + 34, 534], [x0, 542]]; });
+
+  /* Centrale Curie : champ de panneaux solaires, réacteur à fission compact, batteries */
+  function curie(g) {
+    for (const q of SOLAR) {
+      const x0 = q[0][0];
+      g.strokeStyle = tone3(AL.steel, [0, 0, 1], x0); g.lineWidth = 1.4;
+      line(g, x0 + 7, 539, x0 + 7, GY); line(g, x0 + 27, 534, x0 + 27, GY);
+      g.lineWidth = 0.7; line(g, x0 + 7, 553, x0 + 27, 545);
+      g.strokeStyle = tone3(AL.alu, [1, 0, 0.4], x0); g.lineWidth = 0.45; line(g, x0 + 7.7, 540, x0 + 7.7, GY); line(g, x0 + 27.7, 535, x0 + 27.7, GY);
+      /* cellules sombres qui reflètent le ciel (plus clair en haut), cadre en aluminium */
+      const gr = g.createLinearGradient(0, 520, 0, 542);
+      gr.addColorStop(0, '#8d7d7b'); gr.addColorStop(0.3, '#3b3c4c'); gr.addColorStop(1, '#151923');
+      g.fillStyle = gr; poly(g, q); g.fill();
+      g.strokeStyle = 'rgba(150,170,205,.26)'; g.lineWidth = 0.35;
+      for (let i = 1; i < 8; i++) { const t = i / 8; line(g, x0 + 34 * t, 528 - 8 * t, x0 + 34 * t, 542 - 8 * t); }
+      for (let i = 1; i < 4; i++) { const t = i / 4; line(g, x0, 528 + 14 * t, x0 + 34, 520 + 14 * t); }
+      g.strokeStyle = tone3(AL.alu, [0, 0.5, 1], x0); g.lineWidth = 0.7; poly(g, q); g.stroke();
+    }
+    /* réacteur (d'après Fission Surface Power) : radiateurs en V parcourus de caloducs, convertisseur, bouclier, mât */
+    const cx = 240;
+    for (const [pts, n] of [[[[212, 496], [233, 492], [233, 528], [212, 525]], [-0.55, 0, 0.83]], [[[247, 492], [269, 496], [269, 525], [247, 528]], [0.55, 0, 0.83]]]) {
+      g.fillStyle = tone3(AL.white, n, cx); poly(g, pts); g.fill();
+      g.strokeStyle = tone3(AL.alu, n, cx, 0.8); g.lineWidth = 0.4;
+      const a = pts[0][0], b = pts[1][0];
+      for (let i = 1; i < 9; i++) { const t = i / 9; line(g, a + (b - a) * t, pts[0][1] + (pts[1][1] - pts[0][1]) * t, a + (b - a) * t, pts[3][1] + (pts[2][1] - pts[3][1]) * t); }
+      g.strokeStyle = tone3(AL.steel, n, cx); g.lineWidth = 0.8; poly(g, pts); g.stroke();
+    }
+    vCyl(g, 231, 249, 494, 529, (x, y, s) => { const gb = y > 504 && y < 511; alb(gb ? AL.gold : AL.white, x, y, s, 0.06, 0); s.sp = gb ? 0.6 : 0.2; });
+    vCone(g, cx, 528, GY, 12, 18, (x, y, s) => { alb(AL.steel, x, y, s, 0.1); s.sp = 0.3; if (Math.abs(y - 542) < 0.35) darken(s, 0.7); });
+    vCyl(g, 238.6, 241.4, 481, 495, (x, y, s) => { alb(AL.alu, x, y, s, 0.04, 0); s.sp = 0.5; });
+    g.fillStyle = tone3(AL.dark, [0, 0, 1], cx); g.fillRect(237, 480.5, 6, 2.2);
+    /* batteries et supercondensateurs : conteneur, radiateur sur le toit, bandes de danger */
+    vBox(g, 274, 537, 308, GY, (x, y, s, u, v, side) => {
+      const hz = !side && y > GY - 4;
+      alb(hz ? ((((x - y) | 0) & 4) ? AL.gold : AL.dark) : AL.white, x, y, s, 0.07, hz ? 0 : 1);
+      if (!side && Math.abs(u - 0.5) < 0.012) darken(s, 0.7);
+    }, 4);
+    g.strokeStyle = tone3(AL.steel, [0, 1, 0.3], 290); g.lineWidth = 0.6;
+    for (let x = 277; x < 306; x += 3) line(g, x, 537, x + 1.2, 533.5);
+    g.strokeStyle = 'rgba(22,14,11,.75)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(274, 557.5); g.quadraticCurveTo(262, 560, 255, 557); g.stroke();
+  }
+
+  /* Transmissions Fresnel : abri des équipements, mât en treillis haubané, antenne parabolique de 4 m */
+  function fresnel(g) {
+    const cx = 452;
+    g.strokeStyle = 'rgba(64,52,46,.55)'; g.lineWidth = 0.45;
+    line(g, 451, 416, 404, GY); line(g, 451, 416, 500, GY); line(g, 451, 470, 414, GY - 0.5); line(g, 451, 470, 492, GY - 0.5);
+    vBox(g, 418, 532, 484, GY, (x, y, s, u, v, side) => {
+      alb(AL.white, x, y, s, 0.07);
+      if (side) return;
+      if (Math.abs(((x - 418) % 16.5) - 0.3) < 0.35) darken(s, 0.72);
+      if (x > 428 && x < 440 && y > 541) { alb(AL.steel, x, y, s, 0.05); if (Math.abs(x - 428.6) < 0.5 || y < 541.7) darken(s, 0.6); }
+      if (x > 456 && x < 476 && y > 537 && y < 547 && ((y * 2 | 0) % 2)) darken(s, 0.55);
+    }, 5);
+    g.fillStyle = 'rgba(30,22,18,.8)'; g.fillRect(437.3, 550, 1.4, 1.2);
+    /* mât : trois montants et croisillons */
+    const top = 414, bot = 532;
+    g.strokeStyle = tone3(AL.steel, [0, 0, 1], cx, 0.85); g.lineWidth = 0.8; line(g, 451, top, 451, bot);
+    g.strokeStyle = tone3(AL.alu, [0, 0, 1], cx); g.lineWidth = 0.5;
+    for (let y = top; y < bot; y += 8) { line(g, 446.5, y, 455.5, y + 8); line(g, 455.5, y, 446.5, y + 8); line(g, 446.5, y, 455.5, y); }
+    g.lineWidth = 1.3; line(g, 446.5, top, 446.5, bot);
+    g.strokeStyle = tone3(AL.alu, [1, 0, 0.5], cx); line(g, 455.5, top, 455.5, bot);
+    /* antenne : dos de la coupole (nervures), intérieur éclairé par le ciel, source sur trois pieds ; tournée vers le Galilée */
+    g.save(); g.translate(cx, 420); g.rotate(-0.55);
+    g.fillStyle = tone3(AL.steel, [0, 0, 1], cx); g.fillRect(-5, 3, 10, 9); g.fillRect(4, 6, 9, 5);
+    const back = g.createLinearGradient(-34, 0, 34, 0);
+    back.addColorStop(0, tone3(AL.white, [-0.7, -0.3, 0.6], cx)); back.addColorStop(0.6, tone3(AL.white, [0.1, -0.3, 0.9], cx)); back.addColorStop(1, tone3(AL.white, [0.85, -0.1, 0.5], cx));
+    g.fillStyle = back; g.beginPath(); g.ellipse(0, 0, 34, 15, 0, 0, Math.PI); g.fill();
+    g.strokeStyle = 'rgba(70,58,52,.4)'; g.lineWidth = 0.4;
+    for (const a of [0.45, 1.1, 2.04, 2.7]) line(g, 0, 5, 34 * Math.cos(a), 15 * Math.sin(a) * 0.96);
+    const inside = g.createLinearGradient(0, -11, 0, 11);
+    inside.addColorStop(0, tone3(AL.white, [0, 0.4, 0.9], cx, 0.86)); inside.addColorStop(1, tone3(AL.white, [0, 0.8, 0.4], cx, 1.02));
+    g.fillStyle = inside; g.beginPath(); g.ellipse(0, 0, 34, 11, 0, 0, 7); g.fill();
+    g.strokeStyle = tone3(AL.alu, [0.6, 0.5, 0.6], cx); g.lineWidth = 0.9; g.beginPath(); g.ellipse(0, 0, 34, 11, 0, 0, 7); g.stroke();
+    g.strokeStyle = tone3(AL.steel, [0, 0, 1], cx); g.lineWidth = 0.7;
+    line(g, -24, -4, 0, -26); line(g, 24, -4, 0, -26); line(g, 0, 7, 0, -26);
+    g.fillStyle = tone3(AL.white, [0.3, 0.2, 0.9], cx); g.fillRect(-2.5, -30, 5, 6);
     g.restore();
-    g.strokeStyle = D; g.lineWidth = 1; g.beginPath(); g.moveTo(450, 410); g.lineTo(420, 532); g.moveTo(450, 410); g.lineTo(482, 532); g.stroke();
-    /* Support de vie Lavoisier : réservoirs */
-    shadow(665, 70);
-    const tank = (x, y, w, h) => { g.fillStyle = L; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill(); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + h / 2, y + h * 0.62, w - h, h * 0.38); };
-    box(g, 618, 545, 8, 15, D); box(g, 700, 545, 8, 15, D); tank(605, 518, 118, 28);
-    box(g, 640, 516, 6, 4, D); box(g, 685, 516, 6, 4, D); tank(625, 490, 80, 26);
-    box(g, 722, 528, 30, 4, M); box(g, 748, 528, 4, 32, M);
-    /* Habitat Fourier : dôme */
-    shadow(905, 110);
-    box(g, 790, 530, 40, 30, M); box(g, 794, 534, 32, 26, L);
-    g.fillStyle = L; g.beginPath(); g.ellipse(905, GY, 95, 74, 0, Math.PI, 0); g.fill();
-    g.fillStyle = 'rgba(0,0,0,.13)'; g.beginPath(); g.ellipse(905, GY, 95, 74, 0, Math.PI * 1.5, 0); g.lineTo(905, GY); g.fill();
-    g.strokeStyle = 'rgba(93,84,78,.55)'; g.lineWidth = 1;
-    for (let k = 1; k < 5; k++) { g.beginPath(); g.ellipse(905, GY, 95 * k / 5, 74, 0, Math.PI, 0); g.stroke(); }
-    g.beginPath(); g.ellipse(905, GY, 95, 30, 0, Math.PI, 0); g.stroke();
-    box(g, 902, 480, 6, 8, D);
-    /* Usine Sabatier */
-    shadow(1125, 80);
-    box(g, 1066, 516, 112, 44, M); box(g, 1070, 520, 104, 40, L);
-    box(g, 1144, 448, 24, 70, M); box(g, 1148, 448, 16, 70, L);
-    for (let k = 0; k < 4; k++) box(g, 1140, 458 + k * 15, 32, 2, D);
-    box(g, 1090, 494, 7, 24, D); box(g, 1086, 490, 15, 5, D);
-    g.strokeStyle = M; g.lineWidth = 4; g.beginPath(); g.moveTo(1178, 540); g.lineTo(1215, 540); g.lineTo(1215, 560); g.stroke();
-    /* Pas de tir Newton : tour de lancement (la navette est dessinée à part) */
-    shadow(1430, 90); box(g, 1372, 548, 112, 12, D); box(g, 1376, 548, 104, 5, M);
-    box(g, 1460, 326, 4, 222, D); box(g, 1474, 326, 4, 222, D);
-    g.strokeStyle = D; g.lineWidth = 1;
-    for (let y = 330; y < 548; y += 14) { g.beginPath(); g.moveTo(1462, y); g.lineTo(1476, y + 14); g.moveTo(1476, y); g.lineTo(1462, y + 14); g.stroke(); }
-    box(g, 1444, 390, 18, 3, D); box(g, 1444, 470, 18, 3, D);
+  }
+
+  /* Support de vie Lavoisier : réservoirs couchés (eau, dioxygène) sur berceaux, conduites, détendeur */
+  function lavoisier(g) {
+    const cx = 680;
+    for (const x of [613, 695]) {
+      g.fillStyle = tone3(AL.steel, [0, 0, 1], cx); poly(g, [[x, 541], [x + 12, 541], [x + 14, GY], [x - 2, GY]]); g.fill();
+      g.fillStyle = tone3(AL.steel, [1, 0, 0.4], cx); g.fillRect(x + 11.5, 541, 1.4, GY - 541);
+    }
+    vTank(g, 605, 723, 532, 14, (x, y, s, u, v) => {
+      alb(AL.white, x, y, s, 0.05); s.sp = 0.3;
+      if (Math.abs(x - 641) < 0.4 || Math.abs(x - 687) < 0.4) darken(s, 0.7);
+      if (Math.abs(v + 0.2) < 0.035) darken(s, 0.85);
+    });
+    g.fillStyle = tone3(AL.steel, [0, 0, 1], cx); g.fillRect(638, 514, 4, 6); g.fillRect(684, 514, 4, 6);
+    vTank(g, 625, 705, 503, 13, (x, y, s) => { alb(AL.white, x, y, s, 0.05, 0); s.sp = 0.35; if (Math.abs(x - 665) < 0.4) darken(s, 0.7); });
+    /* marquages au pochoir */
+    g.fillStyle = 'rgba(38,48,84,.62)'; g.textBaseline = 'alphabetic';
+    g.font = FONT(6); g.fillText('H', 650, 538); g.fillText('O', 657.6, 538); g.font = FONT(4); g.fillText('2', 654.4, 539.4);
+    g.font = FONT(5.4); g.fillText('O', 694, 508); g.font = FONT(3.6); g.fillText('2', 697.8, 509.2);
+    /* conduite, vanne rouge, détendeur */
+    g.lineJoin = 'round'; g.strokeStyle = tone3(AL.alu, [0, 0.4, 1], cx); g.lineWidth = 2.6;
+    g.beginPath(); g.moveTo(720, 527); g.lineTo(751, 527); g.lineTo(751, 546); g.stroke();
+    g.strokeStyle = tone3(AL.alu, [0.6, 0.7, 0.4], cx); g.lineWidth = 0.7; g.beginPath(); g.moveTo(721, 526); g.lineTo(752, 526); g.stroke();
+    g.fillStyle = tone3(AL.red, [0, 0, 1], cx); g.beginPath(); g.arc(737, 527, 3.2, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(30,10,8,.6)'; g.lineWidth = 0.5; g.stroke();
+    vBox(g, 741, 545, 763, GY, (x, y, s) => { alb(AL.steel, x, y, s, 0.08); }, 3);
+    vCyl(g, 664, 666, 485, 491, (x, y, s) => { alb(AL.alu, x, y, s, 0.03, 0); });
+  }
+
+  /* Habitat Fourier : dôme imprimé en régolithe (couches de 20 cm), sacs de régolithe, sas pressurisé, hublots */
+  function fourier(g) {
+    const cx = 905, rx = 95, ry = 74;
+    vDome(g, cx, GY, rx, ry, (x, y, s) => {
+      const ph = (GY - y) / 3.2 * 2 * Math.PI;
+      alb(AL.rego, x, y, s, 0.1); darken(s, 0.95 + 0.05 * Math.sin(ph));
+      s.n = unitV([s.n[0], s.n[1] + 0.22 * Math.cos(ph), s.n[2]]); s.sp = 0.02;
+    });
+    for (let x = 812; x < 996; x += 11) {
+      if (Math.abs((x + 5.5 - cx) / rx) > 0.98) continue;
+      vTank(g, x, x + 11.6, GY - 3.2, 3.4, (xx, yy, s) => { alb(AL.rego, xx, yy, s, 0.16, 0); darken(s, 0.86 + 0.1 * h2(x, 3)); s.sp = 0; });
+    }
+    for (let k = -3; k <= 3; k++) {
+      const x = cx + k * 21, y = 536 - Math.abs(k) * 1.5;
+      g.fillStyle = tone3(AL.steel, [0, 0, 1], cx, 0.75); g.beginPath(); g.ellipse(x, y, 6.6, 4.8, 0, 0, 7); g.fill();
+      g.fillStyle = '#16100e'; g.beginPath(); g.ellipse(x, y, 4.8, 3.3, 0, 0, 7); g.fill();
+      g.strokeStyle = tone3(AL.alu, [0.7, 0.5, 0.5], cx); g.lineWidth = 0.5; g.beginPath(); g.ellipse(x, y, 6, 4.3, 0, -1.3, 0.5); g.stroke();
+    }
+    /* sas : cylindre pressurisé avec porte, marchepied */
+    vTank(g, 782, 832, 543, 12.5, (x, y, s) => { alb(AL.white, x, y, s, 0.05); s.sp = 0.3; if (Math.abs(x - 805) < 0.4 || Math.abs(x - 820) < 0.4) darken(s, 0.72); });
+    g.fillStyle = tone3(AL.steel, [0, 0, 1], 800); g.beginPath(); g.roundRect(788.5, 534, 12, 19, 3); g.fill();
+    g.fillStyle = tone3(AL.white, [0, 0, 1], 800, 0.82); g.beginPath(); g.roundRect(789.8, 535.3, 9.4, 16.4, 2.4); g.fill();
+    g.fillStyle = '#1b1411'; g.beginPath(); g.ellipse(794.5, 540, 2.2, 2.2, 0, 0, 7); g.fill();
+    g.strokeStyle = tone3(AL.steel, [0, 0, 1], 800); g.lineWidth = 0.8; line(g, 789, 554, 789, GY); line(g, 800, 554, 800, GY); line(g, 789, 557, 800, 557);
+    vCyl(g, 904, 906, 481, 489, (x, y, s) => { alb(AL.alu, x, y, s, 0.03, 0); });
+    g.strokeStyle = tone3(AL.alu, [0, 0, 1], cx); g.lineWidth = 0.5; line(g, 952, 497, 955, 472);
+  }
+
+  /* Usine Sabatier : module de traitement (réacteur de Sabatier, électrolyseur), colonne, compresseurs, évent,
+     réservoirs sphériques de méthane et de dioxygène liquides */
+  function sabatier(g) {
+    const cx = 1150, white = (x, y, s) => { alb(AL.white, x, y, s, 0.05, 0); s.sp = 0.35; if (Math.abs(y - (s.eq || 0)) < 0.9) { alb(AL.gold, x, y, s, 0.05, 0); s.sp = 0.6; } };
+    g.strokeStyle = tone3(AL.steel, [0, 0, 1], cx); g.lineWidth = 1.4;
+    line(g, 1186, 534, 1183, GY); line(g, 1206, 534, 1209, GY); g.lineWidth = 0.9; line(g, 1191, 540, 1192, GY); line(g, 1201, 540, 1200, GY);
+    vSph(g, 1196, 526, 15, (x, y, s) => { s.eq = 526; white(x, y, s); });
+    g.lineWidth = 1.2; line(g, 1215, 543, 1213, GY); line(g, 1229, 543, 1231, GY);
+    vSph(g, 1222, 537, 11, (x, y, s) => { s.eq = 537; white(x, y, s); });
+    g.strokeStyle = tone3(AL.alu, [0, 0.4, 1], cx); g.lineWidth = 1.6; g.beginPath(); g.moveTo(1180, 533); g.lineTo(1184, 533); g.moveTo(1180, 552); g.lineTo(1214, 552); g.stroke();
+    vBox(g, 1066, 512, 1146, GY, (x, y, s, u, v, side) => {
+      alb(AL.white, x, y, s, 0.06);
+      if (side) return;
+      if (Math.abs(((x - 1066) % 20) - 0.3) < 0.35 || Math.abs(y - 530) < 0.3) darken(s, 0.72);
+      if (x > 1078 && x < 1090 && y > 538) { alb(AL.steel, x, y, s, 0.05); if (y < 538.7) darken(s, 0.6); }
+      if (x > 1100 && x < 1138 && y > 516 && y < 526 && ((y * 1.5 | 0) % 2)) darken(s, 0.6);
+    }, -4);
+    g.fillStyle = tone3(AL.white, [0, 0.8, 0.6], cx); poly(g, [[1070, 511], [1110, 511], [1106, 503], [1074, 503]]); g.fill();
+    g.strokeStyle = tone3(AL.alu, [0, 0.8, 0.6], cx, 0.8); g.lineWidth = 0.4; for (let x = 1077; x < 1106; x += 3) line(g, x, 503.5, x - 0.4, 510.5);
+    g.strokeStyle = tone3(AL.steel, [0, 0, 1], cx); g.lineWidth = 0.6; line(g, 1076, 511, 1076, 512); line(g, 1104, 511, 1104, 512);
+    vCyl(g, 1114, 1136, 451, 513, (x, y, s) => { const gb = (y > 462 && y < 467) || (y > 492 && y < 497); alb(gb ? AL.gold : AL.white, x, y, s, 0.05, 0); s.sp = gb ? 0.7 : 0.25; });
+    vDome(g, 1125, 451.5, 11, 4, (x, y, s) => { alb(AL.alu, x, y, s, 0.03, 0); s.sp = 0.5; });
+    g.strokeStyle = tone3(AL.steel, [0, 0, 1], cx); g.lineWidth = 0.9; line(g, 1109, 480, 1141, 480);
+    g.lineWidth = 0.45; line(g, 1109, 474, 1141, 474); for (const x of [1109, 1117, 1133, 1141]) line(g, x, 474, x, 480);
+    vCyl(g, 1124, 1126, 443.5, 448, (x, y, s) => { alb(AL.alu, x, y, s, 0.03, 0); });
+    vBox(g, 1146, 526, 1180, GY, (x, y, s, u, v, side) => {
+      alb(AL.steel, x, y, s, 0.08);
+      const r = Math.hypot(x - 1166, y - 542); if (!side && r < 7.5 && ((r * 2 | 0) % 2)) darken(s, 0.6);
+    });
+    vCyl(g, 1153, 1159, 448, 527, (x, y, s) => { alb(AL.alu, x, y, s, 0.04, 0); s.sp = 0.5; });
+    vCyl(g, 1152, 1160, 446, 450, (x, y, s) => { alb(AL.steel, x, y, s, 0.04, 0); });
+  }
+
+  /* Pas de tir Newton : dalle de régolithe fritté et carneau, tour de service en treillis de 14 m, bras ombilicaux */
+  function newton(g) {
+    const cx = 1440;
+    g.strokeStyle = tone3(AL.alu, [0, 0.6, 0.8], cx); g.lineWidth = 1.5; line(g, 1232, 558, 1366, 558);
+    g.strokeStyle = 'rgba(25,15,10,.5)'; g.lineWidth = 0.6; line(g, 1232, 559.3, 1366, 559.3);
+    vBox(g, 1364, 549, 1496, GY, (x, y, s) => {
+      alb(AL.pad, x, y, s, 0.14, 0);
+      darken(s, 1 - 0.55 * Math.exp(-Math.pow((x - 1430) / 34, 2)));
+      if (x > 1419 && x < 1441 && y > 552) darken(s, 0.25);
+    });
+    const tp = g.createLinearGradient(1364, 0, 1496, 0);
+    tp.addColorStop(0, tone3(AL.pad, [0, 1, 0.25], cx)); tp.addColorStop(0.4, tone3(AL.pad, [0, 1, 0.25], cx, 0.6)); tp.addColorStop(0.6, tone3(AL.pad, [0, 1, 0.25], cx, 0.6)); tp.addColorStop(1, tone3(AL.pad, [0, 1, 0.25], cx));
+    g.fillStyle = tp; poly(g, [[1366, 549], [1494, 549], [1491, 547.3], [1369, 547.3]]); g.fill();
+    const xL = 1460, xR = 1478, yT = 326, yB = 548;
+    g.strokeStyle = tone3(AL.steel, [0, 0, 1], cx, 0.72); g.lineWidth = 1.3; line(g, 1463, yT, 1463, yB); line(g, 1475, yT, 1475, yB);
+    g.strokeStyle = tone3(AL.steel, [0, 0, 1], cx); g.lineWidth = 0.7;
+    for (let y = yT + 2; y < yB - 4; y += 14) { line(g, xL + 1, y, xR - 1, y + 14); line(g, xR - 1, y, xL + 1, y + 14); }
+    g.lineWidth = 1.1; for (let y = yT + 2; y < yB; y += 28) line(g, xL - 0.5, y, xR + 0.5, y);
+    g.lineWidth = 2.3; g.strokeStyle = tone3(AL.steel, [-1, 0, 0.4], cx); line(g, xL + 1.2, yT, xL + 1.2, yB);
+    g.strokeStyle = tone3(AL.steel, [0, 0, 1], cx); line(g, xR - 1.2, yT, xR - 1.2, yB);
+    g.fillStyle = tone3(AL.steel, [0, 0.6, 0.8], cx); for (const y of [382, 438, 494]) g.fillRect(1453, y, 32, 2);
+    g.strokeStyle = tone3(AL.alu, [0, 0, 1], cx); g.lineWidth = 0.6; line(g, 1469, yT, 1469, 306);
+    g.fillStyle = tone3(AL.dark, [0, 0, 1], cx); g.fillRect(1464.5, 323, 5, 3);
+    for (const y of [330, 400, 470]) { g.fillStyle = tone3(AL.dark, [0, 0, 1], cx); g.fillRect(1464, y - 2.5, 10, 5); g.fillStyle = 'rgba(205,196,178,.55)'; g.fillRect(1465, y - 1.5, 8, 3); }
+    for (const y of [390, 470]) {
+      g.strokeStyle = tone3(AL.steel, [0, 0, 1], cx); g.lineWidth = 0.8; line(g, 1442, y, xL, y); line(g, 1442, y + 4, xL, y + 4);
+      g.lineWidth = 0.5; for (let x = 1443; x < xL - 1; x += 4) line(g, x, y, x + 2, y + 4);
+      g.strokeStyle = 'rgba(28,22,20,.85)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(xL, y + 6); g.quadraticCurveTo(1450, y + 16, 1443, y + 7); g.stroke();
+    }
+  }
+  function drawBuildings(g) { curie(g); fresnel(g); lavoisier(g); fourier(g); sabatier(g); newton(g); }
+
+  /* ombres portées : chaque rangée de la silhouette (hauteur h au-dessus du sol) est projetée au sol dans la direction
+     opposée au Soleil, vue en perspective ; l'image des ombres est ensuite floutée (ciel poussiéreux : pénombre large) */
+  const SH_ZONES = [[80, 312, 240], [396, 506, 452], [598, 766, 680], [780, 1004, 900], [1056, 1240, 1150], [1360, 1500, 1460]];
+  function castInto(dst, src, ox, oy, x0, x1, xc) {
+    const ph = SUN_AZ - (xc - WW / 2) / FP, tE = Math.tan(SUN_EL), sp = Math.sin(ph), cp = Math.cos(ph);
+    const proj = (h) => { const L = h / tE, u = -sp * L, z = ZB - cp * L; if (z < 5) return null; const rho = Math.hypot(u, z); return [xc + FP * Math.atan2(u, z), HZ + FP * HC / rho, ZB / rho]; };
+    x0 = Math.max(x0, ox); x1 = Math.min(x1, ox + src.width / K);
+    for (let y = GY - 1; y >= oy; y--) {
+      const h = (GY - y - 0.5) / PXM, a = proj(h - 0.5 / PXM), b = proj(h + 0.5 / PXM);
+      if (!a || !b) break;
+      const m = proj(h), y0 = Math.min(a[1], b[1]), th = Math.max(0.8, Math.abs(a[1] - b[1]) + 0.4);
+      dst.globalAlpha = 0.4 + 0.6 * Math.exp(-h / 5);
+      dst.drawImage(src, (x0 - ox) * K, (y - oy) * K, (x1 - x0) * K, K, m[0] + (x0 - xc) * m[2], y0, (x1 - x0) * m[2], th);
+    }
+    dst.globalAlpha = 1;
+  }
+  function softShadow(mk) {
+    const q = 3, sm1 = document.createElement('canvas'); sm1.width = WW / q; sm1.height = WH / q;
+    const a = sm1.getContext('2d'); a.imageSmoothingQuality = 'high'; a.drawImage(mk, 0, 0, WW / q, WH / q);
+    const out = document.createElement('canvas'); out.width = WW; out.height = WH;
+    const o = out.getContext('2d'); o.imageSmoothingQuality = 'high'; o.drawImage(sm1, 0, 0, WW, WH);
+    o.globalCompositeOperation = 'source-in'; o.fillStyle = 'rgb(34,19,13)'; o.fillRect(0, 0, WW, WH);
+    return out;
+  }
+  let RSH = null;   /* ombre de la navette sur le pas de tir : dessinée à part, elle s'efface au décollage */
+  function castShadows(layer) {
+    const mk = document.createElement('canvas'); mk.width = WW; mk.height = WH;
+    const m = mk.getContext('2d');
+    for (const [x0, x1, xc] of SH_ZONES) castInto(m, layer, 0, 0, x0, x1, xc);
+    /* silhouette de la navette au repos */
+    const rs = document.createElement('canvas'); rs.width = 60 * K; rs.height = 240 * K;
+    const r = rs.getContext('2d'); r.scale(K, K); r.translate(-1400, -320); r.fillStyle = '#000';
+    r.fillRect(1418, 372, 24, 176); r.beginPath(); r.moveTo(1418, 374); r.quadraticCurveTo(1430, 322, 1442, 374); r.fill();
+    poly(r, [[1418, 520], [1406, 548], [1454, 548], [1442, 520]]); r.fill();
+    const rm = document.createElement('canvas'); rm.width = WW; rm.height = WH;
+    castInto(rm.getContext('2d'), rs, 1400, 320, 1400, 1460, 1430);
+    RSH = softShadow(rm);
+    return softShadow(mk);
+  }
+  /* ombre de contact au pied de chaque module */
+  function contactShadows(g) {
+    for (const [a, b] of [[95, 210], [220, 260], [272, 312], [404, 492], [600, 728], [736, 766], [780, 1002], [1060, 1236], [1362, 1498]]) {
+      const cx = (a + b) / 2, rx = (b - a) / 2 + 5;
+      g.save(); g.translate(cx, GY + 0.5); g.scale(1, 5 / rx);
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+      rg.addColorStop(0, 'rgba(28,15,10,.55)'); rg.addColorStop(0.75, 'rgba(28,15,10,.28)'); rg.addColorStop(1, 'rgba(28,15,10,0)');
+      g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore();
+    }
   }
   function ensureWorld() {
     const key = terrain ? 'photo' : 'dessin';
@@ -226,6 +532,17 @@ const Scene = (() => {
   }
 
   /* ---------- éléments dynamiques ---------- */
+  /* navette : coque blanche, bande rouge, ailerons en acier, éclairés comme les modules (dégradé calculé une fois) */
+  const RGR = [];
+  function rocketGrad(g, i) {
+    if (RGR[i]) return RGR[i];
+    const a = [AL.white, AL.red, AL.steel][i], gr = g.createLinearGradient(1418, 0, 1442, 0), L = sunAt(1430), o = [0, 0, 0];
+    for (let k = 0; k <= 12; k++) {
+      const u = k / 6 - 1; lightRGB(a, [u, 0, Math.sqrt(Math.max(0, 1 - u * u))], L, 0.3, o);
+      gr.addColorStop(k / 12, 'rgb(' + o.map((v) => Math.round(Math.min(255, 255 * v * 1.45))).join(',') + ')');   /* sujet principal : un peu plus exposé */
+    }
+    return (RGR[i] = gr);
+  }
   function rocket(g, lift, time) {
     if (st.launch && st.launch.time > A_START + A_FADE) return;   /* la suite est dessinée dans la scène spatiale */
     const y0 = -lift;
@@ -239,13 +556,12 @@ const Scene = (() => {
       fg.addColorStop(0, 'rgba(255,252,236,1)'); fg.addColorStop(0.25, 'rgba(255,210,130,.95)'); fg.addColorStop(1, 'rgba(255,120,40,0)');
       g.fillStyle = fg; g.beginPath(); g.moveTo(1421, 548); g.quadraticCurveTo(1430, 548 + fl * 2.6, 1439, 548); g.fill();
     }
-    g.fillStyle = terrain ? '#d9cdc0' : '#e9e4de'; g.beginPath(); g.roundRect(1418, 372, 24, 176, 3); g.fill();
-    g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(1432, 372, 10, 176);
-    g.fillStyle = terrain ? '#d9cdc0' : '#e9e4de'; g.beginPath(); g.moveTo(1418, 374); g.quadraticCurveTo(1430, 322, 1442, 374); g.fill();
-    g.fillStyle = '#b0552f'; g.fillRect(1418, 420, 24, 5);
-    g.fillStyle = '#5d544e';
-    g.beginPath(); g.moveTo(1418, 520); g.lineTo(1406, 548); g.lineTo(1418, 548); g.fill();
-    g.beginPath(); g.moveTo(1442, 520); g.lineTo(1454, 548); g.lineTo(1442, 548); g.fill();
+    const body = rocketGrad(g, 0), fin = rocketGrad(g, 2);
+    g.fillStyle = body; g.beginPath(); g.roundRect(1418, 372, 24, 176, 3); g.fill();
+    g.beginPath(); g.moveTo(1418, 374); g.quadraticCurveTo(1430, 322, 1442, 374); g.fill();
+    g.strokeStyle = 'rgba(70,58,52,.38)'; g.lineWidth = 0.5; for (const y of [374, 452, 506]) { g.beginPath(); g.moveTo(1418.3, y); g.lineTo(1441.7, y); g.stroke(); }
+    g.fillStyle = rocketGrad(g, 1); g.fillRect(1418, 420, 24, 5);
+    g.fillStyle = fin;
     g.fillStyle = '#2b2522'; g.fillRect(1423, 546, 14, 5);
     g.restore();
   }
@@ -684,7 +1000,7 @@ const Scene = (() => {
       g.fillStyle = 'rgb(' + c + ')'; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill();
     });
     /* hublots de l'habitat : chauds si l'habitat est rétabli ou si les radiateurs sont réglés */
-    const warm = st.mods[4] || st.eff.warm ? 'rgba(255,214,150,.95)' : 'rgba(120,150,190,.55)';
+    const warm = st.mods[4] || st.eff.warm ? 'rgba(255,214,150,.95)' : 'rgba(150,128,120,.42)';   /* éteints : le verre reflète le ciel */
     g.fillStyle = warm;
     for (let k = -3; k <= 3; k++) { g.beginPath(); g.ellipse(905 + k * 21, 536 - Math.abs(k) * 1.5, 4.5, 3, 0, 0, 7); g.fill(); }
   }
@@ -1310,6 +1626,10 @@ const Scene = (() => {
       const th = terrainH(), ih = terrain.naturalHeight, sy = (WH - TY) / th * ih;
       if (TY + th > WH) ctx.drawImage(terrain, 0, sy, terrain.naturalWidth, ih - sy, 0, WH, WW, TY + th - WH);
       ctx.fillStyle = '#3b271d'; ctx.fillRect(0, TY + th - 1, WW, 900);
+    }
+    if (RSH) {   /* ombre de la navette : s'efface dès qu'elle quitte le sol */
+      const a = Math.max(0, 1 - (st.launch ? st.launch.lift : 0) / 30);
+      if (a > 0) { ctx.globalAlpha = 0.62 * a; ctx.drawImage(RSH, 1340, 545, 260, 155, 1340, 545, 260, 155); ctx.globalAlpha = 1; }
     }
     drawBeacons(ctx, t);
     drawEffects(ctx, t);
