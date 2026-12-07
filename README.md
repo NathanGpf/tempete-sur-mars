@@ -91,37 +91,40 @@ Le fichier est créé dans `rendu/` (ce dossier n'est pas enregistré dans le d�
 ## Feuille de route
 
 Notez votre nom en face d'une tâche avant de la commencer, pour éviter de travailler à deux sur le même fichier.
+Quand la pull request d'une tâche est fusionnée, passez son état à « Fait » avec le numéro de la pull request.
 
-| Tâche | Fichiers | Qui |
-|---|---|---|
-| Convertir le module 2 (Transmissions Fresnel) au format bac + mode guidé | `js/puzzles.js` (pannes 2A à 2E) | Teora et Claude |
-| Convertir le module 3 (Support de vie Lavoisier) | `js/puzzles.js` (3A à 3E) | Teora et Claude |
-| Convertir le module 4 (Usine Sabatier) | `js/puzzles.js` (4A à 4E) | Teora et Claude |
-| Convertir le module 5 (Habitat Fourier) | `js/puzzles.js` (5A à 5E) | Teora et Claude |
-| Convertir le module 6 (Pas de tir Newton) | `js/puzzles.js` (6A à 6E) | Rainui, Teora et Claude |
-| Une fois tout converti : 2 appareils par module en format Standard | `js/ui.js` (`FMT`) | Teora et Claude |
-| Rendre les résultats visibles dans la base (une valeur calculée règle un appareil) | `js/ui.js`, `js/scene.js` | Teora et Claude |
-| Animations de réparation et intérieur des modules | `js/scene.js`, `css/style.css` | Teora, Hauke et Claude |
-| Questions Python (compléter une ligne de programme) dans 3C, 3D et 4A | `js/puzzles.js`, `css/style.css` | Teora et Claude |
-| Corriger la tolérance des très petites réponses : vers 1e-16, presque toute valeur est acceptée (ex. étape guidée de 1E en joules) | `js/core.js` (`near`), `js/puzzles.js` (1E) | Hauke et Claude |
-| Passer au vouvoiement les messages automatiques (« vérifie le signe », « Ta valeur est juste à une puissance de dix près ») | `js/core.js` (`judgeNum`) | Hauke et Claude |
-| Ne plus afficher « Conseillé pour commencer » dans un module déjà rétabli | `js/ui.js` (`showRoom`) | Hauke et Claude |
-| Permettre les formules dans les conseils de révision du bilan (`tip`) | `js/ui.js` (bilan) | Hauke et Claude |
-| Relecture croisée des modules 1 et 2 (énoncés, corrections, sources), par une personne qui ne les a pas écrits | `js/puzzles.js` (1A à 2E), [`docs/relecture-croisee.md`](docs/relecture-croisee.md) | Hauke et Claude |
-| Relecture croisée des modules 3 et 4 | `js/puzzles.js` (3A à 4E), [`docs/relecture-croisee.md`](docs/relecture-croisee.md) | Hauke et Claude |
-| Relecture croisée des modules 5 et 6 | `js/puzzles.js` (5A à 6E), [`docs/relecture-croisee.md`](docs/relecture-croisee.md) | Hauke et Claude |
-| Questions Python dans d'autres pannes (ex. 6B vecteurs vitesse, 1A décroissance radioactive) | `js/puzzles.js` | Hauke et Claude |
-| Comparer les pannes au programme (BO) et lister les notions absentes, sans ajouter de panne | [`docs/couverture-programme.md`](docs/couverture-programme.md) | Hauke et Claude |
-| Sons de réparation (soudure, remise sous tension) | `js/scene.js` (`Sound`) | Hauke et Claude |
-| Accessibilité : partie complète au clavier et au lecteur d'écran, contrastes | `js/ui.js`, `css/style.css` | Hauke et Claude |
-| Essai sur tablettes, téléphones et réseau du lycée (version fichier unique dans Moodle) | aucun, sauf correction | |
-| Fiche de séance imprimable pour l'enseignant (déroulé, rôles, consignes) | `js/ui.js` (espace enseignant) ou un document à part | Hauke et Claude |
-| Essai avec une classe et retours d'élèves | | |
-| Décor réaliste : photo de Mars (Curiosity), mur de tempête animé, sable soufflé, mode allégé automatique | `js/scene.js`, `img/`, `outils/fichier-unique.py` | Nathan et Claude |
-| Décollage en 3D : vraie carte de Mars, tempête vue d'en haut avec éclairs, nuages, Voie lactée, amarrage au Galilée | `js/espace3d.js`, `js/scene.js`, `img/` | Nathan et Claude |
-| Bâtiments mieux intégrés à la photo : ombres portées, sable au pied, contre-jour, navette accordée | `js/scene.js` | Hauke et Claude |
-| Guidage ciblé (fait) : une question ratée ne guide que cette question, puis on passe à la suivante ; mini-guidage au choix après le premier ; reprise limitée aux questions ratées. Détail : [`docs/guidage-cible.md`](docs/guidage-cible.md) | `js/ui.js`, `js/puzzles.js` (`q` des étapes guidées), `tests/verifier.js` | Nathan et Claude |
-| Modules réalistes à l'échelle de la photo, répartis en profondeur ; boutons « Graphismes légers / élevés » ; collerette de condensation au passage du mur du son | `js/scene.js`, `js/ui.js`, `js/espace3d.js`, `css/style.css` | Nathan et Claude |
+| Tâche | Fichiers | Qui | État |
+|---|---|---|---|
+| Convertir le module 2 (Transmissions Fresnel) au format bac + mode guidé | `js/puzzles.js` (pannes 2A à 2E) | Teora et Claude | Fait (#3) |
+| Convertir le module 3 (Support de vie Lavoisier) | `js/puzzles.js` (3A à 3E) | Teora et Claude | Fait (#4) |
+| Convertir le module 4 (Usine Sabatier) | `js/puzzles.js` (4A à 4E) | Teora et Claude | Fait (#5) |
+| Convertir le module 5 (Habitat Fourier) | `js/puzzles.js` (5A à 5E) | Teora et Claude | Fait (#8) |
+| Convertir le module 6 (Pas de tir Newton) | `js/puzzles.js` (6A à 6E) | Rainui, Teora et Claude | Fait (#10) |
+| Une fois tout converti : 2 appareils par module en format Standard | `js/ui.js` (`FMT`) | Teora et Claude | Fait (#11) |
+| Rendre les résultats visibles dans la base (une valeur calculée règle un appareil) | `js/ui.js`, `js/scene.js` | Teora et Claude | Fait (#7) |
+| Animations de réparation et intérieur des modules | `js/scene.js`, `css/style.css` | Teora, Hauke et Claude | Fait (#12, #28) |
+| Questions Python (compléter une ligne de programme) dans 3C, 3D et 4A | `js/puzzles.js`, `css/style.css` | Teora et Claude | Fait (#6) |
+| Corriger la tolérance des très petites réponses : vers 1e-16, presque toute valeur est acceptée (ex. étape guidée de 1E en joules) | `js/core.js` (`near`), `js/puzzles.js` (1E) | Hauke et Claude | Fait (#15) |
+| Passer au vouvoiement les messages automatiques (« vérifie le signe », « Ta valeur est juste à une puissance de dix près ») | `js/core.js` (`judgeNum`) | Hauke et Claude | Fait (#16) |
+| Ne plus afficher « Conseillé pour commencer » dans un module déjà rétabli | `js/ui.js` (`showRoom`) | Hauke et Claude | Fait (#17) |
+| Permettre les formules dans les conseils de révision du bilan (`tip`) | `js/ui.js` (bilan) | Hauke et Claude | Fait (#18) |
+| Relecture croisée des modules 1 et 2 (énoncés, corrections, sources), par une personne qui ne les a pas écrits | `js/puzzles.js` (1A à 2E), [`docs/relecture-croisee.md`](docs/relecture-croisee.md) | Hauke et Claude | Fait (#27) |
+| Relecture croisée des modules 3 et 4 | `js/puzzles.js` (3A à 4E), [`docs/relecture-croisee.md`](docs/relecture-croisee.md) | Hauke et Claude | Fait (#27) |
+| Relecture croisée des modules 5 et 6 | `js/puzzles.js` (5A à 6E), [`docs/relecture-croisee.md`](docs/relecture-croisee.md) | Hauke et Claude | Fait (#27) |
+| Questions Python dans d'autres pannes (ex. 6B vecteurs vitesse, 1A décroissance radioactive) | `js/puzzles.js` | Hauke et Claude | Fait (#21) |
+| Comparer les pannes au programme (BO) et lister les notions absentes, sans ajouter de panne | [`docs/couverture-programme.md`](docs/couverture-programme.md) | Hauke et Claude | Fait (#22) |
+| Sons de réparation (soudure, remise sous tension) | `js/scene.js` (`Sound`) | Hauke et Claude | Fait (#20) |
+| Accessibilité : partie complète au clavier et au lecteur d'écran, contrastes | `js/ui.js`, `css/style.css` | Hauke et Claude | En partie (#25 : clavier et lecteur d'écran) ; reste : contrastes |
+| Essai sur tablettes, téléphones et réseau du lycée (version fichier unique dans Moodle) | aucun, sauf correction | | À faire |
+| Fiche de séance imprimable pour l'enseignant (déroulé, rôles, consignes) | `js/ui.js` (espace enseignant) ou un document à part | Hauke et Claude | Fait (#24) |
+| Essai avec une classe et retours d'élèves | | | À faire |
+| Décor réaliste : photo de Mars (Curiosity), mur de tempête animé, sable soufflé, mode allégé automatique | `js/scene.js`, `img/`, `outils/fichier-unique.py` | Nathan et Claude | Fait (#30) |
+| Décollage cinématique : gros plan 2D puis 3D avec vraie carte de Mars, tempête vue d'en haut avec éclairs, nuages, Voie lactée, amarrage au Galilée, bouton « Revoir le décollage » | `js/espace3d.js`, `js/scene.js`, `img/` | Nathan et Claude | Fait (#32) |
+| Bâtiments mieux intégrés à la photo : ombres portées, sable au pied, contre-jour, navette accordée | `js/scene.js` | Hauke et Claude | Fait (#31, #34) ; en graphismes élevés, remplacé par les modules réalistes (#35), sable au pied conservé |
+| Guidage ciblé : une question ratée ne guide que cette question, puis on passe à la suivante ; mini-guidage au choix après le premier ; reprise limitée aux questions ratées. Détail : [`docs/guidage-cible.md`](docs/guidage-cible.md) | `js/ui.js`, `js/puzzles.js` (`q` des étapes guidées), `tests/verifier.js` | Nathan et Claude | Fait (#33) |
+| Modules réalistes à l'échelle de la photo, répartis en profondeur ; boutons « Graphismes légers / élevés » ; collerette de condensation au passage du mur du son | `js/scene.js`, `js/ui.js`, `js/espace3d.js`, `css/style.css` | Nathan et Claude | Fait (#35) |
+| L'alerte des dix minutes ne ferme plus la panne en cours | `js/ui.js` | Hauke et Claude | Fait (#26) |
+| Vue en coupe à l'échelle des modules réalistes : la coupe (15 m de large) est plus grande que certains modules, comme la centrale au loin | `js/scene.js` (`drawInterior`) | | À faire |
 
 On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des équipes dépend de leur liste, et les anciens codes ne seraient plus lisibles.
 
