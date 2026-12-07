@@ -1289,7 +1289,14 @@ const Scene = (() => {
   const IW = 240, IH = 124;
   const fixedSt = (s) => s === 1 || s === 2 || s === 4;
   let enterT = -99, anims = [];
-  function slots(m) { const x0 = modX(m) - IW / 2 + 28, dx = (IW - 56) / 4; return [0, 1, 2, 3, 4].map((i) => x0 + i * dx); }
+  /* échelle de la coupe : elle prend la largeur du module à sa distance (BBOX : emprise du dessin de référence),
+     sans descendre sous 0,45, pour que la caméra n'ait pas à grossir la photo plus de 5 fois.
+     Graphismes légers : modules à leur place d'origine, coupe à l'échelle 1. */
+  function cutK(m) { return lowG() ? 1 : Math.max(0.45, PLACE[m].k * Math.min(1, (BBOX[m][1] - BBOX[m][0]) / IW)); }
+  /* abscisses des appareils dans le repère de la coupe (avant mise à l'échelle) */
+  function slotsRef(m) { const x0 = modX(m) - IW / 2 + 28, dx = (IW - 56) / 4; return [0, 1, 2, 3, 4].map((i) => x0 + i * dx); }
+  /* abscisses dans la plaine (après mise à l'échelle autour du pied du module) */
+  function slots(m) { const c = modX(m), k = cutK(m); return slotsRef(m).map((x) => c + (x - c) * k); }
   /* texte court venant de ui.js (HTML : exposants, indices) écrit au canvas avec de vrais exposants */
   const segCache = new Map();
   function segments(html) {
@@ -1613,6 +1620,7 @@ const Scene = (() => {
     const tm = reduce ? 0 : time;
     const wave = anims.find((a) => a.kind === 'wave' && a.mod === m), lit = st.mods[m] ? (wave ? Math.min(1, Math.max(0, (t - wave.t0) / 1.2)) : 1) : 0;
     g.save();
+    const kc = cutK(m); g.translate(cx0, GY); g.scale(kc, kc); g.translate(-cx0, -GY);
     /* ouverture : la coupe monte depuis le sol */
     g.beginPath(); g.rect(x0 - 8, GY - (IH + 16) * e, IW + 16, (IH + 16) * e + 4); g.clip();
     /* ombre et coque (hachures : le mur est vu en coupe) */
@@ -1645,7 +1653,7 @@ const Scene = (() => {
     if (bon) { const rg = g.createRadialGradient(bx, by, 0, bx, by, 9); rg.addColorStop(0, 'rgba(' + bc + ',.95)'); rg.addColorStop(1, 'rgba(' + bc + ',0)'); g.fillStyle = rg; g.beginPath(); g.arc(bx, by, 9, 0, 7); g.fill(); }
     g.fillStyle = 'rgb(' + bc + ')'; g.beginPath(); g.arc(bx, by, 2, 0, 7); g.fill();
     /* appareils, puis plaques d'état placées sans se chevaucher */
-    const xs = slots(m), plates = [];
+    const xs = slotsRef(m), plates = [];
     INT[m].forEach((kind, i) => {
       const d = st.devs[i] || { st: 0 }, fx = anims.find((a) => a.kind === 'fix' && a.id === d.id);
       const fk = fx ? (t - fx.t0) / 1.8 : 1, before = fx && fk < 0.42;
@@ -1683,11 +1691,11 @@ const Scene = (() => {
   function drawWaves(g) {
     for (const a of anims) {
       if (a.kind !== 'wave' || st.mode !== 'room' || st.mod !== a.mod) continue;
-      const bx = modX(a.mod), by = modY(a.mod) - IH - 9, k = (t - a.t0) / 2.4;
+      const kc = cutK(a.mod), bx = modX(a.mod), by = modY(a.mod) - (IH + 9) * kc, k = (t - a.t0) / 2.4;
       for (let j = 0; j < 3; j++) {
         const q = k - j * 0.16; if (q <= 0 || q >= 1) continue;
-        g.strokeStyle = 'rgba(116,219,182,' + (0.85 * (1 - q)).toFixed(3) + ')'; g.lineWidth = 2.4 * (1 - q) + 0.4;
-        g.beginPath(); g.arc(bx, by, 8 + 110 * q, Math.PI, 2 * Math.PI); g.stroke();
+        g.strokeStyle = 'rgba(116,219,182,' + (0.85 * (1 - q)).toFixed(3) + ')'; g.lineWidth = (2.4 * (1 - q) + 0.4) * kc;
+        g.beginPath(); g.arc(bx, by, (8 + 110 * q) * kc, Math.PI, 2 * Math.PI); g.stroke();
       }
     }
   }
@@ -1712,7 +1720,7 @@ const Scene = (() => {
   function target() {
     const b = base();
     if (st.mode === 'room') {
-      cam.tz = 2.3; const ss = b * cam.tz;
+      cam.tz = 2.3 / cutK(st.mod); const ss = b * cam.tz;   /* plus la coupe est petite, plus on s'approche : même taille à l'écran */
       const panel = W > 900 ? Math.min(30 * 16 + 16, W * 0.5) : 0;
       cam.tx = modX(st.mod) + panel / 2 / ss; cam.ty = modY(st.mod) - 0.22 * H / ss;
     } else if (st.mode === 'launch') {
@@ -1879,7 +1887,7 @@ const Scene = (() => {
       kick();
     },
     hasInterior(m) { return !!INT[m]; },
-    devBox(m, i) { const hgt = DEV_H[INT[m][i]], x = slots(m)[i]; return { x: x - 19, y: modY(m) - 6 - hgt - 18, w: 38, h: hgt + 18 }; },
+    devBox(m, i) { const hgt = DEV_H[INT[m][i]], x = slots(m)[i], k = cutK(m); return { x: x - 19 * k, y: modY(m) - (6 + hgt + 18) * k, w: 38 * k, h: (hgt + 18) * k }; },
     redraw() { draw(); },
     launchTime() { return st.launch ? st.launch.time : -1; },
     get reduce() { return reduce; },
