@@ -235,7 +235,7 @@ function showHub() {
       '<span class="tag"><span class="fn">' + m.fn + '</span><span class="nm"><span class="dot' + (ok ? ' ok' : '') + '"></span>' + m.name + '</span><span class="st">' + (ok ? 'Rétabli' : modDone(i) + ' / ' + nApp(need())) + (i === rm && !ok ? '<br>Commencez ici' : '') + '</span></span>');
     spots.append(b); return b;
   });
-  Scene.onFrame(() => btns.forEach((b, i) => { const q = Scene.project(BEACONS[i][0], BEACONS[i][1] - 10 - LIFT[i]); b.style.left = q.x + 'px'; b.style.top = q.y + 'px'; }));
+  Scene.onFrame(() => btns.forEach((b, i) => { const bc = Scene.beacon ? Scene.beacon(i) : BEACONS[i], q = Scene.project(bc[0], bc[1] - 10 - LIFT[i]); b.style.left = q.x + 'px'; b.style.top = q.y + 'px'; }));
   Scene.redraw();
   const dock = h('div', { class: 'dock' });
   const jr = h('div', { class: 'panel journal', 'aria-live': 'polite' }, '<h2>Journal de bord</h2>' + S.journal.slice().reverse().slice(0, 14).map((j) =>

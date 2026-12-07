@@ -20,7 +20,7 @@ const Scene = (() => {
     return (x) => { const i = Math.floor(x), f = x - i, a = v[((i % 512) + 512) % 512], b = v[(((i + 1) % 512) + 512) % 512], s = f * f * (3 - 2 * f); return a + (b - a) * s; };
   }
   const nz = vnoise(7), nz2 = vnoise(19), nz3 = vnoise(31), nzS = vnoise(53);
-  const BEACON = [[240, 478], [450, 398], [665, 486], [1125, 444], [905, 482], [1467, 322]];
+  const REF_BEACON = [[240, 478], [450, 398], [665, 486], [1125, 444], [905, 482], [1467, 322]];   /* balises, dans le dessin de référence de chaque module */
 
   /* ---------- décor photographique ----------
      Paysage réel : panorama du rover Curiosity aux « Murray Buttes », cratère Gale (NASA/JPL-Caltech/MSSS,
@@ -115,15 +115,16 @@ const Scene = (() => {
     hz.addColorStop(0, 'rgba(216,158,112,0)'); hz.addColorStop(0.35, 'rgba(216,158,112,.38)'); hz.addColorStop(1, 'rgba(216,158,112,0)');
     g.fillStyle = hz; g.fillRect(0, TY - 30, WW, 150);
   }
-  /* le monde fixe : sol (photo ou dessin), ombres portées des modules, puis les modules eux-mêmes */
+  /* le monde fixe : sol (photo ou dessin), ombres portées, liens au sol, puis les modules eux-mêmes */
   function drawWorld(g) {
     if (terrain) drawSkyPhoto(g); else drawDrawnGround(g);
     const b = document.createElement('canvas'); b.width = WW * K; b.height = WH * K;
     const bg = b.getContext('2d'); bg.scale(K, K);
-    drawBuildings(bg);
-    try { g.globalAlpha = 0.62; g.drawImage(castShadows(b), 0, 0, WW, WH); } catch (e) { /* ombres facultatives */ }
+    const mk = document.createElement('canvas'); mk.width = WW; mk.height = WH;
+    drawModules(bg, mk.getContext('2d'));
+    try { g.globalAlpha = 0.62; g.drawImage(softShadow(mk), 0, 0, WW, WH); rocketShadow(); } catch (e) { /* ombres facultatives */ }
     g.globalAlpha = 1;
-    contactShadows(g);
+    groundLinks(g); contactShadows(g);
     g.drawImage(b, 0, 0, WW, WH);
   }
   function drawDrawnGround(g) {
@@ -167,8 +168,27 @@ const Scene = (() => {
      Power (NASA), usines de propergol par réaction de Sabatier, antennes paraboliques du Deep Space Network. */
   const HZ = TY + 78, HC = 2, FP = 1000, ZB = FP * HC / (GY - HZ), PXM = FP / ZB, SUNP = [1262, 318];
   const SUN_AZ = (SUNP[0] - WW / 2) / FP, SUN_EL = Math.atan((HZ - SUNP[1]) / FP);
+  /* implantation dans la plaine : chaque module est dessiné à sa taille de référence (pied sur GY, à ZB = 62,5 m),
+     puis posé à sa propre distance Z = ZB / k : k < 1, plus loin (plus petit, pied plus haut) ; k > 1, plus près.
+     RX : abscisse de la balise dans le dessin de référence ; X : son abscisse dans la plaine.
+     Le pas de tir ne bouge pas : le gros plan du décollage et le passage à la 3D en dépendent. */
+  const PLACE = [
+    { RX: 240, X: 128, k: 0.5 },     // Centrale Curie : au fond, à l'écart (réacteur), à 125 m
+    { RX: 450, X: 338, k: 0.62 },    // Transmissions Fresnel, au fond
+    { RX: 665, X: 505, k: 1.15 },    // Support de vie Lavoisier, à côté de l'habitat
+    { RX: 1125, X: 1092, k: 0.7 },   // Usine Sabatier, en retrait
+    { RX: 905, X: 852, k: 1.6 },     // Habitat Fourier, au premier plan, à 39 m
+    { RX: 1467, X: 1467, k: 1 }      // Pas de tir Newton
+  ];
+  PLACE.forEach((q) => { q.Y = HZ + (GY - HZ) * q.k; q.Z = ZB / q.k; });
+  const toW = (m, x, y) => { const q = PLACE[m]; return [q.X + (x - q.RX) * q.k, q.Y + (y - GY) * q.k]; };
+  const BEACON = REF_BEACON.map(([x, y], m) => toW(m, x, y));
+  function modX(m) { return toW(m, MODS[m].x, GY)[0]; }
+  function modY(m) { return PLACE[m].Y; }   /* pied du module : la vue en coupe s'y pose */
+  function placed(g, m, f) { const q = PLACE[m]; g.save(); g.translate(q.X, q.Y); g.scale(q.k, q.k); g.translate(-q.RX, -GY); f(); g.restore(); }
+  let TF = null, CK = K;   /* module en cours de dessin (pour l'éclairage) et résolution de calcul */
   /* direction du Soleil vue depuis un objet placé en x : [vers la droite, vers le haut, vers l'appareil photo] */
-  function sunAt(x) { const ph = SUN_AZ - (x - WW / 2) / FP, ce = Math.cos(SUN_EL); return [Math.sin(ph) * ce, Math.sin(SUN_EL), -Math.cos(ph) * ce]; }
+  function sunAt(x) { if (TF) x = TF.X + (x - TF.RX) * TF.k; const ph = SUN_AZ - (x - WW / 2) / FP, ce = Math.cos(SUN_EL); return [Math.sin(ph) * ce, Math.sin(SUN_EL), -Math.cos(ph) * ce]; }
   function h2(x, y) { let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
   function n2(x, y) {
     const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
@@ -202,21 +222,22 @@ const Scene = (() => {
     return a;
   }
   const darken = (s, k) => { for (let i = 0; i < 3; i++) s.a[i] *= k; };
-  const cover = (dist) => Math.max(0, Math.min(1, dist * K + 0.5));
+  const cover = (dist) => Math.max(0, Math.min(1, dist * CK + 0.5));
   /* peint un volume point par point : f(x, y, s) donne la normale s.n, la couverture s.c, l'albédo s.a, la brillance s.sp */
   function paint(g, x0, y0, w, h, f) {
-    const W2 = Math.max(1, Math.ceil(w * K)), H2 = Math.max(1, Math.ceil(h * K)), c = document.createElement('canvas');
+    CK = K * (TF ? Math.max(1, TF.k) : 1);   /* un module plus proche est calculé plus finement */
+    const W2 = Math.max(1, Math.ceil(w * CK)), H2 = Math.max(1, Math.ceil(h * CK)), c = document.createElement('canvas');
     c.width = W2; c.height = H2;
     const cg = c.getContext('2d'), id = cg.createImageData(W2, H2), d = id.data, L = sunAt(x0 + w / 2), o = [0, 0, 0];
     const s = { n: null, c: 0, a: null, sp: 0.15 };
     for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) {
-      s.c = 0; s.sp = 0.15; f(x0 + (i + 0.5) / K, y0 + (j + 0.5) / K, s);
+      s.c = 0; s.sp = 0.15; f(x0 + (i + 0.5) / CK, y0 + (j + 0.5) / CK, s);
       if (!(s.c > 0)) continue;
       lightRGB(s.a, s.n, L, s.sp, o);
       const p = (j * W2 + i) * 4;
       d[p] = Math.min(255, 255 * o[0]); d[p + 1] = Math.min(255, 255 * o[1]); d[p + 2] = Math.min(255, 255 * o[2]); d[p + 3] = 255 * Math.min(1, s.c);
     }
-    cg.putImageData(id, 0, 0); g.drawImage(c, x0, y0, W2 / K, H2 / K);
+    cg.putImageData(id, 0, 0); g.drawImage(c, x0, y0, W2 / CK, H2 / CK);
   }
   /* volumes de base */
   function vDome(g, cx, base, rx, ry, tex) {   /* dôme : demi-ellipsoïde posé au sol */
@@ -415,11 +436,11 @@ const Scene = (() => {
   function sabatier(g) {
     const cx = 1150, white = (x, y, s) => { alb(AL.white, x, y, s, 0.05, 0); s.sp = 0.35; if (Math.abs(y - (s.eq || 0)) < 0.9) { alb(AL.gold, x, y, s, 0.05, 0); s.sp = 0.6; } };
     g.strokeStyle = tone3(AL.steel, [0, 0, 1], cx); g.lineWidth = 1.4;
-    line(g, 1186, 534, 1183, GY); line(g, 1206, 534, 1209, GY); g.lineWidth = 0.9; line(g, 1191, 540, 1192, GY); line(g, 1201, 540, 1200, GY);
-    vSph(g, 1196, 526, 15, (x, y, s) => { s.eq = 526; white(x, y, s); });
-    g.lineWidth = 1.2; line(g, 1215, 543, 1213, GY); line(g, 1229, 543, 1231, GY);
-    vSph(g, 1222, 537, 11, (x, y, s) => { s.eq = 537; white(x, y, s); });
-    g.strokeStyle = tone3(AL.alu, [0, 0.4, 1], cx); g.lineWidth = 1.6; g.beginPath(); g.moveTo(1180, 533); g.lineTo(1184, 533); g.moveTo(1180, 552); g.lineTo(1214, 552); g.stroke();
+    line(g, 1206, 534, 1203, GY); line(g, 1226, 534, 1229, GY); g.lineWidth = 0.9; line(g, 1211, 540, 1212, GY); line(g, 1221, 540, 1220, GY);
+    vSph(g, 1216, 526, 15, (x, y, s) => { s.eq = 526; white(x, y, s); });
+    g.lineWidth = 1.2; line(g, 1243, 543, 1241, GY); line(g, 1257, 543, 1259, GY);
+    vSph(g, 1250, 537, 11, (x, y, s) => { s.eq = 537; white(x, y, s); });
+    g.strokeStyle = tone3(AL.alu, [0, 0.4, 1], cx); g.lineWidth = 1.6; g.beginPath(); g.moveTo(1180, 533); g.lineTo(1204, 533); g.moveTo(1180, 552); g.lineTo(1242, 552); g.stroke();
     vBox(g, 1066, 512, 1146, GY, (x, y, s, u, v, side) => {
       alb(AL.white, x, y, s, 0.06);
       if (side) return;
@@ -446,8 +467,6 @@ const Scene = (() => {
   /* Pas de tir Newton : dalle de régolithe fritté et carneau, tour de service en treillis de 14 m, bras ombilicaux */
   function newton(g) {
     const cx = 1440;
-    g.strokeStyle = tone3(AL.alu, [0, 0.6, 0.8], cx); g.lineWidth = 1.5; line(g, 1232, 558, 1366, 558);
-    g.strokeStyle = 'rgba(25,15,10,.5)'; g.lineWidth = 0.6; line(g, 1232, 559.3, 1366, 559.3);
     vBox(g, 1364, 549, 1496, GY, (x, y, s) => {
       alb(AL.pad, x, y, s, 0.14, 0);
       darken(s, 1 - 0.55 * Math.exp(-Math.pow((x - 1430) / 34, 2)));
@@ -473,17 +492,31 @@ const Scene = (() => {
       g.strokeStyle = 'rgba(28,22,20,.85)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(xL, y + 6); g.quadraticCurveTo(1450, y + 16, 1443, y + 7); g.stroke();
     }
   }
-  function drawBuildings(g) { curie(g); fresnel(g); lavoisier(g); fourier(g); sabatier(g); newton(g); }
+  /* cadre de chaque dessin de référence : [x0, x1, y0, y1] */
+  const BBOX = [[84, 316, 474, 562], [394, 508, 384, 562], [596, 768, 482, 562], [1054, 1266, 440, 562], [776, 1006, 476, 562], [1358, 1500, 300, 562]];
+  const DRAW = [curie, fresnel, lavoisier, sabatier, fourier, newton];
+  /* les modules, du plus lointain au plus proche ; chacun projette son ombre depuis sa propre distance */
+  function drawModules(layer, mask) {
+    const order = [0, 1, 2, 3, 4, 5].sort((a, b) => PLACE[a].k - PLACE[b].k);
+    for (const m of order) {
+      const q = PLACE[m], [x0, y0] = toW(m, BBOX[m][0], BBOX[m][2]), [x1, y1] = toW(m, BBOX[m][1], BBOX[m][3]);
+      const c = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * K); c.height = Math.ceil((y1 - y0) * K);
+      const g = c.getContext('2d'); g.scale(K, K); g.translate(-x0, -y0);
+      TF = q; placed(g, m, () => DRAW[m](g)); TF = null; CK = K;
+      try { castInto(mask, c, x0, y0, x0, x1, q.X, q.Y, q.Z); } catch (e) { /* ombres facultatives */ }
+      layer.drawImage(c, x0, y0, c.width / K, c.height / K);
+    }
+  }
 
   /* ombres portées : chaque rangée de la silhouette (hauteur h au-dessus du sol) est projetée au sol dans la direction
-     opposée au Soleil, vue en perspective ; l'image des ombres est ensuite floutée (ciel poussiéreux : pénombre large) */
-  const SH_ZONES = [[80, 312, 240], [396, 506, 452], [598, 766, 680], [780, 1004, 900], [1056, 1240, 1150], [1360, 1500, 1460]];
-  function castInto(dst, src, ox, oy, x0, x1, xc) {
-    const ph = SUN_AZ - (xc - WW / 2) / FP, tE = Math.tan(SUN_EL), sp = Math.sin(ph), cp = Math.cos(ph);
-    const proj = (h) => { const L = h / tE, u = -sp * L, z = ZB - cp * L; if (z < 5) return null; const rho = Math.hypot(u, z); return [xc + FP * Math.atan2(u, z), HZ + FP * HC / rho, ZB / rho]; };
+     opposée au Soleil, vue en perspective ; l'image des ombres est ensuite floutée (ciel poussiéreux : pénombre large).
+     src couvre le rectangle du monde qui commence en (ox, oy) ; yb : pied de l'objet ; Z : sa distance (m). */
+  function castInto(dst, src, ox, oy, x0, x1, xc, yb, Z) {
+    const ph = SUN_AZ - (xc - WW / 2) / FP, tE = Math.tan(SUN_EL), sp = Math.sin(ph), cp = Math.cos(ph), pxm = FP / Z;
+    const proj = (h) => { const L = h / tE, u = -sp * L, z = Z - cp * L; if (z < 5) return null; const rho = Math.hypot(u, z); return [xc + FP * Math.atan2(u, z), HZ + FP * HC / rho, Z / rho]; };
     x0 = Math.max(x0, ox); x1 = Math.min(x1, ox + src.width / K);
-    for (let y = GY - 1; y >= oy; y--) {
-      const h = (GY - y - 0.5) / PXM, a = proj(h - 0.5 / PXM), b = proj(h + 0.5 / PXM);
+    for (let y = Math.floor(yb) - 1; y >= oy; y--) {
+      const h = (yb - y - 0.5) / pxm, a = proj(h - 0.5 / pxm), b = proj(h + 0.5 / pxm);
       if (!a || !b) break;
       const m = proj(h), y0 = Math.min(a[1], b[1]), th = Math.max(0.8, Math.abs(a[1] - b[1]) + 0.4);
       dst.globalAlpha = 0.4 + 0.6 * Math.exp(-h / 5);
@@ -500,29 +533,47 @@ const Scene = (() => {
     return out;
   }
   let RSH = null;   /* ombre de la navette sur le pas de tir : dessinée à part, elle s'efface au décollage */
-  function castShadows(layer) {
-    const mk = document.createElement('canvas'); mk.width = WW; mk.height = WH;
-    const m = mk.getContext('2d');
-    for (const [x0, x1, xc] of SH_ZONES) castInto(m, layer, 0, 0, x0, x1, xc);
-    /* silhouette de la navette au repos */
+  function rocketShadow() {
     const rs = document.createElement('canvas'); rs.width = 60 * K; rs.height = 240 * K;
     const r = rs.getContext('2d'); r.scale(K, K); r.translate(-1400, -320); r.fillStyle = '#000';
     r.fillRect(1418, 372, 24, 176); r.beginPath(); r.moveTo(1418, 374); r.quadraticCurveTo(1430, 322, 1442, 374); r.fill();
     poly(r, [[1418, 520], [1406, 548], [1454, 548], [1442, 520]]); r.fill();
     const rm = document.createElement('canvas'); rm.width = WW; rm.height = WH;
-    castInto(rm.getContext('2d'), rs, 1400, 320, 1400, 1460, 1430);
+    castInto(rm.getContext('2d'), rs, 1400, 320, 1400, 1460, 1430, GY, ZB);
     RSH = softShadow(rm);
-    return softShadow(mk);
+  }
+  /* liens au sol entre les modules : conduite de propergol, câble électrique, traces du rover */
+  function groundLinks(g) {
+    const pt = (m, x) => toW(m, x, GY - 1.5);
+    g.save(); g.lineCap = 'round';
+    /* traces de roues : deux sillons, plus écartés quand ils passent plus près de nous */
+    const track = (a, c, b) => {
+      for (const o of [-1, 1]) {
+        g.strokeStyle = 'rgba(46,26,17,.2)'; g.lineWidth = 1.1;
+        g.beginPath(); g.moveTo(a[0], a[1] + o * 1.1); g.quadraticCurveTo(c[0], c[1] + o * 2.2, b[0], b[1] + o * 1.1); g.stroke();
+      }
+    };
+    track(pt(4, 790), [560, 596], pt(1, 470));
+    track(pt(4, 1000), [1010, 586], pt(3, 1090));
+    track(pt(1, 420), [250, 566], pt(0, 290));
+    const pipe = (a, b, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
+    const P = pt(3, 1262), Q = [1366, 558];
+    pipe([P[0], P[1] + 1.2], [Q[0], Q[1] + 1.2], 0.7, 'rgba(25,15,10,.5)'); pipe(P, Q, 1.5, tone3(AL.alu, [0, 0.6, 0.8], 1300));
+    const C = pt(0, 300), D = pt(2, 610);
+    pipe(C, D, 0.9, 'rgba(24,15,11,.7)');
+    pipe(D, pt(4, 784), 0.9, 'rgba(24,15,11,.7)');
+    g.restore();
   }
   /* ombre de contact au pied de chaque module */
+  const FEET = [[[95, 210], [220, 260], [272, 312]], [[404, 492]], [[600, 728], [736, 766]], [[1060, 1180], [1196, 1264]], [[780, 1002]], [[1362, 1498]]];
   function contactShadows(g) {
-    for (const [a, b] of [[95, 210], [220, 260], [272, 312], [404, 492], [600, 728], [736, 766], [780, 1002], [1060, 1236], [1362, 1498]]) {
-      const cx = (a + b) / 2, rx = (b - a) / 2 + 5;
-      g.save(); g.translate(cx, GY + 0.5); g.scale(1, 5 / rx);
+    FEET.forEach((list, m) => list.forEach(([a, b]) => {
+      const [xa, y] = toW(m, a, GY), [xb] = toW(m, b, GY), cx = (xa + xb) / 2, rx = (xb - xa) / 2 + 5 * PLACE[m].k;
+      g.save(); g.translate(cx, y + 0.5); g.scale(1, 5 * PLACE[m].k / rx);
       const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
       rg.addColorStop(0, 'rgba(28,15,10,.55)'); rg.addColorStop(0.75, 'rgba(28,15,10,.28)'); rg.addColorStop(1, 'rgba(28,15,10,0)');
       g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.restore();
-    }
+    }));
   }
   function ensureWorld() {
     const key = terrain ? 'photo' : 'dessin';
@@ -1002,7 +1053,8 @@ const Scene = (() => {
     /* hublots de l'habitat : chauds si l'habitat est rétabli ou si les radiateurs sont réglés */
     const warm = st.mods[4] || st.eff.warm ? 'rgba(255,214,150,.95)' : 'rgba(150,128,120,.42)';   /* éteints : le verre reflète le ciel */
     g.fillStyle = warm;
-    for (let k = -3; k <= 3; k++) { g.beginPath(); g.ellipse(905 + k * 21, 536 - Math.abs(k) * 1.5, 4.5, 3, 0, 0, 7); g.fill(); }
+    const kf = PLACE[4].k;
+    for (let k = -3; k <= 3; k++) { const [x, y] = toW(4, 905 + k * 21, 536 - Math.abs(k) * 1.5); g.beginPath(); g.ellipse(x, y, 4.5 * kf, 3 * kf, 0, 0, 7); g.fill(); }
   }
 
   /* ---------- réglages visibles : la valeur trouvée par l'équipe pilote un élément du décor ----------
@@ -1010,6 +1062,10 @@ const Scene = (() => {
      Avec « réduire les animations », l'image est fixe mais montre le bon état. */
   function drawEffects(g, time) {
     const e = st.eff || {}, tm = reduce ? 0.6 : time;
+    placed(g, 0, () => effSol(g, e, tm)); placed(g, 1, () => effAnt(g, e, tm)); placed(g, 2, () => effO2(g, e));
+    placed(g, 3, () => effEta(g, e, tm)); placed(g, 5, () => effTower(g, e, tm));
+  }
+  function effSol(g, e, tm) {
     /* Centrale : panneaux solaires alimentés (capteur de jour réglé) */
     if (e.sol) {
       for (let k = 0; k < 3; k++) {
@@ -1018,6 +1074,8 @@ const Scene = (() => {
         g.beginPath(); g.moveTo(x0, 528); g.lineTo(x0 + 34, 520); g.lineTo(x0 + 34, 534); g.lineTo(x0, 542); g.closePath(); g.fill();
       }
     }
+  }
+  function effAnt(g, e, tm) {
     /* Transmissions : l'antenne émet vers le Galilée ; la cadence suit la vitesse trouvée */
     if (e.ant) {
       const fx = 438.4, fy = 397.8, dir = Math.atan2(-0.85, -0.52), sp = 26 + 50 * e.ant;
@@ -1029,6 +1087,8 @@ const Scene = (() => {
       }
       g.restore();
     }
+  }
+  function effO2(g, e) {
     /* Support de vie : jauge du réservoir de dioxygène, remplie selon la quantité produite */
     if (e.o2) {
       const x = 638, y = 497, w = 54, hgt = 9;
@@ -1037,6 +1097,8 @@ const Scene = (() => {
       g.strokeStyle = 'rgba(93,84,78,.9)'; g.lineWidth = 1; g.strokeRect(x, y, w, hgt);
       for (let k = 1; k < 6; k++) { g.beginPath(); g.moveTo(x + w * k / 6, y); g.lineTo(x + w * k / 6, y + 3); g.stroke(); }
     }
+  }
+  function effEta(g, e, tm) {
     /* Usine : panache de la cheminée, d'autant plus dense que le rendement est élevé */
     if (e.eta) {
       const n = 4 + Math.round(10 * e.eta);
@@ -1046,6 +1108,8 @@ const Scene = (() => {
         g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
       }
     }
+  }
+  function effTower(g, e, tm) {
     /* Pas de tir : feux de la tour allumés (ordinateur de vol réglé) */
     if (e.tower) {
       const blink = reduce || Math.sin(tm * 3) > -0.3;
@@ -1118,7 +1182,7 @@ const Scene = (() => {
   const IW = 240, IH = 124;
   const fixedSt = (s) => s === 1 || s === 2 || s === 4;
   let enterT = -99, anims = [];
-  function slots(m) { const x0 = MODS[m].x - IW / 2 + 28, dx = (IW - 56) / 4; return [0, 1, 2, 3, 4].map((i) => x0 + i * dx); }
+  function slots(m) { const x0 = modX(m) - IW / 2 + 28, dx = (IW - 56) / 4; return [0, 1, 2, 3, 4].map((i) => x0 + i * dx); }
   /* texte court venant de ui.js (HTML : exposants, indices) écrit au canvas avec de vrais exposants */
   const segCache = new Map();
   function segments(html) {
@@ -1438,7 +1502,7 @@ const Scene = (() => {
   function revealK() { return reduce ? 1 : Math.min(1, Math.max(0, (t - enterT) / 0.7)); }
   function drawInterior(g, time) {
     if (st.mode !== 'room' || !INT[st.mod] || !st.devs || W <= 900) return;   /* écran étroit : baies HTML dans le panneau */
-    const m = st.mod, cx0 = MODS[m].x, x0 = cx0 - IW / 2, top = GY - IH, e = 1 - Math.pow(1 - revealK(), 3);
+    const m = st.mod, GY = modY(m), cx0 = modX(m), x0 = cx0 - IW / 2, top = GY - IH, e = 1 - Math.pow(1 - revealK(), 3);
     const tm = reduce ? 0 : time;
     const wave = anims.find((a) => a.kind === 'wave' && a.mod === m), lit = st.mods[m] ? (wave ? Math.min(1, Math.max(0, (t - wave.t0) / 1.2)) : 1) : 0;
     g.save();
@@ -1512,7 +1576,7 @@ const Scene = (() => {
   function drawWaves(g) {
     for (const a of anims) {
       if (a.kind !== 'wave' || st.mode !== 'room' || st.mod !== a.mod) continue;
-      const bx = MODS[a.mod].x, by = GY - IH - 9, k = (t - a.t0) / 2.4;
+      const bx = modX(a.mod), by = modY(a.mod) - IH - 9, k = (t - a.t0) / 2.4;
       for (let j = 0; j < 3; j++) {
         const q = k - j * 0.16; if (q <= 0 || q >= 1) continue;
         g.strokeStyle = 'rgba(116,219,182,' + (0.85 * (1 - q)).toFixed(3) + ')'; g.lineWidth = 2.4 * (1 - q) + 0.4;
@@ -1541,9 +1605,9 @@ const Scene = (() => {
   function target() {
     const b = base();
     if (st.mode === 'room') {
-      const m = MODS[st.mod]; cam.tz = 2.3; const ss = b * cam.tz;
+      cam.tz = 2.3; const ss = b * cam.tz;
       const panel = W > 900 ? Math.min(30 * 16 + 16, W * 0.5) : 0;
-      cam.tx = m.x + panel / 2 / ss; cam.ty = GY - 0.22 * H / ss;
+      cam.tx = modX(st.mod) + panel / 2 / ss; cam.ty = modY(st.mod) - 0.22 * H / ss;
     } else if (st.mode === 'launch') {
       const L = st.launch, tm = L ? L.time : 0, lift = L ? L.lift : 0;
       cam.tz = tm < T_LIFT ? 2.7 : 2.7 - 1.55 * Math.min(1, (tm - T_LIFT) / (A_START - T_LIFT));
@@ -1702,10 +1766,12 @@ const Scene = (() => {
       kick();
     },
     hasInterior(m) { return !!INT[m]; },
-    devBox(m, i) { const hgt = DEV_H[INT[m][i]], x = slots(m)[i]; return { x: x - 19, y: GY - 6 - hgt - 18, w: 38, h: hgt + 18 }; },
+    devBox(m, i) { const hgt = DEV_H[INT[m][i]], x = slots(m)[i]; return { x: x - 19, y: modY(m) - 6 - hgt - 18, w: 38, h: hgt + 18 }; },
     redraw() { draw(); },
     launchTime() { return st.launch ? st.launch.time : -1; },
-    get reduce() { return reduce; }
+    get reduce() { return reduce; },
+    /* position d'une balise dans le décor (pour placer l'étiquette du module) */
+    beacon(i) { return BEACON[i]; }
   };
 })();
 
