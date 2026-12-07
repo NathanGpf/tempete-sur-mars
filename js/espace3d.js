@@ -509,18 +509,25 @@ const Space3D = (() => {
   /* effets de vitesse autour de la navette : cône de vapeur, gaine de plasma, onde de choc */
   const FS_FX = `precision highp float;
     varying vec3 vN, vW, vL, vLN; varying vec2 vT;
-    uniform float uMode, uAlpha, uTime; uniform vec3 uLight;
+    uniform float uMode, uAlpha, uTime; uniform vec3 uLight, uSunD; uniform vec2 uSeg;
     ${NOISE}
     void main(){
       vec3 n=normalize(vN), v=normalize(-vW); float fz=abs(dot(n,v));
       float ang=atan(vL.z,vL.x);
       if(uMode<.5){
-        /* cône de vapeur au passage du mur du son : collerette blanche nette devant, effilochée derrière */
-        float t=clamp((7.6-vL.y)/18.,0.,1.);
-        float st=vn(vec3(ang*2.5,vL.y*.35+uTime*22.,1.))*.55+vn(vec3(ang*7.,vL.y*.9+uTime*38.,4.))*.3+vn(vec3(ang*20.,vL.y*2.6+uTime*60.,7.))*.15;
-        float a=uAlpha*smoothstep(0.,.03,t)*(1.-smoothstep(.05,.85,t))*(.55+.45*(1.-fz))*smoothstep(.2,.75,st+.25*(1.-t));
-        a=clamp(a*2.6,0.,.96);
-        gl_FragColor=vec4(uLight*a,a);
+        /* collerette de condensation au passage du mur du son (comme sur les photos de lancement) :
+           l'air se détend derrière l'épaulement et sa vapeur condense ; l'onde de choc, en arrière,
+           la fait disparaître d'un coup. Bord avant doux collé à la coque, nuage dense et cotonneux,
+           bord arrière net qui vibre. uSeg : début de la collerette et position de l'onde de choc (repère de la navette). */
+        float u=clamp((uSeg.x-vL.y)/(uSeg.x-uSeg.y),0.,1.);
+        float shock=uSeg.y+.35*sin(uTime*95.+ang*2.)+.22*sin(uTime*61.+ang*5.)+.3*(vn(vec3(ang*4.,uTime*9.,2.))-.5);
+        float cut=smoothstep(shock-.18,shock+.18,vL.y);
+        float cot=vn(vec3(ang*3.,vL.y*.8+uTime*5.,1.))*.6+vn(vec3(ang*9.,vL.y*2.4+uTime*12.,3.))*.4;
+        float dens=smoothstep(0.,.5,u)*cut*(.4+.6*u)*smoothstep(.22,.62,cot+.25*u);
+        float a=clamp(uAlpha*dens*smoothstep(.0,.35,fz)*1.7,0.,.92);
+        vec3 nn=dot(n,v)<0.?-n:n;
+        float lit=.92+.3*max(0.,dot(nn,uSunD))+.25*pow(max(0.,dot(-v,uSunD)),6.);
+        gl_FragColor=vec4(uLight*lit*a,a);
       } else if(uMode<1.5){
         /* gaine de plasma autour du nez : bords lumineux, filets qui filent vers l'arrière */
         float k=smoothstep(12.5,23.5,vL.y);
@@ -719,13 +726,14 @@ const Space3D = (() => {
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; box(dark, rotY(a, [Math.cos(a) * 2.25, 18.6, -Math.sin(a) * 2.25]), 0.45, 0.8, 0.8, false); }
     MESH.ship = { hull: upload(hull), dark: upload(dark), bell: upload(bell), fins: upload(fins), grey: upload(grey) };
     /* effets de vitesse : cône de vapeur, gaine de plasma et onde de choc devant le nez */
-    const vap = Geo(), vp = []; for (let k = 0; k <= 12; k++) { const t = k / 12; vp.push([2.45 + 6.5 * Math.pow(t, 0.75), 7.6 - 18 * t]); }
-    lathe(vap, ID, vp, 40);
+    /* collerettes de condensation : derrière l'épaulement du nez, et devant les ailerons ; elles s'évasent un peu */
+    const collar = (y0, y1, r0, r1) => { const g = Geo(), pr = []; for (let k = 0; k <= 12; k++) { const t = k / 12; pr.push([r0 + (r1 - r0) * Math.pow(t, 0.7), y0 - (y0 - y1) * t]); } lathe(g, ID, pr, 44); return g; };
+    const vap = collar(14.2, 1.5, 2.34, 3.5), vapB = collar(-4.8, -11.2, 2.32, 3.2);
     const sh = Geo(), spf = [[2.5, 12.5]]; for (let k = 1; k <= 14; k++) { const f = k / 14; spf.push([Math.max(0.05, 2.5 * Math.pow(1 - Math.pow(f, 1.9), 0.6) + 0.25), 14 + 9.8 * f]); }
     lathe(sh, ID, spf, 36);
     const bw = Geo(), bwp = []; for (let k = 0; k <= 14; k++) { const t = k / 14, y = 25.2 - 13 * t * t; bwp.push([Math.sqrt(Math.max(0, (25.2 - y) * 3.4)) + 0.02, y]); }
     lathe(bw, ID, bwp, 40);
-    MESH.fx2 = { vapor: upload(vap), sheath: upload(sh), bow: upload(bw) };
+    MESH.fx2 = { vapor: upload(vap), vaporB: upload(vapB), sheath: upload(sh), bow: upload(bw) };
   }
   /* le Galilée : poutre selon x, modules sous la poutre, port d'amarrage en (0, −11, 0) tourné vers le bas */
   function buildStation() {
@@ -1062,10 +1070,11 @@ const Space3D = (() => {
     gl.drawElements(gl.TRIANGLES, MESH.plume.n, gl.UNSIGNED_SHORT, 0); off();
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
-  function drawFx(m, M, mode, alpha, col) {
+  function drawFx(m, M, mode, alpha, col, seg) {
     if (alpha < 0.01) return;
     const pr = P.fx; gl.useProgram(pr.p); bindMesh(pr, m);
     gl.uniformMatrix4fv(pr.u('uVP'), false, VPo); gl.uniformMatrix4fv(pr.u('uM'), false, M);
+    gl.uniform2fv(pr.u('uSeg'), seg || [0, -1]); gl.uniform3fv(pr.u('uSunD'), SUN_DIR);
     gl.uniform1f(pr.u('uMode'), mode); gl.uniform1f(pr.u('uAlpha'), alpha); gl.uniform1f(pr.u('uTime'), light.time); gl.uniform3fv(pr.u('uLight'), col || [1, 1, 1]);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, mode === 0 ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE); gl.depthMask(false);
     gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); off();
@@ -1081,7 +1090,12 @@ const Space3D = (() => {
     drawMesh(s.dark, M, { col: [0.03, 0.028, 0.026], spec: 0.4, shin: 30 });
     drawMesh(s.grey, M, { col: [0.32, 0.31, 0.30], spec: 0.6, shin: 50 });
     drawMesh(s.bell, M, { col: [0, 0, 0], kind: 9, fire: o.fire || 0 });
-    if (o.vapor) drawFx(MESH.fx2.vapor, M, 0, o.vapor, o.vapCol);
+    if (o.vapor) {
+      /* l'onde de choc recule à mesure que la vitesse augmente (o.mach : 0 à 1 pendant le passage) */
+      const mk = o.mach || 0;
+      drawFx(MESH.fx2.vapor, M, 0, o.vapor, o.vapCol, [14.2, 8.2 - 6 * mk]);
+      drawFx(MESH.fx2.vaporB, M, 0, o.vapor * 0.75, o.vapCol, [-4.8, -7.6 - 3.2 * mk]);
+    }
     if (heat > 0.02) { drawFx(MESH.fx2.sheath, M, 1, 0.9 * heat); drawFx(MESH.fx2.bow, M, 2, 0.8 * heat); }
     return B;
   }
@@ -1109,7 +1123,7 @@ const Space3D = (() => {
   function glow(p, col, size, a) {
     if (dbg.noGlow) return; glows.push({ p, v: [0, 0, 0], age: 0, life: 1, size, grow: 0, col: [col[0], col[1], col[2], a], puff: false, seed: 0, fixed: true }); }
   function stepParts(dt) {
-    for (const q of parts) { q.p = add(q.p, mul(q.v, dt)); q.v = mul(q.v, Math.max(0, 1 - 0.9 * dt)); q.age += dt; }
+    for (const q of parts) { q.p = add(q.p, mul(q.v, dt)); if (!q.nd) q.v = mul(q.v, Math.max(0, 1 - 0.9 * dt)); q.age += dt; }
     parts = parts.filter((q) => q.age < q.life);
   }
   function drawParts(list, puff) {
@@ -1221,7 +1235,8 @@ const Space3D = (() => {
     const dens = Math.exp(-r.alt / 11), att = Math.exp(-0.9 * Math.exp(-c.pos[1] / 2.6));   /* Soleil voilé par la poussière basse */
     light = { time: t2, sun: [2.2 * att, 2.05 * att, 1.9 * att], up: [(0.30 * dens + 0.015) * att, (0.17 * dens + 0.017) * att, (0.10 * dens + 0.025) * att], dn: [0.20 * att, 0.09 * att, 0.045 * att], upW: c.up };
     /* passage du mur du son (cône de vapeur), puis échauffement du nez dans l'air qui s'amincit */
-    const vapor = 0.9 * Math.exp(-Math.pow((t2 - 3.5) / 0.75, 2));
+    const mach = Math.min(1, Math.max(0, (t2 - 2.7) / 2.1));
+    const vapor = (t2 > 2.6 && t2 < 5.1) ? 0.95 * sm((t2 - 2.65) / 0.35) * (1 - sm((t2 - 4.35) / 0.7)) * (0.86 + 0.14 * Math.sin(t2 * 31) * Math.sin(t2 * 17.3)) : 0;
     const heat = Math.min(1, 1.05 * Math.exp(-Math.pow((t2 - 6.3) / 1.7, 2)));
     const noz = add(r.pos, mul(r.axis, -18.6 * KM)), vel = mul(sub(rocketAt(t2 + 0.05).pos, r.pos), 20);
     /* première image : la colonne de fumée qui monte déjà du pas de tir */
@@ -1253,12 +1268,24 @@ const Space3D = (() => {
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
     /* lumières de la base, avalées par la poussière */
     if (r.alt < 12) { const a = 1 - sm((r.alt - 2) / 10); for (const [x, z] of [[0.08, 0.05], [-0.06, 0.09], [0.12, -0.04], [-0.1, -0.07], [0.02, 0.14]]) glow([x, 0.004, z], [1, 0.86, 0.66], 0.012, 0.8 * a); if (t2 % 1.2 < 0.35) glow([0, 0.06, 0], [1, 0.2, 0.15], 0.01, a); }
-    const B = drawShip(r.pos, r.axis, { heat, fire: 1, vapor, vapCol: [0.94 * att, 0.92 * att, 0.89 * att] });
-    /* le cône de vapeur laisse derrière lui des lambeaux de condensation */
-    if (dt > 0 && vapor > 0.15 && !lowMode) for (let i = 0; i < Math.ceil(6 * vapor); i++) {
-      const a = Math.random() * 6.28, rr = 2.8 + Math.random() * 3;
-      const p = add(add(r.pos, mul(B.Y, (4 - Math.random() * 6) * KM)), add(mul(B.X, Math.cos(a) * rr * KM), mul(B.Z, Math.sin(a) * rr * KM)));
-      emit(p, mul(vel, 0.55), 0.5 + 0.4 * Math.random(), (2.5 + 2 * Math.random()) * KM, 0.012, [0.93 * att, 0.92 * att, 0.9 * att, 0.5 * vapor], true);
+    const B = drawShip(r.pos, r.axis, { heat, fire: 1, vapor, mach, vapCol: [0.94 * att, 0.92 * att, 0.89 * att] });
+    /* le nuage de condensation : bouffées blanches renouvelées sans cesse autour de la coque, entre l'épaulement
+       et l'onde de choc, emportées à la vitesse de la navette ; plus denses et plus larges près de l'onde de choc.
+       Elles vivent un dixième de seconde : la collerette scintille et suit la navette, comme sur les vidéos de lancement. */
+    if (dt > 0 && vapor > 0.05) {
+      const col = (k) => [0.97 * att * k, 0.96 * att * k, 0.94 * att * k, 0];
+      const ring = (y0, y1, rate, rMax) => {
+        const n = Math.min(lowMode ? 10 : 36, Math.ceil(dt * rate * vapor));
+        for (let i = 0; i < n && parts.length < (lowMode || ws < 0.35 ? 260 : 600); i++) {
+          const u = Math.pow(Math.random(), 0.7), a = Math.random() * 6.28, yy = y0 + (y1 - y0) * u, rr = 2.4 + (rMax - 2.4) * (0.3 + 0.7 * u) * Math.random();
+          const out = [Math.cos(a), Math.sin(a)], p = add(add(r.pos, mul(B.Y, yy * KM)), add(mul(B.X, out[0] * rr * KM), mul(B.Z, out[1] * rr * KM)));
+          const c = col(0.92 + 0.16 * Math.random()); c[3] = (0.38 + 0.5 * u) * vapor;
+          /* sans freinage (nd) : la bouffée reste accrochée à la navette pendant sa courte vie */
+          parts.push({ p, v: add(vel, add(mul(B.X, out[0] * 0.01), mul(B.Z, out[1] * 0.01))), age: 0, life: 0.12 + 0.08 * Math.random() + 1.2 * dt, size: (2 + 2.4 * u) * KM, grow: 0.006, col: c, puff: true, seed: Math.random(), nd: true });
+        }
+      };
+      ring(13.6, 8.2 - 6 * mach, 520, 4.2);
+      ring(-4.9, -7.6 - 3.2 * mach, 220, 3.6);
     }
     /* étincelles de la gaine de plasma, arrachées au nez et laissées derrière */
     if (dt > 0 && heat > 0.2 && !lowMode) for (let i = 0; i < Math.ceil(10 * heat); i++) {

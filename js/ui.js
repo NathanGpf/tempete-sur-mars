@@ -119,6 +119,7 @@ function hud() {
   const bar = $('#hud');
   if (!S) { bar.hidden = true; return; }
   bar.hidden = false;
+  const ae = document.activeElement, keep = ae && bar.contains(ae) && ae.dataset ? ae.dataset.k : null;
   const L = S.fmt === 'L', p = progress(), km = Math.max(0, Math.round(60 * (1 - p)));
   const cls = L ? '' : (S.left <= 300 ? 'crit' : S.left <= 900 ? 'low' : '');
   bar.innerHTML = '';
@@ -130,12 +131,25 @@ function hud() {
     h('div', { class: 'tools' })
   );
   const tools = bar.lastChild;
-  if (!L && !S.end) tools.append(h('button', { class: 'btn small', onclick: pauseGame }, 'Pause'));
+  /* graphismes : légers (décor dessiné d'origine, décollage en 2D) ou élevés (photo de Mars, modules réalistes, 3D) */
+  if (Scene.setGfx) {
+    const gx = h('div', { class: 'gfx', role: 'group', 'aria-label': 'Graphismes' });
+    for (const [m, word, tip, msg] of [
+      ['low', 'légers', 'Décor dessiné et décollage en 2D : pour les ordinateurs modestes', 'Graphismes légers : décor dessiné et décollage en 2D.'],
+      ['high', 'élevés', 'Photo de Mars, modules réalistes et décollage en 3D', 'Graphismes élevés : photo de Mars, modules réalistes et décollage en 3D.']]) {
+      gx.append(h('button', { class: 'btn small', 'data-k': 'gfx-' + m, 'aria-pressed': Scene.gfx === m ? 'true' : 'false', title: tip,
+        onclick: () => { if (Scene.gfx === m) return; Scene.setGfx(m); hud(); toast(msg); } }, '<span class="gw">Graphismes </span>' + word));
+    }
+    tools.append(gx);
+  }
+  if (!L && !S.end) tools.append(h('button', { class: 'btn small', 'data-k': 'pause', onclick: pauseGame }, 'Pause'));
   tools.append(
-    h('button', { class: 'btn small', 'aria-pressed': Sound.on ? 'true' : 'false', onclick: (e) => { const on = Sound.toggle(); e.target.setAttribute('aria-pressed', on); e.target.textContent = on ? 'Son activé' : 'Son coupé'; syncScene(); } }, Sound.on ? 'Son activé' : 'Son coupé'),
-    h('button', { class: 'btn small', onclick: () => showReport() }, 'Bilan'),
-    h('button', { class: 'btn small', onclick: () => { save(); closeSheet(); S = null; PROF = false; showTitle(); } }, 'Quitter')
+    h('button', { class: 'btn small', 'data-k': 'son', 'aria-pressed': Sound.on ? 'true' : 'false', onclick: (e) => { const on = Sound.toggle(); e.target.setAttribute('aria-pressed', on); e.target.textContent = on ? 'Son activé' : 'Son coupé'; syncScene(); } }, Sound.on ? 'Son activé' : 'Son coupé'),
+    h('button', { class: 'btn small', 'data-k': 'bilan', onclick: () => showReport() }, 'Bilan'),
+    h('button', { class: 'btn small', 'data-k': 'quitter', onclick: () => { save(); closeSheet(); S = null; PROF = false; showTitle(); } }, 'Quitter')
   );
+  /* le bandeau est redessiné chaque seconde : le bouton qui avait le focus clavier le garde */
+  if (keep) { const el = bar.querySelector('[data-k="' + keep + '"]'); if (el) el.focus(); }
 }
 function tick() {
   if (!S || S.end || S.paused) return;

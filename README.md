@@ -14,6 +14,10 @@ des pannes de niveau bac, puis décollent avant que la tempête n'atteigne la na
 Ouvrez le site GitHub Pages du dépôt (adresse dans « À propos », en haut à droite de la page du dépôt),
 ou ouvrez `index.html` dans un navigateur après avoir téléchargé le dépôt.
 
+En haut à droite, pendant la partie, deux boutons règlent les graphismes (le choix est gardé sur l'ordinateur) :
+**légers** (décor dessiné d'origine et décollage en 2D, pour les ordinateurs modestes du lycée) ou
+**élevés** (photo de Mars, modules réalistes à l'échelle, décollage en 3D).
+
 ## Mise en place (une seule fois, par la personne qui crée le dépôt)
 
 1. Créez un compte sur [github.com](https://github.com), puis un dépôt : bouton « New », nom `tempete-sur-mars`.
@@ -115,6 +119,7 @@ Notez votre nom en face d'une tâche avant de la commencer, pour éviter de trav
 | Essai avec une classe et retours d'élèves | | |
 | Décor réaliste : photo de Mars (Curiosity), mur de tempête animé, sable soufflé, mode allégé automatique | `js/scene.js`, `img/`, `outils/fichier-unique.py` | Nathan et Claude |
 | Décollage en 3D : vraie carte de Mars, tempête vue d'en haut avec éclairs, nuages, Voie lactée, amarrage au Galilée | `js/espace3d.js`, `js/scene.js`, `img/` | Nathan et Claude |
+| Modules réalistes à l'échelle de la photo, répartis en profondeur ; boutons « Graphismes légers / élevés » ; collerette de condensation au passage du mur du son | `js/scene.js`, `js/ui.js`, `js/espace3d.js`, `css/style.css` | Nathan et Claude |
 | **Proposition à valider : guidage ciblé.** Aujourd'hui, une question ratée renvoie à toute la version guidée puis au début de la panne, même pour les questions déjà réussies. Idée : ne guider que la question ratée, puis continuer à la question suivante. Détail complet, découpage et scénarios de test : [`docs/guidage-cible.md`](docs/guidage-cible.md) | voir les tâches A à F ci-dessous | |
 | Guidage ciblé, tâche A : moteur (les pannes sans `q` gardent le comportement actuel) | `js/ui.js` | |
 | Guidage ciblé, tâche B : tests du rattachement des étapes guidées | `tests/verifier.js` | |

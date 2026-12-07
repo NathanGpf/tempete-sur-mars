@@ -70,7 +70,18 @@ i { font-style: italic; }
 .hud .clock strong { font-weight: normal; font-size: 1.55em; font-variant-numeric: tabular-nums; }
 .hud .clock .low strong { color: var(--warn-l); }
 .hud .clock .crit strong { color: var(--crit-l); }
-.hud .tools { display: flex; gap: .45rem; }
+.hud .tools { display: flex; gap: .45rem; align-items: center; }
+/* graphismes : deux boutons accolés ; le choix actif est plein et coché (pas seulement une couleur) */
+.hud .gfx { display: flex; margin-right: .35rem; }
+.hud .gfx .btn { border-radius: 0; white-space: nowrap; }
+.hud .gfx .btn:first-child { border-radius: 3px 0 0 3px; }
+.hud .gfx .btn + .btn { margin-left: -1px; border-radius: 0 3px 3px 0; }
+.hud .gfx .btn[aria-pressed="true"] { background: var(--sand); border-color: var(--sand); color: #1d1512; }
+.hud .gfx .btn[aria-pressed="true"]::before { content: "✓ "; }
+.hud .gfx .btn:focus-visible { position: relative; z-index: 1; }
+.hud .tools { flex-shrink: 0; } .hud .tools .btn { white-space: nowrap; }
+@media (max-width: 1240px) { .hud .who span { display: none; } .hud .gfx .gw { display: none; } .hud .gfx::before { content: "Graphismes"; align-self: center; font-size: .78em; color: var(--dust); margin-right: .4rem; } }
+@media (max-width: 700px) { .hud .gfx { display: none; } }
 
 /* ---------- panneaux sombres ---------- */
 .panel { background: rgba(36,27,24,.93); border: 1px solid var(--rule); border-radius: 4px; }
