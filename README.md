@@ -114,6 +114,7 @@ Notez votre nom en face d'une tâche avant de la commencer, pour éviter de trav
 | Fiche de séance imprimable pour l'enseignant (déroulé, rôles, consignes) | `js/ui.js` (espace enseignant) ou un document à part | Hauke et Claude |
 | Essai avec une classe et retours d'élèves | | |
 | Décor réaliste : photo de Mars (Curiosity), mur de tempête animé, sable soufflé, mode allégé automatique | `js/scene.js`, `img/`, `outils/fichier-unique.py` | Nathan et Claude |
+| Bâtiments mieux intégrés à la photo : ombres portées, sable au pied, contre-jour, navette accordée | `js/scene.js` | Hauke et Claude |
 | **Proposition à valider : guidage ciblé.** Aujourd'hui, une question ratée renvoie à toute la version guidée puis au début de la panne, même pour les questions déjà réussies. Idée : ne guider que la question ratée, puis continuer à la question suivante. Détail complet, découpage et scénarios de test : [`docs/guidage-cible.md`](docs/guidage-cible.md) | voir les tâches A à F ci-dessous | |
 | Guidage ciblé, tâche A : moteur (les pannes sans `q` gardent le comportement actuel) | `js/ui.js` | |
 | Guidage ciblé, tâche B : tests du rattachement des étapes guidées | `tests/verifier.js` | |
