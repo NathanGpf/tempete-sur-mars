@@ -114,7 +114,7 @@ Quand la pull request d'une tâche est fusionnée, passez son état à « Fait �
 | Questions Python dans d'autres pannes (ex. 6B vecteurs vitesse, 1A décroissance radioactive) | `js/puzzles.js` | Hauke et Claude | Fait (#21) |
 | Comparer les pannes au programme (BO) et lister les notions absentes, sans ajouter de panne | [`docs/couverture-programme.md`](docs/couverture-programme.md) | Hauke et Claude | Fait (#22) |
 | Sons de réparation (soudure, remise sous tension) | `js/scene.js` (`Sound`) | Hauke et Claude | Fait (#20) |
-| Accessibilité : partie complète au clavier et au lecteur d'écran, contrastes | `js/ui.js`, `css/style.css` | Hauke et Claude | En partie (#25 : clavier et lecteur d'écran) ; reste : contrastes |
+| Accessibilité : partie complète au clavier et au lecteur d'écran, contrastes | `js/ui.js`, `css/style.css` | Hauke et Claude | En partie (#25 : clavier et lecteur d'écran) ; contrastes en cours |
 | Essai sur tablettes, téléphones et réseau du lycée (version fichier unique dans Moodle) | aucun, sauf correction | | À faire |
 | Fiche de séance imprimable pour l'enseignant (déroulé, rôles, consignes) | `js/ui.js` (espace enseignant) ou un document à part | Hauke et Claude | Fait (#24) |
 | Essai avec une classe et retours d'élèves | | | À faire |
@@ -125,6 +125,8 @@ Quand la pull request d'une tâche est fusionnée, passez son état à « Fait �
 | Modules réalistes à l'échelle de la photo, répartis en profondeur ; boutons « Graphismes légers / élevés » ; collerette de condensation au passage du mur du son | `js/scene.js`, `js/ui.js`, `js/espace3d.js`, `css/style.css` | Nathan et Claude | Fait (#35) |
 | L'alerte des dix minutes ne ferme plus la panne en cours | `js/ui.js` | Hauke et Claude | Fait (#26) |
 | Vue en coupe à l'échelle des modules réalistes : la coupe (15 m de large) est plus grande que certains modules, comme la centrale au loin | `js/scene.js` (`drawInterior`) | Hauke et Claude | Fait (#38) |
+| Graphismes légers choisis automatiquement sur les ordinateurs modestes (mesure au démarrage ; le choix de l'équipe reste prioritaire) | `js/scene.js`, `js/ui.js` | Hauke et Claude | En cours |
+| Bilan d'équipe à imprimer ou à enregistrer en PDF (notions à revoir, plan de révision) | `js/ui.js`, `css/style.css` | Hauke et Claude | En cours |
 
 On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des équipes dépend de leur liste, et les anciens codes ne seraient plus lisibles.
 
