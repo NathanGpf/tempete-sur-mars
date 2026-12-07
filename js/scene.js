@@ -109,25 +109,94 @@ const Scene = (() => {
     hz.addColorStop(0, 'rgba(216,158,112,0)'); hz.addColorStop(0.35, 'rgba(216,158,112,.38)'); hz.addColorStop(1, 'rgba(216,158,112,0)');
     g.fillStyle = hz; g.fillRect(0, TY - 30, WW, 150);
   }
-  /* bâtiments accordés à la photo : teinte poussiéreuse, base ensablée, lumière venant du soleil (à droite) */
-  function gradeBuildings(bg) {
+  /* ---------- bâtiments posés dans la photo ----------
+     Le soleil est bas, derrière la base (en haut à droite) : les façades vues sont à contre-jour,
+     les arêtes tournées vers le soleil s'allument, les ombres s'allongent vers l'avant.
+     Les ombres partent du pied de chaque bâtiment, dans la direction opposée au point de l'horizon
+     situé sous le soleil (perspective des ombres). Le sable de la photo recouvre ensuite les bases. */
+  const SUN_X = 1262, HOR_Y = 420;
+  const SITES = [[88, 272], [396, 506], [598, 758], [782, 1004], [1058, 1222], [1368, 1488]];
+  function layer() { const c = document.createElement('canvas'); c.width = WW * K; c.height = WH * K; const g = c.getContext('2d'); g.scale(K, K); return [c, g]; }
+  /* façades : poussière, contre-jour, texture du sol de la photo, liseré lumineux côté soleil */
+  function gradeBuildings(b, bg) {
     bg.save(); bg.globalCompositeOperation = 'source-atop';
-    bg.fillStyle = 'rgba(172,100,58,.24)'; bg.fillRect(0, 0, WW, WH);
-    const side = bg.createLinearGradient(0, 0, WW, 0);
-    side.addColorStop(0, 'rgba(28,14,10,.22)'); side.addColorStop(0.8, 'rgba(28,14,10,0)'); side.addColorStop(1, 'rgba(255,214,170,.06)');
-    bg.fillStyle = side; bg.fillRect(0, 0, WW, WH);
-    const dust = bg.createLinearGradient(0, GY - 60, 0, GY + 4);
-    dust.addColorStop(0, 'rgba(150,92,56,0)'); dust.addColorStop(1, 'rgba(150,92,56,.5)');
-    bg.fillStyle = dust; bg.fillRect(0, GY - 60, WW, 70);
+    bg.fillStyle = 'rgba(150,88,52,.34)'; bg.fillRect(0, 0, WW, WH);
+    for (const [x0, x1] of SITES) {   /* chaque bâtiment : côté gauche dans l'ombre, haut plus clair */
+      const h = bg.createLinearGradient(x0, 0, x1, 0);
+      h.addColorStop(0, 'rgba(34,17,11,.36)'); h.addColorStop(0.65, 'rgba(34,17,11,.1)'); h.addColorStop(1, 'rgba(34,17,11,0)');
+      bg.fillStyle = h; bg.fillRect(x0, 0, x1 - x0, WH);
+    }
+    const v = bg.createLinearGradient(0, GY - 90, 0, GY);
+    v.addColorStop(0, 'rgba(40,20,12,0)'); v.addColorStop(1, 'rgba(40,20,12,.3)');
+    bg.fillStyle = v; bg.fillRect(0, GY - 90, WW, 92);
+    bg.globalAlpha = 0.22; bg.drawImage(terrain, 0, TY - 150, WW, terrainH());   /* grain et salissures */
+    bg.globalAlpha = 1;
+    const dust = bg.createLinearGradient(0, GY - 40, 0, GY + 2);
+    dust.addColorStop(0, 'rgba(170,104,62,0)'); dust.addColorStop(1, 'rgba(170,104,62,.55)');
+    bg.fillStyle = dust; bg.fillRect(0, GY - 40, WW, 44);
     bg.restore();
+    /* liseré : pixels dont le voisin côté soleil (haut droite) est vide */
+    const [r, rg] = layer();
+    rg.setTransform(1, 0, 0, 1, 0, 0); rg.drawImage(b, 0, 0);
+    rg.globalCompositeOperation = 'destination-out'; rg.drawImage(b, -1.6, 1.6);
+    rg.globalCompositeOperation = 'source-in'; rg.fillStyle = 'rgba(255,206,160,.4)'; rg.fillRect(0, 0, r.width, r.height);
+    bg.save(); bg.setTransform(1, 0, 0, 1, 0, 0); bg.globalCompositeOperation = 'source-atop'; bg.drawImage(r, 0, 0); bg.restore();
+  }
+  /* ombres portées : silhouette rabattue au sol, raccourcie, floue et estompée en s'éloignant du pied */
+  function shadowLayer(b) {
+    const [c, cg] = layer(), L = 0.42;
+    for (const [x0, x1] of SITES) {
+      const xc = (x0 + x1) / 2, s = (xc - SUN_X) / (GY - HOR_Y) * L;
+      /* (x, y) → (x + s·(GY − y), GY + L·(GY − y)) ; la découpe, tracée après, suit la même transformation */
+      cg.save(); cg.transform(1, 0, -s, -L, s * GY, GY * (1 + L));
+      cg.beginPath(); cg.rect(x0 - 4, 0, x1 - x0 + 8, GY + 1); cg.clip();
+      cg.drawImage(b, 0, 0, WW, WH); cg.restore();
+    }
+    cg.save(); cg.globalCompositeOperation = 'source-in'; cg.fillStyle = 'rgb(46,22,14)'; cg.fillRect(0, 0, WW, WH);
+    cg.globalCompositeOperation = 'destination-in';
+    const fade = cg.createLinearGradient(0, GY, 0, GY + 80);
+    fade.addColorStop(0, 'rgba(0,0,0,.7)'); fade.addColorStop(1, 'rgba(0,0,0,.12)');
+    cg.fillStyle = fade; cg.fillRect(0, 0, WW, WH); cg.restore();
+    return c;
+  }
+  /* sable accumulé contre les bases : bourrelets irréguliers remplis avec le sol de la photo, en fondu */
+  function sandBanks(g) {
+    const r = rng(41), n = vnoise(83);
+    const path = (x0, x1, k) => {
+      g.beginPath(); g.moveTo(x0 - 26, GY + 14);
+      for (let x = x0 - 26; x <= x1 + 26; x += 3) {
+        const e = Math.min(1, (x - x0 + 26) / 34, (x1 + 26 - x) / 34);
+        const hump = (5 + 6 * n(x * 0.06) + 3 * n(x * 0.21 + 9)) * Math.sin(Math.PI / 2 * Math.max(0, e));
+        g.lineTo(x, GY + 4 + k - hump);
+      }
+      g.lineTo(x1 + 26, GY + 14); g.closePath();
+    };
+    for (const [x0, x1] of SITES) {
+      for (const [k, a] of [[-2, 0.35], [0, 0.55], [2, 1]]) {   /* trois passes : bord supérieur adouci */
+        g.save(); path(x0, x1, k); g.clip(); g.globalAlpha = a;
+        g.drawImage(terrain, 0, TY, WW, terrainH());
+        g.restore();
+      }
+      g.save(); path(x0, x1, 0); g.clip();   /* crête éclairée par le soleil rasant */
+      const cr = g.createLinearGradient(0, GY - 12, 0, GY + 6);
+      cr.addColorStop(0, 'rgba(236,178,128,.32)'); cr.addColorStop(1, 'rgba(236,178,128,0)');
+      g.fillStyle = cr; g.fillRect(x0 - 30, GY - 14, x1 - x0 + 60, 22); g.restore();
+      for (let i = 0; i < 10; i++) {   /* quelques cailloux au pied */
+        const x = x0 - 20 + r() * (x1 - x0 + 40), y = GY + 5 + r() * 9, w = 1 + r() * 2.4;
+        g.fillStyle = 'rgba(40,20,13,.5)'; g.beginPath(); g.ellipse(x, y, w * 1.8, w * 0.8, 0, 0, 7); g.fill();
+      }
+    }
   }
   function drawWorld(g) {
     if (terrain) {
       drawSkyPhoto(g);
-      const b = document.createElement('canvas'); b.width = WW * K; b.height = WH * K;
-      const bg = b.getContext('2d'); bg.scale(K, K);
-      drawBuildings(bg); gradeBuildings(bg);
-      g.drawImage(b, 0, 0, WW, WH);
+      const [b, bg] = layer();
+      drawBuildings(bg, true);
+      const shade = shadowLayer(b);
+      gradeBuildings(b, bg);
+      g.save(); if ('filter' in g) g.filter = 'blur(0.35px)'; g.drawImage(b, 0, 0, WW, WH); g.restore();
+      sandBanks(g);
+      g.save(); if ('filter' in g) g.filter = 'blur(1.6px)'; g.drawImage(shade, 0, 0, WW, WH); g.restore();
       return;
     }
     drawDrawnGround(g); drawBuildings(g);
@@ -160,9 +229,9 @@ const Scene = (() => {
     g.strokeStyle = 'rgba(60,32,22,.35)'; g.lineWidth = 1.2;
     for (const o of [0, 9]) { g.beginPath(); g.moveTo(0, 640 + o); g.bezierCurveTo(400, 600 + o, 700, 640 + o, 1050, 590 + o); g.bezierCurveTo(1200, 575 + o, 1350, 600 + o, 1600, 610 + o); g.stroke(); }
   }
-  function drawBuildings(g) {
+  function drawBuildings(g, photo) {
     const L = '#cfc6bd', M = '#9c928a', D = '#5d544e', SH = 'rgba(40,20,14,.35)';
-    const shadow = (x, w) => { g.fillStyle = SH; g.beginPath(); g.ellipse(x, GY + 2, w, 5, 0, 0, 7); g.fill(); };
+    const shadow = (x, w) => { if (photo) return; g.fillStyle = SH; g.beginPath(); g.ellipse(x, GY + 2, w, 5, 0, 0, 7); g.fill(); };
     /* Centrale Curie : générateur à radioisotope + panneaux solaires */
     shadow(170, 120);
     for (let k = 0; k < 3; k++) {
@@ -221,6 +290,12 @@ const Scene = (() => {
   /* ---------- éléments dynamiques ---------- */
   function rocket(g, lift, time) {
     const y0 = -lift;
+    if (terrain && lift < 160) {   /* ombre portée de la navette, qui s'efface au décollage (même projection que les bâtiments) */
+      const L = 0.42, s = (1430 - SUN_X) / (GY - HOR_Y) * L, P = (x, y) => [x + s * (GY - y), GY + L * (GY - y)];
+      g.save(); g.globalAlpha = 0.45 * (1 - lift / 160); g.fillStyle = 'rgb(46,22,14)'; g.beginPath();
+      for (const [x, y] of [[1418, 548], [1418, 372], [1430, 326], [1442, 372], [1442, 548]]) { const [a, b] = P(x, y - lift); g.lineTo(a, b); }
+      g.closePath(); g.fill(); g.restore();
+    }
     g.save(); g.translate(0, y0);
     if (st.launch) {
       const fl = 26 + 10 * Math.sin(time * 40) + 6 * Math.sin(time * 23);
@@ -228,9 +303,18 @@ const Scene = (() => {
       fg.addColorStop(0, 'rgba(255,250,230,1)'); fg.addColorStop(0.3, 'rgba(255,190,90,.95)'); fg.addColorStop(1, 'rgba(255,120,40,0)');
       g.fillStyle = fg; g.beginPath(); g.moveTo(1421, 548); g.quadraticCurveTo(1430, 548 + fl * 2.4, 1439, 548); g.fill();
     }
-    g.fillStyle = terrain ? '#d9cdc0' : '#e9e4de'; g.beginPath(); g.roundRect(1418, 372, 24, 176, 3); g.fill();
-    g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(1432, 372, 10, 176);
-    g.fillStyle = terrain ? '#d9cdc0' : '#e9e4de'; g.beginPath(); g.moveTo(1418, 374); g.quadraticCurveTo(1430, 322, 1442, 374); g.fill();
+    const hull = terrain ? '#b9a797' : '#e9e4de';
+    g.fillStyle = hull; g.beginPath(); g.roundRect(1418, 372, 24, 176, 3); g.fill();
+    g.fillStyle = hull; g.beginPath(); g.moveTo(1418, 374); g.quadraticCurveTo(1430, 322, 1442, 374); g.fill();
+    if (terrain) {   /* à contre-jour comme les bâtiments : flanc gauche sombre, liseré côté soleil, pied ensablé */
+      const sh = g.createLinearGradient(1418, 0, 1442, 0);
+      sh.addColorStop(0, 'rgba(34,17,11,.38)'); sh.addColorStop(0.7, 'rgba(34,17,11,.08)'); sh.addColorStop(1, 'rgba(255,206,160,.35)');
+      g.save(); g.beginPath(); g.roundRect(1418, 372, 24, 176, 3); g.moveTo(1418, 374); g.quadraticCurveTo(1430, 322, 1442, 374); g.closePath(); g.clip();
+      g.fillStyle = sh; g.fillRect(1418, 320, 24, 228); g.restore();
+      const ft = g.createLinearGradient(0, 500, 0, 548);
+      ft.addColorStop(0, 'rgba(150,88,52,0)'); ft.addColorStop(1, 'rgba(150,88,52,.5)');
+      g.fillStyle = ft; g.fillRect(1418, 500, 24, 48);
+    } else { g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(1432, 372, 10, 176); }
     g.fillStyle = '#b0552f'; g.fillRect(1418, 420, 24, 5);
     g.fillStyle = '#5d544e';
     g.beginPath(); g.moveTo(1418, 520); g.lineTo(1406, 548); g.lineTo(1418, 548); g.fill();
