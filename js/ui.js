@@ -145,6 +145,20 @@ function hud() {
     }
     tools.append(gx);
   }
+  /* ambiance : jour ou nuit (icônes soleil et lune, avec leur nom) */
+  if (Scene.setNight) {
+    const ico = (d) => '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + d + '</svg>';
+    const sun = ico('<circle cx="8" cy="8" r="3.2" fill="currentColor"/><g stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3"/></g>');
+    const moon = ico('<path d="M10.8 1.6a6.6 6.6 0 1 0 3.6 10.2A5.4 5.4 0 0 1 10.8 1.6z" fill="currentColor"/>');
+    const ax = h('div', { class: 'amb', role: 'group', 'aria-label': 'Ambiance' });
+    for (const [on, icon, word, tip, msg] of [
+      [false, sun, 'Jour', 'Passer au jour', 'Le jour se lève sur la base.'],
+      [true, moon, 'Nuit', 'Passer à la nuit', 'La nuit tombe : le Soleil se couche et Phobos se lève à l\u2019ouest.']]) {
+      ax.append(h('button', { class: 'btn small', 'data-k': 'amb-' + (on ? 'nuit' : 'jour'), 'aria-pressed': Scene.night === on ? 'true' : 'false', 'aria-label': word, title: tip,
+        onclick: () => { if (Scene.night === on) return; Scene.setNight(on); hud(); toast(msg); } }, icon + '<span class="aw">' + word + '</span>'));
+    }
+    tools.append(ax);
+  }
   if (!L && !S.end) tools.append(h('button', { class: 'btn small', 'data-k': 'pause', onclick: pauseGame }, 'Pause'));
   tools.append(
     h('button', { class: 'btn small', 'data-k': 'son', 'aria-pressed': Sound.on ? 'true' : 'false', onclick: (e) => { const on = Sound.toggle(); e.target.setAttribute('aria-pressed', on); e.target.textContent = on ? 'Son activé' : 'Son coupé'; syncScene(); } }, Sound.on ? 'Son activé' : 'Son coupé'),

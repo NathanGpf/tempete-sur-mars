@@ -82,6 +82,19 @@ i { font-style: italic; }
 .hud .tools { flex-shrink: 0; } .hud .tools .btn { white-space: nowrap; }
 @media (max-width: 1240px) { .hud .who span { display: none; } .hud .gfx .gw { display: none; } .hud .gfx::before { content: "Graphismes"; align-self: center; font-size: .78em; color: var(--dust); margin-right: .4rem; } }
 @media (max-width: 700px) { .hud .gfx { display: none; } }
+/* ambiance jour / nuit : même présentation que les graphismes, icône soleil ou lune devant le mot */
+.hud .amb { display: flex; margin-right: .35rem; }
+.hud .amb .btn { border-radius: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: .35em; }
+.hud .amb .btn:first-child { border-radius: 3px 0 0 3px; }
+.hud .amb .btn + .btn { margin-left: -1px; border-radius: 0 3px 3px 0; }
+.hud .amb .btn[aria-pressed="true"] { background: var(--sand); border-color: var(--sand); color: #1d1512; }
+.hud .amb .btn[aria-pressed="true"]::before { content: "✓"; }
+.hud .amb .btn:focus-visible { position: relative; z-index: 1; }
+.hud .amb .ico { width: 14px; height: 14px; flex: none; }
+@media (max-width: 1000px) { .hud .amb .aw { display: none; } }
+/* nuit : voile coloré qui assombrit la scène, puis calque des lumières (Soleil, étoiles, Phobos, lumières de la base) */
+#nuit { position: fixed; inset: 0; pointer-events: none; mix-blend-mode: multiply; background: #fff; opacity: 0; }
+#lumieres { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
 
 /* ---------- panneaux sombres ---------- */
 .panel { background: rgba(36,27,24,.93); border: 1px solid var(--rule); border-radius: 4px; }
@@ -364,7 +377,7 @@ code.py { font-family: var(--mono); font-size: .92em; white-space: pre-wrap; }
   body.print-fiche .fiche, body.print-fiche .fiche * { visibility: visible; color: #000; }
   body.print-fiche .layer { position: static; overflow: visible; background: none; }
   body.print-fiche .fiche { position: absolute; left: 0; top: 0; max-width: none; font-size: 11pt; }
-  body.print-fiche #world, body.print-fiche #spots, body.print-fiche #hud { display: none; }
+  body.print-fiche #world, body.print-fiche #nuit, body.print-fiche #lumieres, body.print-fiche #spots, body.print-fiche #hud { display: none; }
 }
 
 /* ---------- vue en coupe dessinée (écrans larges) : zones cliquables posées sur les appareils ---------- */

@@ -127,7 +127,9 @@ Quand la pull request d'une tâche est fusionnée, passez son état à « Fait �
 | Vue en coupe à l'échelle des modules réalistes : la coupe (15 m de large) est plus grande que certains modules, comme la centrale au loin | `js/scene.js` (`drawInterior`) | Hauke et Claude | Fait (#38) |
 | Graphismes légers choisis automatiquement sur les ordinateurs modestes (mesure au démarrage ; le choix de l'équipe reste prioritaire) | `js/scene.js`, `js/ui.js` | Hauke et Claude | En cours |
 | Bilan d'équipe à imprimer ou à enregistrer en PDF (notions à revoir, plan de révision) | `js/ui.js`, `css/style.css` | Hauke et Claude | En cours |
-| Mode jour / nuit : boutons soleil / lune dans le bandeau, ambiance de nuit (ciel étoilé, Phobos, lumières de la base, éclairs dans la tempête) | `js/scene.js`, `js/ui.js`, `css/style.css`, `index.html` | Nathan et Claude | En cours |
+| Mode jour / nuit : boutons soleil / lune dans le bandeau ; coucher de Soleil lent (fondu) et lever qui rebondit, Phobos qui se lève à l'ouest, étoiles et Voie lactée, lumières de la base, éclairs dans la tempête ; en graphismes élevés, ombres qui suivent le Soleil ; nuit simple en graphismes légers | `js/scene.js`, `js/ui.js`, `css/style.css` | Nathan et Claude | Fait (#41) |
+| Tempête vue d'en haut pixelisée dans la vue finale, une fois amarré au Galilée (constaté après un décollage lancé de nuit) | `js/espace3d.js` | | À faire |
+| Décollage 3D de nuit : quand la base est de nuit, la 3D reste de jour (Mars de nuit, terminateur, lumières de la base vues d'en haut) | `js/espace3d.js`, `js/scene.js` | | À faire |
 
 On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des équipes dépend de leur liste, et les anciens codes ne seraient plus lisibles.
 
