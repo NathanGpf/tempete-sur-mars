@@ -133,7 +133,7 @@ Quand la pull request d'une tâche est fusionnée, passez son état à « Fait �
 | Décollage 3D de nuit, 1 : Mars vue d'orbite côté nuit (planète sombre, terminateur, tempête éclairée par ses éclairs) quand la base est de nuit | `js/espace3d.js`, `js/scene.js` | | À faire |
 | Décollage 3D de nuit, 2 : lumières de la base (hublots, balises, projecteurs) vues d'en haut pendant la montée de nuit | `js/espace3d.js` | | À faire |
 | Décollage 3D de nuit, 3 : lever de Soleil vu depuis l'orbite pendant la montée, et raccord avec la nuit du gros plan 2D (voile `#nuit`) | `js/espace3d.js`, `js/scene.js` | | À faire |
-| Lever du Soleil sans « yoyo » : au passage à « Jour », le Soleil monte, redescend puis remonte avant de s'arrêter (rebond de `easePop` dans `stepTod`) ; le remplacer par une montée douce qui ralentit jusqu'à l'arrêt | `js/scene.js` | | À faire |
+| Lever du Soleil sans « yoyo » : au passage à « Jour », le Soleil monte, redescend puis remonte avant de s'arrêter (rebond de `easePop` dans `stepTod`) ; le remplacer par une montée douce qui ralentit jusqu'à l'arrêt | `js/scene.js` | Hauke et Claude | En cours |
 | Espace enseignant : bouton « Voir le décollage » (séquence complète, de jour ou de nuit, sans partie en cours ni enregistrement) | `js/ui.js`, `js/scene.js` | Teora et Claude | Fait (#44) |
 | Décollage en graphismes élevés : rendre plus fluide le passage du gros plan 2D (5 premières secondes) à la 3D ; les deux parties ne sont pas dessinées de la même façon et le changement se voit (constaté par Teora, de jour, en fin de partie comme avec « Voir le décollage » de l'espace enseignant) | `js/scene.js`, `js/espace3d.js` | | À faire (proposé à Nathan) |
 
