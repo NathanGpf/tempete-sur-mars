@@ -1,7 +1,7 @@
 # Proposition : guidage ciblé sur la question ratée
 
-Statut : **proposition de Nathan, à valider par l'équipe avant de commencer**
-(donnez votre avis dans la pull request qui ajoute ce document, ou dans une discussion avec Nathan).
+Statut : **réalisé** (tâches A à F, par Nathan et Claude). Les 30 pannes sont étiquetées et `tests/verifier.js` rend `q`
+obligatoire. Ce document reste la référence du fonctionnement ; la section 2 bis décrit un ajout demandé par Nathan.
 
 Ce document décrit précisément le problème actuel, le comportement voulu, les changements à faire dans le code,
 et la façon de vérifier le résultat. Il est écrit pour qu'un Claude puisse faire le travail sans autre explication.
@@ -78,7 +78,7 @@ Le même enchaînement se produit quelle que soit la question ratée (1, 2, 3 ou
    - Le degré de certitude est demandé avant la toute première réponse de la panne.
    - Les coups de pouce de niveau normal et leur coût en temps restent identiques.
    - Le bonus et la pénalité de certitude, et les messages d'erreur ciblés, ne changent pas.
-   - La reprise exige toujours une autre panne entre les deux : ne la proposez pas immédiatement.
+   - Sans mini-guidage, la reprise exige une autre panne entre les deux (voir 2 ter pour la reprise immédiate).
 
 ### Exemple attendu : panne 1B
 
@@ -92,6 +92,27 @@ Le même enchaînement se produit quelle que soit la question ratée (1, 2, 3 ou
 | Plus tard, après une autre panne | reprise avec d'autres valeurs : questions 1 et 3 affichées comme faites, seule la question 2 est posée |
 
 Aujourd'hui, le même parcours fait faire 6 étapes guidées puis les 3 questions une deuxième fois.
+
+### 2 bis. Ajout : le mini-guidage devient facultatif après le premier
+
+Demandé par Nathan après la proposition : une équipe qui a déjà fait un mini-guidage (dans n'importe quelle panne)
+choisit ensuite, à chaque question ratée :
+
+- « Oui, guider la question k » : le mini-guidage de cette question, comme ci-dessus ;
+- « Non, voir la réponse et continuer » : le pupitre affiche la bonne réponse et l'équipe passe à la question suivante.
+
+La question compte comme ratée dans les deux cas (statut 3, question reposée à la reprise). Le tout premier
+mini-guidage de la partie reste imposé, pour que chaque équipe découvre le mode guidé. L'information est gardée dans
+la sauvegarde locale (`S.gdOnce`), pas dans le code bilan.
+
+### 2 ter. Ajout : reprise immédiate après un mini-guidage
+
+Demandé par Nathan en testant : à la fin d'une panne où au moins une question ratée a été reprise en mode guidé,
+la correction propose tout de suite « Reprendre la question ratée avec d'autres valeurs » (ou « les questions
+ratées »), à côté de « Plus tard, retour au module ». C'est l'enchaînement « guidage, puis reprise au niveau normal
+avec d'autres valeurs » des mécanismes pédagogiques. `S.res[id].gd` vaut 1 dans ce cas, et `canRetry(r)` redevient
+`r.st === 3 && (r.gd || S.seq > r.at)`. Si toutes les questions ratées ont été passées (« Non, voir la réponse »),
+la reprise attend toujours une autre panne : l'équipe n'a pas retravaillé la question, l'espacement s'applique.
 
 ---
 
@@ -210,7 +231,8 @@ Entraînement libre :
 3. Question 2 ratée : la question 1 reste validée, mini-guidage de la question 2 seulement, puis question 3.
 4. Questions 1 et 3 ratées : deux mini-guidages, au bon moment chacun.
 5. Fermer la feuille au milieu d'un mini-guidage, la rouvrir : on reprend à la même étape guidée.
-6. Reprise d'un appareil au statut 3 juste après l'avoir terminé : refusée tant qu'une autre panne n'a pas été traitée.
+6. Reprise d'un appareil au statut 3 juste après l'avoir terminé : proposée tout de suite si une question a été
+   guidée (bouton dans la correction) ; refusée tant qu'une autre panne n'a pas été traitée si toutes ont été passées.
 7. Reprise après une autre panne : nouvelles valeurs, seules les questions guidées sont posées.
    Tout juste : statut 4. Encore une erreur : mini-guidage, puis statut 3.
 8. Panne non étiquetée (sans `q`) : comportement identique à aujourd'hui.
