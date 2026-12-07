@@ -2099,11 +2099,12 @@ const Scene = (() => {
     get gfx() { return gfx; },
     /* ambiance : jour ou nuit, avec un passage animé (coucher lent, lever qui saute) */
     get night() { return night; },
-    setNight(on) {
-      on = !!on; if (on === night) return;
-      night = on; try { localStorage.setItem(AMB_KEY, on ? 'nuit' : 'jour'); } catch (e) { /* stockage indisponible */ }
+    /* o.instant : sans passage animé ; o.keep : sans retenir le choix (aperçu de l'espace enseignant) */
+    setNight(on, o) {
+      on = !!on; o = o || {}; if (on === night) return;
+      night = on; if (!o.keep) try { localStorage.setItem(AMB_KEY, on ? 'nuit' : 'jour'); } catch (e) { /* stockage indisponible */ }
       todA = tod; todB = on ? 1 : 0; todPop = !on; todT0 = performance.now();
-      todDur = reduce ? 0 : (on ? 4200 : 2400) * Math.min(1, Math.abs(todB - todA) + 0.15);
+      todDur = reduce || o.instant ? 0 : (on ? 4200 : 2400) * Math.min(1, Math.abs(todB - todA) + 0.15);
       if (!todDur) tod = todB;
       skyKey = ''; draw(); kick();
     },

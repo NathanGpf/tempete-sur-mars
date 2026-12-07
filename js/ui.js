@@ -862,6 +862,27 @@ function replayLaunch() {
   $('#hud').hidden = true;
   Scene.launch(() => { skip.remove(); showReport(); });
 }
+/* « Voir le décollage » depuis l'espace enseignant : la séquence entière, tous modules rétablis,
+   sans partie en cours ni enregistrement (la partie sauvegardée n'est pas touchée) ;
+   l'ambiance jour ou nuit de l'enseignant est rétablie au retour */
+function previewLaunch(nightOn, before) {
+  if (before == null) before = Scene.night;
+  closeSheet(); clearUI(); $('#hud').hidden = true;
+  Scene.reset(); Scene.setNight(nightOn, { instant: true, keep: true });
+  Scene.set({ p: 0.85, mods: [1, 1, 1, 1, 1, 1] }); Scene.view('hub'); Scene.pause(false);
+  const back = () => { Scene.reset(); Scene.setNight(before, { instant: true, keep: true }); showProf(); };
+  const skip = h('button', { class: 'btn small skip', onclick: () => { Scene.skipLaunch(); skip.remove(); } }, 'Passer la séquence');
+  if (!Scene.reduce) document.body.append(skip);
+  Scene.launch(() => {
+    skip.remove();
+    const c = h('div', { class: 'curtain clear', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'apercu-t' }, '<div class="box"><h2 id="apercu-t">Aperçu du décollage</h2><p>C\'est la fin que voient les équipes qui décollent à temps. Rien n\'a été enregistré.</p></div>');
+    const act = h('div', { class: 'actions' });
+    act.append(h('button', { class: 'btn primary', onclick: () => { c.remove(); back(); } }, 'Retour à l\'espace enseignant'),
+      h('button', { class: 'btn', onclick: () => { c.remove(); previewLaunch(nightOn, before); } }, 'Revoir'));
+    c.querySelector('.box').append(act);
+    document.body.append(c); c.querySelector('button').focus();
+  });
+}
 function curtain(title, text) {
   const c = h('div', { class: 'curtain clear', role: 'dialog', 'aria-modal': 'true' }, '<div class="box"><h2>' + title + '</h2><p>' + text + '</p></div>');
   c.querySelector('.box').append(h('button', { class: 'btn primary', onclick: () => { c.remove(); showReport(); } }, 'Voir le bilan'));
@@ -950,9 +971,13 @@ function showProf() {
     if (j == null) return; e.preventDefault(); bs[j].focus(); pick(bs[j]);
   });
   const top = h('div', { class: 'actions', style: 'margin:0 0 1rem' });
+  /* le décollage complet, de jour ou de nuit, sans avoir à rétablir les modules */
+  const vue = h('div', { class: 'actions', role: 'group', 'aria-labelledby': 'vue-dec', style: 'margin:0 0 1rem;align-items:center' }, '<span id="vue-dec">Voir le décollage :</span>');
+  vue.append(h('button', { class: 'btn', onclick: () => { layer.remove(); previewLaunch(false); } }, 'De jour'),
+    h('button', { class: 'btn', onclick: () => { layer.remove(); previewLaunch(true); } }, 'De nuit'));
   top.append(h('button', { class: 'btn', onclick: () => { layer.remove(); showTitle(); } }, 'Retour à l\'accueil'),
     h('button', { class: 'btn', onclick: () => { layer.remove(); PROF = true; newGame({ cls: 'Prof', team: 'Démonstration', num: 1, players: 1, fmt: 'L', demo: true }); startPlay(); } }, 'Tester le jeu avec les réponses affichées'));
-  doc.append(top, tabs, pane);
+  doc.append(top, vue, tabs, pane);
   statsTab(pane);
   document.body.append(layer);
   trapFocus(layer);
