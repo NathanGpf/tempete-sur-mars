@@ -48,7 +48,7 @@ const Scene = (() => {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, px = fn(x / w, y / h); d[o] = px[0]; d[o + 1] = px[1]; d[o + 2] = px[2]; d[o + 3] = px[3]; }
     g.putImageData(id, 0, 0); return c;
   }
-  let DUST = null, DRIFT = null, GRAIN = null, BILLOW = [];
+  let DUST = null, DRIFT = null, GRAIN = null, BILLOW = [], lq = 0, lqEma = 33;
   function makeTextures() {
     if (DUST) return;
     const oct = [[4, 0.5, 1], [8, 0.27, 2], [16, 0.15, 3], [32, 0.08, 4]].map(([P, a, s]) => [tnoise(100 + s, P), P, a]);
@@ -86,14 +86,21 @@ const Scene = (() => {
   function box(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
   function drawSkyPhoto(g) {
     /* ciel poussiéreux de fin de journée, raccordé à la brume de la photo */
+    /* ciel martien de fin d'après-midi, d'après les photos des rovers : caramel poussiéreux, plus sombre au zénith */
     const sky = g.createLinearGradient(0, 0, 0, TY + 60);
-    sky.addColorStop(0, '#21130e'); sky.addColorStop(0.35, '#55301f'); sky.addColorStop(0.72, '#a2663f'); sky.addColorStop(1, '#d9a173');
+    sky.addColorStop(0, '#5a3a2c'); sky.addColorStop(0.38, '#86593f'); sky.addColorStop(0.74, '#b48262'); sky.addColorStop(1, '#d1a383');
     g.fillStyle = sky; g.fillRect(0, 0, WW, WH);
-    const sx = 1262, sy = 236;
-    let rg = g.createRadialGradient(sx, sy, 0, sx, sy, 220);
-    rg.addColorStop(0, 'rgba(210,228,250,.8)'); rg.addColorStop(0.1, 'rgba(150,190,240,.45)'); rg.addColorStop(0.4, 'rgba(130,165,215,.12)'); rg.addColorStop(1, 'rgba(130,165,215,0)');
-    g.fillStyle = rg; g.beginPath(); g.arc(sx, sy, 220, 0, 7); g.fill();
-    g.fillStyle = '#f6f8ff'; g.beginPath(); g.arc(sx, sy, 7, 0, 7); g.fill();
+    /* soleil : petit disque blanc (vu de Mars, il paraît un tiers plus petit que depuis la Terre),
+       entouré d'un halo bleuté discret, car la poussière diffuse le bleu vers l'avant ; aucun bord net */
+    const sx = 1262, sy = 318;
+    const halo = (r, stops) => { const rg = g.createRadialGradient(sx, sy, 0, sx, sy, r); stops.forEach(([o, c]) => rg.addColorStop(o, c)); g.fillStyle = rg; g.fillRect(sx - r, sy - r, 2 * r, 2 * r); };
+    g.save(); g.globalCompositeOperation = 'screen';
+    halo(620, [[0, 'rgba(120,96,80,.30)'], [0.35, 'rgba(96,72,58,.12)'], [1, 'rgba(96,72,58,0)']]);
+    halo(240, [[0, 'rgba(118,146,178,.30)'], [0.3, 'rgba(100,124,154,.16)'], [0.7, 'rgba(90,108,132,.05)'], [1, 'rgba(90,108,132,0)']]);
+    halo(60, [[0, 'rgba(206,222,240,.65)'], [0.4, 'rgba(170,192,220,.25)'], [1, 'rgba(150,175,205,0)']]);
+    halo(14, [[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(250,252,255,.85)'], [1, 'rgba(230,238,250,0)']]);
+    g.restore();
+    g.fillStyle = 'rgba(255,253,248,1)'; g.beginPath(); g.arc(sx, sy, 3.6, 0, 7); g.fill();
     g.fillStyle = 'rgba(235,220,205,.5)'; g.beginPath(); g.ellipse(330, 120, 5, 3.6, -0.4, 0, 7); g.fill();
     /* voiles de poussière en altitude */
     const r = rng(5);
@@ -289,6 +296,7 @@ const Scene = (() => {
 
   /* ---------- éléments dynamiques ---------- */
   function rocket(g, lift, time) {
+    if (st.launch && st.launch.time > A_START + A_FADE) return;   /* la suite est dessinée dans la scène spatiale */
     const y0 = -lift;
     if (terrain && lift < 160) {   /* ombre portée de la navette, qui s'efface au décollage (même projection que les bâtiments) */
       const L = 0.42, s = (1430 - SUN_X) / (GY - HOR_Y) * L, P = (x, y) => [x + s * (GY - y), GY + L * (GY - y)];
@@ -298,10 +306,13 @@ const Scene = (() => {
     }
     g.save(); g.translate(0, y0);
     if (st.launch) {
-      const fl = 26 + 10 * Math.sin(time * 40) + 6 * Math.sin(time * 23);
-      const fg = g.createLinearGradient(0, 548, 0, 548 + fl * 2);
-      fg.addColorStop(0, 'rgba(255,250,230,1)'); fg.addColorStop(0.3, 'rgba(255,190,90,.95)'); fg.addColorStop(1, 'rgba(255,120,40,0)');
-      g.fillStyle = fg; g.beginPath(); g.moveTo(1421, 548); g.quadraticCurveTo(1430, 548 + fl * 2.4, 1439, 548); g.fill();
+      const ig = Math.min(1, st.launch.time / T_LIFT), fl = (18 + 26 * ig) * (1 + 0.12 * Math.sin(time * 40) + 0.08 * Math.sin(time * 23));
+      const gl = g.createRadialGradient(1430, 560, 0, 1430, 560, 150 * ig + 20);
+      gl.addColorStop(0, 'rgba(255,200,130,' + (0.55 * ig).toFixed(3) + ')'); gl.addColorStop(1, 'rgba(255,160,90,0)');
+      g.fillStyle = gl; g.beginPath(); g.arc(1430, 560, 150 * ig + 20, 0, 7); g.fill();
+      const fg = g.createLinearGradient(0, 548, 0, 548 + fl * 2.4);
+      fg.addColorStop(0, 'rgba(255,252,236,1)'); fg.addColorStop(0.25, 'rgba(255,210,130,.95)'); fg.addColorStop(1, 'rgba(255,120,40,0)');
+      g.fillStyle = fg; g.beginPath(); g.moveTo(1421, 548); g.quadraticCurveTo(1430, 548 + fl * 2.6, 1439, 548); g.fill();
     }
     const hull = terrain ? '#b9a797' : '#e9e4de';
     g.fillStyle = hull; g.beginPath(); g.roundRect(1418, 372, 24, 176, 3); g.fill();
@@ -322,6 +333,311 @@ const Scene = (() => {
     g.fillStyle = '#2b2522'; g.fillRect(1423, 546, 14, 5);
     g.restore();
   }
+  /* ---------- décollage : pas de tir, traversée de l'atmosphère, orbite et amarrage au Galilée ----------
+     Temps (s) : allumage 0, décollage T_LIFT, montée à partir de A_START, orbite à partir de O_START, fin END. */
+  const T_LIFT = 1.6, A_START = 5.0, A_FADE = 0.5, O_START = 19.0, END = 31.5, DOCK_K = 0.8, DOCK_T = O_START + DOCK_K * (END - 1 - O_START);
+  const sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+  const rgb = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (a == null ? 1 : a) + ')';
+  let GA = 1;   /* opacité de base de la scène spatiale (fondus enchaînés) */
+  const alpha = (a) => { ctx.globalAlpha = GA * a; };
+  const STARS = (() => { const r = rng(909), a = []; for (let i = 0; i < 320; i++) a.push([r(), r(), 0.4 + r() * 1.3, 0.25 + 0.75 * r() * r()]); return a; })();
+  function stars(a, drift) {
+    if (a <= 0) return;
+    for (const [x, y, s, b] of STARS) {
+      alpha(a * b); ctx.fillStyle = b > 0.8 ? '#fff4e8' : '#dfe6ff';
+      ctx.fillRect(((x * W + drift) % W + W) % W, y * H, s, s);
+    }
+    alpha(1);
+  }
+  function unit() { return Math.min(H / 768, W / 1100); }
+  /* Mars vue d'en haut : sphère éclairée depuis la gauche, limbe brumeux, tempête de poussière visible */
+  /* ---------- Mars vue d'orbite pour la version 2D (sans WebGL, ou ordinateur trop lent pour la 3D) ----------
+     Même vue que la 3D : depuis 400 km d'altitude au-dessus de la base, vers le nord, avec les mêmes photos
+     (carte de Mars, Valles Marineris), le même Soleil et la tempête. Calculée une fois, par petits morceaux,
+     quand le navigateur est libre ; dessinée ensuite comme une simple image. */
+  let MV = null, mvJob = null, mvHor = 96, mvRad = 1800;
+  const MV_W = 1600, MV_H = 640, MV_HOR = 96, MV_F = 812;   /* horizon voulu à la ligne 96 ; focale en pixels */
+  function startMarsView() {
+    if (MV || mvJob || typeof Space3D === 'undefined' || !Space3D.images) return;
+    const im = Space3D.images(), G = Space3D.geo;
+    if (!im || !im.map || !im.reg || !im.map.complete || !im.reg.complete || !im.map.naturalWidth || !im.reg.naturalWidth) { setTimeout(startMarsView, 1500); return; }
+    const grab = (img) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return { w: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data }; };
+    let mapD, regD;
+    try { mapD = grab(im.map); regD = grab(im.reg); } catch (e) { return; }
+    const cvs = document.createElement('canvas'); cvs.width = MV_W; cvs.height = MV_H;
+    const g = cvs.getContext('2d'), out = g.createImageData(MV_W, MV_H), o = out.data;
+    const R = G.R, h0 = 400, B = G.BODY, REG = G.REG, L = G.SUN_DIR, SC = G.STORM_C;
+    /* caméra : plongée vers le nord, l'horizon (≈ 26° sous l'horizontale) près du haut de l'image */
+    const dip = Math.acos(R / (R + h0)), pitch = dip + Math.atan((MV_H / 2 - MV_HOR) / MV_F);
+    const fw = [0, -Math.sin(pitch), -Math.cos(pitch)], up = [0, Math.cos(pitch), -Math.sin(pitch)], rt = [1, 0, 0];
+    const ty = MV_H / 2 / MV_F, tx = MV_W / 2 / MV_F, C = [0, -(R + h0), 0], RC2 = (R + h0) * (R + h0);
+    const samp = (T, u, v, out3) => {
+      const x = u * T.w - 0.5, y = v * T.h - 0.5, xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+      const cl = (a, m) => (a < 0 ? 0 : a >= m ? m - 1 : a), x0 = ((xi % T.w) + T.w) % T.w, x1 = (x0 + 1) % T.w, y0 = cl(yi, T.h), y1 = cl(yi + 1, T.h);
+      for (let k = 0; k < 3; k++) {
+        const a = T.d[(y0 * T.w + x0) * 4 + k], b = T.d[(y0 * T.w + x1) * 4 + k], c = T.d[(y1 * T.w + x0) * 4 + k], d = T.d[(y1 * T.w + x1) * 4 + k];
+        out3[k] = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+      }
+    };
+    const hsh = (x, y) => { let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      const a = hsh(xi, yi), b = hsh(xi + 1, yi), c = hsh(xi, yi + 1), d = hsh(xi + 1, yi + 1); return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy; };
+    const A = [0, 0, 0], Bc = [0, 0, 0];
+    let row = 0;
+    const tick = (dl) => {
+      const end = Math.min(MV_H, row + 16);
+      for (; row < end; row++) for (let i = 0; i < MV_W; i++) {
+        const qx = (i + 0.5) / MV_W * 2 - 1, qy = 1 - (row + 0.5) / MV_H * 2;
+        let dx = fw[0] + qx * tx * rt[0] + qy * ty * up[0], dy = fw[1] + qx * tx * rt[1] + qy * ty * up[1], dz = fw[2] + qx * tx * rt[2] + qy * ty * up[2];
+        const dl2 = Math.hypot(dx, dy, dz); dx /= dl2; dy /= dl2; dz /= dl2;
+        /* intersection avec la sphère de Mars (centre C, la caméra à l'origine) */
+        const b = dx * C[0] + dy * C[1] + dz * C[2], c = (C[0] * C[0] + C[1] * C[1] + C[2] * C[2]) - R * R, disc = b * b - c, p = (row * MV_W + i) * 4;
+        if (disc <= 0 || b <= 0) {
+          /* le rayon frôle la planète : fine couche de brume éclairée au-dessus du limbe */
+          const alt = b > 0 ? Math.sqrt(Math.max(0, RC2 - b * b)) - R : 1e9, gw = Math.exp(-alt / 14) * 0.85 + Math.exp(-alt / 45) * 0.25;
+          o[p] = 236; o[p + 1] = 178; o[p + 2] = 140; o[p + 3] = Math.min(255, 255 * gw); continue;
+        }
+        const t = c / (b + Math.sqrt(disc));
+        const nx = (dx * t - C[0]) / R, ny = (dy * t - C[1]) / R, nz = (dz * t - C[2]) / R;
+        /* repère de Mars : latitude, longitude (mêmes conventions que la 3D) */
+        const gx = B[0] * nx + B[3] * ny + B[6] * nz, gy = B[1] * nx + B[4] * ny + B[7] * nz, gz = B[2] * nx + B[5] * ny + B[8] * nz;
+        const lat = Math.asin(Math.max(-1, Math.min(1, gz))), lon = Math.atan2(gy, gx), dlon = lon * 180 / Math.PI, dlat = lat * 180 / Math.PI;
+        samp(mapD, lon / (2 * Math.PI) + 0.5, 0.5 - lat / Math.PI, A);
+        const ur = (dlon - REG[0]) / (REG[1] - REG[0]), vr = (REG[2] - dlat) / (REG[2] - REG[3]);
+        if (ur > 0 && ur < 1 && vr > 0 && vr < 1) {
+          samp(regD, ur, vr, Bc);
+          const w = Math.min(1, ur / 0.04, (1 - ur) / 0.04, vr / 0.06, (1 - vr) / 0.06);
+          for (let k = 0; k < 3; k++) A[k] += (Bc[k] - A[k]) * w;
+        }
+        /* la tempête : grande nappe de poussière claire, bord déchiqueté, ombre des rouleaux */
+        const sx = nx * R - SC[0], sz = nz * R - SC[1], sd = Math.hypot(sx, sz), an = Math.atan2(sz, sx);
+        const edge = 470 + 70 * (vn(an * 3 + 10, 1) - 0.5) + 34 * (vn(an * 14, 7) - 0.5) + 12 * (vn(an * 60, 3) - 0.5), cov = Math.max(0, Math.min(1, (edge - sd) / 22));
+        if (cov > 0) {
+          const px = nx * R, pz = nz * R;
+          const roll = vn(px / 30, pz / 30) * 0.45 + vn(px / 11, pz / 11) * 0.33 + vn(px / 3.5, pz / 3.5) * 0.22, rim = Math.exp(-Math.pow((edge - sd - 20) / 26, 2));
+          const sh = 0.66 + 0.5 * roll + 0.3 * rim;
+          const dust = [205 * sh, 160 * sh, 116 * sh];
+          for (let k = 0; k < 3; k++) A[k] += (Math.min(255, dust[k]) - A[k]) * cov * 0.95;
+        }
+        /* éclairage (Soleil à l'est-sud-est), brume vers l'horizon */
+        const nd = nx * L[0] + ny * L[1] + nz * L[2], lit = Math.max(0.18, Math.min(1.15, 0.35 + 0.9 * nd));
+        const hz = Math.min(1, Math.pow(t / Math.sqrt(h0 * (2 * R + h0)), 3)) * 0.8;
+        o[p] = Math.min(255, A[0] * lit * (1 - hz) + 214 * hz); o[p + 1] = Math.min(255, A[1] * lit * (1 - hz) + 160 * hz); o[p + 2] = Math.min(255, A[2] * lit * (1 - hz) + 118 * hz);
+        o[p + 3] = 255;
+      }
+      if (row < MV_H && (!dl || dl.timeRemaining() > 2)) return tick(dl);
+      if (row < MV_H) { mvJob = schedule(tick); return; }
+      g.putImageData(out, 0, 0);
+      /* où tombe l'horizon (au centre et au bord) : rayon de courbure de l'image, pour l'accorder à la 2D */
+      const hor = (col) => { for (let r = 0; r < MV_H; r++) if (o[(r * MV_W + col) * 4 + 3] === 255) return r; return MV_H; };
+      const h0r = hor(MV_W >> 1), h1r = hor(0), half = MV_W / 2, sg = Math.max(1, h1r - h0r);
+      mvHor = h0r; mvRad = (half * half) / (2 * sg) + sg / 2;
+      MV = cvs; mvJob = null; mapD = regD = null;
+      if (reduce) draw();
+    };
+    const schedule = (f) => (window.requestIdleCallback ? window.requestIdleCallback(f, { timeout: 1500 }) : setTimeout(() => f(null), 60));
+    mvJob = schedule(tick);
+  }
+  /* Mars vue d'orbite (2D) : la photo calculée ci-dessus, posée pour que son horizon suive le cercle de la planète.
+     En montée (cercle plus grand, horizon plus plat), l'image est étirée en largeur et tassée en hauteur. */
+  function marsPhoto(cx, cy, R, a) {
+    if (!MV) return false;
+    const sx = Math.max(W * 1.08 / MV_W, Math.min(R / mvRad, 1.7)), sy = Math.min(sx, sx * sx * mvRad / R);
+    const dw = MV_W * sx, dh = MV_H * sy, x0 = cx - dw / 2, y0 = cy - R - mvHor * sy;
+    ctx.save(); alpha(a);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(MV, x0, y0, dw, dh);
+    if (y0 + dh < H) {   /* écran très haut : le bas de l'image est prolongé par la même couleur */
+      const bg = ctx.createLinearGradient(0, y0 + dh - 2, 0, H); bg.addColorStop(0, '#5e3b27'); bg.addColorStop(1, '#3d271b');
+      ctx.fillStyle = bg; ctx.fillRect(0, y0 + dh - 1, W, H - y0 - dh + 1);
+    }
+    ctx.restore();
+    return true;
+  }
+  function globe(cx, cy, R, a, tm) {
+    if (a <= 0) return;
+    if (marsPhoto(cx, cy, R, a)) return;
+    ctx.save(); alpha(a);
+    const ag = ctx.createRadialGradient(cx, cy, R * 0.985, cx, cy, R * 1.045);
+    ag.addColorStop(0, 'rgba(238,170,128,.6)'); ag.addColorStop(0.35, 'rgba(214,138,110,.25)'); ag.addColorStop(1, 'rgba(190,120,110,0)');
+    ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(cx, cy, R * 1.045, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.clip();
+    const top = cy - R, vis = Math.min(R * 2, H * 1.4);
+    const base = ctx.createLinearGradient(0, top, 0, top + vis);
+    base.addColorStop(0, '#c98656'); base.addColorStop(0.35, '#a85f38'); base.addColorStop(1, '#6e3320');
+    ctx.fillStyle = base; ctx.fillRect(cx - R, top, 2 * R, vis);
+    if (DUST) {
+      const pat = ctx.createPattern(DUST, 'repeat');
+      if (pat && pat.setTransform && typeof DOMMatrix !== 'undefined') pat.setTransform(new DOMMatrix().translate(tm * 3, top).scale(Math.max(1.5, R / 260), Math.max(0.6, R / 900)));
+      ctx.globalCompositeOperation = 'multiply'; alpha(a * 0.5); ctx.fillStyle = pat; ctx.fillRect(cx - R, top, 2 * R, vis);
+      ctx.globalCompositeOperation = 'source-over'; alpha(a);
+    }
+    const r = rng(41);
+    for (let i = 0; i < 9; i++) {   /* grandes régions sombres */
+      const x = cx - R * 0.6 + r() * R * 1.2, y = top + vis * (0.08 + 0.5 * r()), w = R * (0.05 + 0.12 * r());
+      ctx.fillStyle = 'rgba(70,32,22,' + (0.12 + 0.15 * r()).toFixed(3) + ')';
+      ctx.beginPath(); ctx.ellipse(x, y, w, w * 0.22, 0, 0, 7); ctx.fill();
+    }
+    /* la tempête qui a frappé la base : grande tache claire et floue */
+    const sx = cx - R * 0.18, sy = top + vis * 0.16, sr = Math.min(R * 0.22, W * 0.25);
+    const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+    sg.addColorStop(0, 'rgba(214,166,122,.55)'); sg.addColorStop(0.6, 'rgba(200,150,108,.25)'); sg.addColorStop(1, 'rgba(200,150,108,0)');
+    ctx.fillStyle = sg; ctx.save(); ctx.translate(sx, sy); ctx.scale(1.7, 0.45); ctx.translate(-sx, -sy); ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fill(); ctx.restore();
+    /* côté nuit, à droite */
+    const nt = ctx.createLinearGradient(cx - R * 0.1, 0, cx + R * 0.75, 0);
+    nt.addColorStop(0, 'rgba(6,3,3,0)'); nt.addColorStop(1, 'rgba(6,3,3,.78)');
+    ctx.fillStyle = nt; ctx.fillRect(cx - R, top, 2 * R, vis);
+    ctx.restore();
+    ctx.save(); alpha(a * 0.5); ctx.strokeStyle = 'rgba(255,206,176,.9)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke(); ctx.restore();
+  }
+  /* la navette Du Châtelet, nez en haut ; centre du corps en (0,0), pointe du nez en (0,-140), tuyère en (0,91) */
+  function ship(x, y, sc, ang, o) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc, sc);
+    if (o.flame > 0) {
+      const fl = (70 + 120 * o.plume) * o.flame * (1 + 0.07 * Math.sin(o.time * 43) + 0.05 * Math.sin(o.time * 27)), wd = 9 + 42 * o.plume;
+      const gl = ctx.createRadialGradient(0, 96, 0, 0, 96, 70 + 50 * o.plume);
+      gl.addColorStop(0, 'rgba(255,196,128,' + (0.5 * o.flame).toFixed(3) + ')'); gl.addColorStop(1, 'rgba(255,150,80,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 96, 70 + 50 * o.plume, 0, 7); ctx.fill();
+      const fg = ctx.createLinearGradient(0, 91, 0, 91 + fl);
+      fg.addColorStop(0, 'rgba(255,252,236,1)'); fg.addColorStop(0.22, 'rgba(255,214,140,.95)'); fg.addColorStop(0.6, 'rgba(255,140,64,' + (0.6 - 0.3 * o.plume).toFixed(3) + ')'); fg.addColorStop(1, 'rgba(255,100,40,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(-7, 91); ctx.quadraticCurveTo(-wd, 91 + fl * 0.45, 0, 91 + fl); ctx.quadraticCurveTo(wd, 91 + fl * 0.45, 7, 91); ctx.fill();
+    }
+    if (o.rcs) for (const [px, py, dx] of [[-12, -70, -1], [12, -70, 1]]) {   /* petits jets de correction d'attitude */
+      const q = o.rcs * (0.6 + 0.4 * Math.sin(o.time * 31 + px)); const rg = ctx.createRadialGradient(px + dx * 8, py, 0, px + dx * 8, py, 16);
+      rg.addColorStop(0, 'rgba(240,244,255,' + (0.8 * q).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(240,244,255,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px + dx * 8, py, 16, 0, 7); ctx.fill();
+    }
+    const body = ctx.createLinearGradient(-12, 0, 12, 0);
+    body.addColorStop(0, '#f1ebe4'); body.addColorStop(0.55, '#d7cdc2'); body.addColorStop(1, '#8f867e');
+    ctx.fillStyle = '#5d544e';
+    ctx.beginPath(); ctx.moveTo(-12, 60); ctx.lineTo(-26, 88); ctx.lineTo(-12, 88); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(12, 60); ctx.lineTo(26, 88); ctx.lineTo(12, 88); ctx.fill();
+    ctx.fillStyle = body; ctx.beginPath(); ctx.roundRect(-12, -88, 24, 176, 3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-12, -86); ctx.quadraticCurveTo(0, -150, 12, -86); ctx.fill();
+    ctx.fillStyle = '#b0552f'; ctx.fillRect(-12, -40, 24, 5);
+    ctx.fillStyle = '#2b2522'; ctx.fillRect(-7, 86, 14, 6);
+    if (o.heat > 0.01) {
+      const hq = o.heat;
+      ctx.fillStyle = 'rgba(255,118,46,' + (0.75 * hq).toFixed(3) + ')'; ctx.beginPath(); ctx.moveTo(-12, -86); ctx.quadraticCurveTo(0, -150, 12, -86); ctx.fill();
+      const ng = ctx.createRadialGradient(0, -132, 0, 0, -132, 26 + 40 * hq);
+      ng.addColorStop(0, 'rgba(255,248,226,' + (0.9 * hq).toFixed(3) + ')'); ng.addColorStop(0.4, 'rgba(255,160,80,' + (0.55 * hq).toFixed(3) + ')'); ng.addColorStop(1, 'rgba(255,110,50,0)');
+      ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(0, -132, 26 + 40 * hq, 0, 7); ctx.fill();
+      ctx.lineCap = 'round';
+      for (const [w, a] of [[9, 0.18], [4, 0.45]]) {   /* onde de choc devant le nez */
+        ctx.strokeStyle = 'rgba(255,176,100,' + (a * hq).toFixed(3) + ')'; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(-40, -92); ctx.quadraticCurveTo(0, -186, 40, -92); ctx.stroke();
+      }
+      for (let i = 0; i < 6; i++) {   /* traînées de plasma le long du corps */
+        const sx = (i % 2 ? 1 : -1) * (16 + 6 * (i >> 1)), fl = 0.6 + 0.4 * Math.sin(o.time * 19 + i * 2);
+        ctx.strokeStyle = 'rgba(255,190,120,' + (0.32 * hq * fl).toFixed(3) + ')'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(sx * 0.7, -110); ctx.lineTo(sx * 1.4, 40 + 50 * fl); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  /* le Galilée : treillis, panneaux solaires, radiateurs, modules ; port d'amarrage sous le nœud central (0,32) */
+  function station(cx, cy, sc, tm, docked, flashK) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
+    for (const side of [-1, 1]) for (const k of [0, 1]) {   /* panneaux solaires */
+      const x0 = side * (160 + k * 72) - 26;
+      for (const [y0, hh] of [[-176, 130], [-34, 130]]) {
+        ctx.fillStyle = '#1b2740'; ctx.fillRect(x0, y0, 52, hh);
+        ctx.strokeStyle = 'rgba(116,146,196,.38)'; ctx.lineWidth = 0.8;
+        for (let gx = x0 + 13; gx < x0 + 52; gx += 13) { ctx.beginPath(); ctx.moveTo(gx, y0); ctx.lineTo(gx, y0 + hh); ctx.stroke(); }
+        for (let gy = y0 + 10; gy < y0 + hh; gy += 10) { ctx.beginPath(); ctx.moveTo(x0, gy); ctx.lineTo(x0 + 52, gy); ctx.stroke(); }
+        const gl = ctx.createLinearGradient(x0, y0, x0 + 52, y0 + hh); gl.addColorStop(0, 'rgba(255,230,200,.16)'); gl.addColorStop(0.5, 'rgba(255,230,200,0)'); gl.addColorStop(1, 'rgba(255,230,200,.06)');
+        ctx.fillStyle = gl; ctx.fillRect(x0, y0, 52, hh);
+        ctx.strokeStyle = 'rgba(196,166,104,.75)'; ctx.lineWidth = 1.2; ctx.strokeRect(x0, y0, 52, hh);
+      }
+    }
+    for (const side of [-1, 1]) { ctx.fillStyle = '#d3d7da'; ctx.fillRect(side * 96 - 11, -116, 22, 70); ctx.strokeStyle = 'rgba(120,128,134,.6)'; ctx.lineWidth = 0.6; for (let y = -108; y < -46; y += 8) { ctx.beginPath(); ctx.moveTo(side * 96 - 11, y); ctx.lineTo(side * 96 + 11, y); ctx.stroke(); } }
+    const tr = ctx.createLinearGradient(0, -47, 0, -33); tr.addColorStop(0, '#c9cdd0'); tr.addColorStop(1, '#6f7579');
+    ctx.fillStyle = tr; ctx.fillRect(-300, -47, 600, 14);
+    ctx.strokeStyle = 'rgba(60,64,68,.8)'; ctx.lineWidth = 0.9; ctx.beginPath();
+    for (let x = -300; x < 300; x += 12) { ctx.moveTo(x, -47); ctx.lineTo(x + 6, -33); ctx.lineTo(x + 12, -47); } ctx.stroke();
+    ctx.fillStyle = '#8d9296'; ctx.fillRect(-44, -33, 6, 22); ctx.fillRect(38, -33, 6, 22);
+    const mod = (x, w, h) => { const mg = ctx.createLinearGradient(0, -h / 2, 0, h / 2); mg.addColorStop(0, '#f4f3ef'); mg.addColorStop(0.5, '#c4c6c6'); mg.addColorStop(1, '#7d8183'); ctx.fillStyle = mg; ctx.beginPath(); ctx.roundRect(x, -h / 2, w, h, h / 3); ctx.fill(); ctx.strokeStyle = 'rgba(90,94,98,.5)'; ctx.lineWidth = 0.7; for (let k = x + 12; k < x + w - 4; k += 12) { ctx.beginPath(); ctx.moveTo(k, -h / 2 + 2); ctx.lineTo(k, h / 2 - 2); ctx.stroke(); } };
+    mod(-132, 74, 28); mod(-58, 40, 24); mod(18, 46, 26); mod(64, 74, 28);
+    const nd = ctx.createRadialGradient(-6, -6, 2, 0, 0, 22); nd.addColorStop(0, '#f6f5f1'); nd.addColorStop(1, '#7b7f82');
+    ctx.fillStyle = nd; ctx.beginPath(); ctx.arc(0, 0, 20, 0, 7); ctx.fill();
+    ctx.fillStyle = '#9da2a6'; ctx.fillRect(-9, 16, 18, 14); ctx.fillStyle = '#3c4044'; ctx.fillRect(-11, 28, 22, 4);
+    const blink = (per, on) => (tm % per) < on;
+    const lamp = (x, y, c, r) => { const rg = ctx.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, rgb(c, 0.95)); rg.addColorStop(1, rgb(c, 0)); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+    if (blink(1.6, 0.5)) lamp(-300, -40, [255, 80, 70], 10);
+    if (!blink(1.6, 0.8) || blink(1.6, 0.3)) lamp(300, -40, [90, 240, 140], 10);
+    if (blink(2.2, 0.12)) lamp(0, -56, [255, 255, 255], 14);
+    if (docked) lamp(14, 30, [116, 219, 182], 8); else if (blink(1, 0.5)) lamp(14, 30, [255, 250, 230], 7);
+    if (flashK > 0 && flashK < 1) { ctx.strokeStyle = 'rgba(200,255,230,' + (0.9 * (1 - flashK)).toFixed(3) + ')'; ctx.lineWidth = 3 * (1 - flashK) + 0.5; ctx.beginPath(); ctx.arc(0, 32, 8 + 60 * flashK, 0, 7); ctx.stroke(); }
+    ctx.restore();
+  }
+  function vignette(a) {
+    const vg = ctx.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.35, W / 2, H * 0.5, Math.max(W, H) * 0.8);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,' + a + ')'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  }
+  /* acte 2 : la navette traverse l'atmosphère ; le ciel noircit, Mars s'arrondit sous elle, le nez chauffe */
+  function drawAscent(tm) {
+    const u = unit(), h = Math.min(1, Math.max(0, (tm - A_START) / (O_START + 0.7 - A_START)));
+    const top = mix([90, 58, 44], [2, 3, 8], sm(h * 1.4)), bot = mix([206, 156, 120], [22, 12, 10], sm(h * 1.15));
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, rgb(top)); bg.addColorStop(1, rgb(bot));
+    alpha(1); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    stars(sm((h - 0.35) / 0.45), 0);
+    const R = W * (9 - 7.4 * sm(h)), limb = H * (1.12 - 0.36 * sm((h - 0.1) / 0.9));
+    globe(W * 0.5, limb + R, R, sm((h - 0.04) / 0.3), tm);
+    if (h < 0.5) for (let i = 0; i < 5; i++) {   /* voiles de poussière qui défilent vers le bas */
+      const y = ((tm * H * 0.9 + i * H * 0.3) % (H * 1.5)) - H * 0.25, hb = 70 * u;
+      const lg = ctx.createLinearGradient(0, y - hb, 0, y + hb); lg.addColorStop(0, 'rgba(214,160,120,0)'); lg.addColorStop(0.5, 'rgba(214,160,120,' + (0.2 * (1 - h / 0.5)).toFixed(3) + ')'); lg.addColorStop(1, 'rgba(214,160,120,0)');
+      ctx.fillStyle = lg; ctx.fillRect(0, y - hb, W, 2 * hb);
+    }
+    const heat = Math.exp(-Math.pow((h - 0.42) / 0.16, 2)), shake = reduce ? 0 : heat * 2.5 * u;
+    const s0 = scaleNow(), lift = st.launch ? st.launch.lift : 0, b = sm(h / 0.3);
+    const x0 = (1430 - cam.x) * s0 + W / 2, y0 = (460 - lift - cam.y) * s0 + H / 2;
+    const x1 = W * (0.5 + 0.06 * sm(h)), y1 = H * (0.47 - 0.08 * h), sc1 = u * (1.0 - 0.58 * sm(h));
+    ship(x0 + (x1 - x0) * b + (Math.random() - 0.5) * shake, y0 + (y1 - y0) * b + (Math.random() - 0.5) * shake,
+      s0 + (sc1 - s0) * b, 0.32 * sm((h - 0.2) / 0.6), { flame: 1, plume: sm(h * 1.2), heat, time: tm });
+    vignette(0.5);
+  }
+  /* acte 3 : en orbite, la navette remonte vers le Galilée et s'amarre sous son nœud central */
+  function orbitK(tm) { return Math.min(1, Math.max(0, (tm - O_START) / (END - 1 - O_START))); }
+  function drawOrbit(tm) {
+    const u = unit(), k = orbitK(tm);
+    alpha(1); ctx.fillStyle = '#020308'; ctx.fillRect(0, 0, W, H);
+    stars(1, -tm * 2);
+    const zs = 1.45 - 0.45 * sm(k / 0.9), zx = W * 0.56, zy = H * 0.44;
+    ctx.save(); ctx.translate(zx, zy); ctx.scale(zs, zs); ctx.translate(-zx, -zy);
+    const R = 1.25 * Math.max(W, H * 1.5); globe(W * 0.5, H * 0.5 + R, R, 1, tm);
+    const sc = u * 0.6, scx = W * 0.56, scy = H * 0.36 + 4 * u * Math.sin(tm * 0.25), shipSc = sc * 0.85;
+    const dockY = scy + 32 * sc + 140 * shipSc, standY = dockY + 70 * u;
+    let x, y, ang, o = { flame: 0, plume: 1, heat: 0, time: tm, rcs: 0 };
+    if (k < 0.58) {
+      const q = 1 - Math.pow(1 - k / 0.58, 3);
+      x = scx - 150 * u * (1 - q); y = H * 1.2 + (standY - H * 1.2) * q; ang = -0.22 * (1 - q);
+      o.flame = Math.max(0, 1 - k / 0.18);
+      o.rcs = k > 0.4 ? 0.8 : 0;
+    } else if (k < DOCK_K) {
+      const q = sm((k - 0.58) / (DOCK_K - 0.58)); x = scx; y = standY + (dockY - standY) * q; ang = 0; o.rcs = 0.6 * (1 - q);
+    } else { x = scx; y = dockY; ang = 0; }
+    ship(x, y, shipSc, ang, o);
+    station(scx, scy, sc, tm, k >= DOCK_K, (k - DOCK_K) / 0.07);
+    ctx.restore();
+    vignette(0.55);
+  }
+  function drawSpace(tm, aA) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    /* version 3D (js/espace3d.js) si WebGL est disponible ; sinon, la version 2D ci-dessous */
+    if (typeof Space3D !== 'undefined' && Space3D.available()) {
+      const c3 = Space3D.render(tm, W, H, { T: T_LIFT, A: A_START, O: O_START, D: DOCK_T, low, reduce, dpr });
+      if (c3) {
+        ctx.save(); ctx.globalAlpha = aA; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(c3, 0, 0, W, H); ctx.restore();
+        Space3D.overlay(ctx, W, H, aA); return;
+      }
+    }
+    const aO = sm((tm - O_START) / 1.0);
+    ctx.save();
+    if (aO < 1) { GA = aA; drawAscent(tm); }
+    if (aO > 0) { GA = aA * aO; drawOrbit(tm); }
+    GA = 1; ctx.restore(); ctx.globalAlpha = 1;
+  }
+
   function stormFront() { return -140 + 1660 * st.p; }
   function drawStorm(g, time) {
     const fx = stormFront();
@@ -420,7 +736,7 @@ const Scene = (() => {
   }
   const puffs = Array.from({ length: 7 }, (_, i) => { const r = rng(300 + i); return { o: r(), y: 0.35 + 0.6 * r(), r: 140 + 160 * r(), v: 70 + 90 * r() }; });
   function drawPuffs(time) {
-    if (low) return;
+    if (low || lq) return;
     const a = 0.04 + 0.12 * st.p, span = W + 800;
     for (const q of puffs) {
       const x = ((q.o * span + time * q.v * (1 + st.p)) % span) - 400, y = H * q.y + 20 * Math.sin(time * 0.4 + q.o * 9), r = q.r * Math.max(1, H / 768);
@@ -430,14 +746,14 @@ const Scene = (() => {
     }
   }
   function drawGrain() {
-    if (low || !GRAIN) return;
+    if (low || lq || !GRAIN) return;
     const pat = ctx.createPattern(GRAIN, 'repeat');
     if (pat && pat.setTransform && typeof DOMMatrix !== 'undefined') pat.setTransform(new DOMMatrix().translate(Math.random() * 128, Math.random() * 128));
     ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
   }
   /* mode allégé : si l'ordinateur peine (images trop longues à dessiner), on retire les effets coûteux */
   let low = false, drawCost = 0, drawN = 0;
-  function measure(ms) { if (low || reduce) return; drawN++; drawCost = drawCost * 0.95 + ms * 0.05; if (drawN > 90 && drawCost > 24) low = true; }
+  function measure(ms) { if (low || reduce || (st.launch && st.launch.time >= A_START)) return; drawN++; drawCost = drawCost * 0.95 + ms * 0.05; if (drawN > 90 && drawCost > 24) low = true; }
 
   function drawBeacons(g, time) {
     st.mods.forEach((ok, i) => {
@@ -997,8 +1313,9 @@ const Scene = (() => {
       const panel = W > 900 ? Math.min(30 * 16 + 16, W * 0.5) : 0;
       cam.tx = m.x + panel / 2 / ss; cam.ty = GY - 0.22 * H / ss;
     } else if (st.mode === 'launch') {
-      cam.tz = 1.6; const ss = b * cam.tz, lift = st.launch ? st.launch.lift : 0;
-      cam.tx = 1400; cam.ty = lift > 0 ? 450 - lift : GY - 0.25 * H / ss;
+      const L = st.launch, tm = L ? L.time : 0, lift = L ? L.lift : 0;
+      cam.tz = tm < T_LIFT ? 2.7 : 2.7 - 1.55 * Math.min(1, (tm - T_LIFT) / (A_START - T_LIFT));
+      cam.tx = 1430; cam.ty = 455 - lift;
     } else if (st.mode === 'title') {
       cam.tz = 1.3; cam.tx = 1050; cam.ty = GY - 0.3 * H / (b * cam.tz);
     } else { cam.tz = 1; cam.tx = 800; cam.ty = GY - 0.1 * H / b; }
@@ -1008,10 +1325,15 @@ const Scene = (() => {
     raf = 0;
     if (!running) return;
     const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
-    if (now - last < 31) { raf = requestAnimationFrame(frame); return; }
+    /* 30 images/s suffisent pour la base ; le décollage tourne à la cadence de l'écran */
+    const live = st.launch && !st.launch.done && st.launch.time >= A_START - 0.2;   /* la 3D à la cadence de l'écran ; le gros plan 2D reste à 30 images/s */
+    if (now - last < (live ? 4 : 31)) { raf = requestAnimationFrame(frame); return; }
+    /* gros plan 2D du décollage : si les images arrivent trop lentement (écran très fin, carte graphique modeste),
+       la fumée est allégée tout de suite (lq = 1) */
+    if (st.launch && !live && last) { const ft = now - last; lqEma = lqEma * 0.7 + Math.min(ft, 400) * 0.3; if (lqEma > 55) lq = 1; }
     last = now; t += dt;
     update(dt); draw();
-    if (!reduce || st.launch) raf = requestAnimationFrame(frame);
+    if (!reduce || (st.launch && !st.launch.done)) raf = requestAnimationFrame(frame);
   }
   function update(dt) {
     target();
@@ -1023,24 +1345,50 @@ const Scene = (() => {
     if (nextBolt <= 0 && st.p > 0.08) { bolt = makeBolt(); flash = 1; nextBolt = 3 + Math.random() * 6 / (0.3 + st.p); Sound.thunder(); }
     if (st.launch) {
       const L = st.launch; L.time += dt;
-      const tt = Math.max(0, L.time - 1.2); L.lift = 0.5 * 26 * tt * tt * (1 + tt * 0.6);
-      if (L.time < 4) for (let i = 0; i < 3; i++) smoke.push({ x: 1430 + (Math.random() - 0.5) * 30, y: 552, vx: (Math.random() - 0.5) * 120, vy: -Math.random() * 20, r: 8 + Math.random() * 10, a: 0.7 });
-      if (!L.done && L.time > 7.5) { L.done = true; const cb = L.cb; setTimeout(cb, 0); }
+      const tt = Math.max(0, L.time - T_LIFT); L.lift = 0.5 * 26 * tt * tt * (1 + tt * 0.6);
+      if (L.time < A_START && typeof Space3D !== 'undefined') Space3D.prepare();
+      /* fumée du pas de tir : environ 14 volutes par seconde (7 en mode allégé), 55 au plus (28) */
+      if (L.time > 0.4 && L.time < A_START) {
+        L.sm = (L.sm || 0) + dt * (lq || low ? 7 : 14);
+        for (; L.sm >= 1; L.sm--) if (smoke.length < (lq || low ? 28 : 55)) smoke.push({ x: 1430 + (Math.random() - 0.5) * 40, y: 556, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 30, r: 14 + Math.random() * 22, a: 0.8 });
+      }
+      if (!L.docked && L.time >= DOCK_T) { L.docked = true; Sound.dock(); }
+      if (!L.boom && L.time >= A_START + 3.5 && L.time < A_START + 4.5) { L.boom = true; if (Sound.boom) Sound.boom(); }
+      if (!L.done && L.time >= END) { L.done = true; const cb = L.cb; setTimeout(cb, reduce ? 400 : 0); }
     }
-    for (const s of smoke) { s.x += s.vx * dt; s.y += s.vy * dt; s.r += 20 * dt; s.a -= 0.12 * dt; }
+    for (const s of smoke) { s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 1 - 0.6 * dt; s.r += 26 * dt; s.a -= 0.11 * dt; }
     smoke = smoke.filter((s) => s.a > 0);
   }
   function draw() {
     if (!W) return;
     const t0 = performance.now();
     makeTextures();
+    /* fondu enchaîné du gros plan 2D vers la 3D, dont le premier plan reprend le même cadrage */
+    const L = st.launch, aA = L && L.time >= A_START ? (reduce ? 1 : sm((L.time - A_START) / A_FADE)) : 0;
+    if (aA < 1) drawGround();
+    if (aA > 0) drawSpace(L.time, aA);
+    if (L && !reduce) cutFlash(L.time);
+    drawGrain();
+    measure(performance.now() - t0);
+    if (frameCb) frameCb();
+  }
+  /* pendant le fondu enchaîné 2D → 3D : un léger voile lumineux, comme l'éclat de la flamme */
+  function cutFlash(tm) {
+    const u = tm - A_START - A_FADE * 0.45, a = Math.exp(-Math.pow(u / 0.4, 2));
+    if (a < 0.01) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = 'rgba(255,226,190,' + (0.22 * a).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H);
+  }
+  function drawGround() {
     ensureWorld();
     const s = scaleNow(); clampCam(s);
+    const L = st.launch, sh = L && !reduce && L.time > 0.8 && L.time < A_START ? 3.5 * Math.max(0, 1 - Math.abs(L.time - 2.2) / 2.4) : 0;
+    const shx = (Math.random() - 0.5) * sh, shy = (Math.random() - 0.5) * sh;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = terrain ? '#21130e' : '#4a2f25'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = terrain ? '#5a3a2c' : '#4a2f25'; ctx.fillRect(0, 0, W, H);
     const gyS = (GY - cam.y) * s + H / 2; ctx.fillStyle = terrain ? '#3b271d' : '#4e2b1e'; ctx.fillRect(0, gyS, W, H - gyS);
-    ctx.setTransform(s * dpr, 0, 0, s * dpr, (W / 2 - cam.x * s) * dpr, (H / 2 - cam.y * s) * dpr);
-    ctx.imageSmoothingQuality = 'high';
+    ctx.setTransform(s * dpr, 0, 0, s * dpr, (W / 2 - cam.x * s + shx) * dpr, (H / 2 - cam.y * s + shy) * dpr);
+    ctx.imageSmoothingQuality = L ? 'medium' : 'high';
     ctx.drawImage(off, 0, 0, WW, WH);
     if (terrain) {   /* bas de la photo, sous le cadre du monde (vue d'ensemble avec le tableau de bord) */
       const th = terrainH(), ih = terrain.naturalHeight, sy = (WH - TY) / th * ih;
@@ -1051,7 +1399,21 @@ const Scene = (() => {
     drawEffects(ctx, t);
     drawRepair(ctx, t);
     rocket(ctx, st.launch ? st.launch.lift : 0, t);
-    for (const sm of smoke) { ctx.fillStyle = 'rgba(205,170,140,' + sm.a.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(sm.x, sm.y, sm.r, 0, 7); ctx.fill(); }
+    ctx.imageSmoothingQuality = 'low';
+    for (const [i, q] of smoke.entries()) {
+      const lit = lq ? 0 : Math.max(0, 1 - Math.abs(q.x - 1430) / 140) * (st.launch && st.launch.time < A_START ? 1 : 0);
+      if (BILLOW.length) {
+        /* une volute plus grande que l'écran coûterait cher pour rien : on la plafonne et on l'estompe */
+        let d = q.r * 2.6, al = Math.min(1, q.a * 0.9);
+        const big = d * s / (W * 0.42);
+        if (big > 1) { d /= big; al /= big * big; }
+        if (al > 0.03) {
+          ctx.save(); ctx.globalAlpha = al; ctx.translate(q.x, q.y); ctx.rotate(i * 1.7 + q.r * 0.01);
+          ctx.drawImage(BILLOW[i % BILLOW.length], -d / 2, -d / 2, d, d); ctx.restore();
+        }
+      }
+      if (lit > 0.05) { const rg = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r * 1.2); rg.addColorStop(0, 'rgba(255,196,120,' + (0.35 * lit * q.a).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(255,196,120,0)'); ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(q.x, q.y, q.r * 1.2, 0, 7); ctx.fill(); }
+    }
     drawStorm(ctx, t);
     drawDrift(ctx, t);
     /* la coupe d'un module est un schéma : la tempête ne la masque pas, seule la poussière passe devant */
@@ -1065,9 +1427,6 @@ const Scene = (() => {
     const vg = ctx.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.max(W, H) * 0.8);
     vg.addColorStop(0, 'rgba(10,6,5,0)'); vg.addColorStop(1, 'rgba(10,6,5,.55)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-    drawGrain();
-    measure(performance.now() - t0);
-    if (frameCb) frameCb();
   }
   function resize() {
     const r = cv.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1081,6 +1440,13 @@ const Scene = (() => {
       cv = canvas; ctx = cv.getContext('2d');
       try { new ResizeObserver(resize).observe(cv); } catch (e) { window.addEventListener('resize', resize); }
       running = true; resize(); kick();
+      /* les photos de l'espace se chargent tôt ; la 3D se prépare ensuite quand le navigateur est libre,
+         longtemps avant le décollage, pour qu'il n'y ait pas d'à-coup au moment du passage en 3D */
+      if (typeof Space3D !== 'undefined') {
+        setTimeout(() => { try { Space3D.preload(); } catch (e) { /* */ } }, 3000);
+        setTimeout(() => { try { startMarsView(); } catch (e) { /* */ } }, 6000);
+        setTimeout(() => { try { Space3D.prepareIdle(); } catch (e) { /* */ } }, 15000);
+      }
     },
     set(o) { Object.assign(st, o); if (reduce) { target(); cam.x = cam.tx; cam.y = cam.ty; cam.z = cam.tz; draw(); } },
     view(mode, mod) {
@@ -1089,7 +1455,9 @@ const Scene = (() => {
     project(wx, wy) { const s = scaleNow(); return { x: (wx - cam.x) * s + W / 2, y: (wy - cam.y) * s + H / 2 }; },
     onFrame(fn) { frameCb = fn; },
     pause(b) { running = !b; if (running) kick(); },
-    launch(cb) { st.mode = 'launch'; st.launch = { time: 0, lift: 0, cb, done: false }; running = true; kick(); },
+    launch(cb) { st.mode = 'launch'; smoke = []; lqEma = 33; try { startMarsView(); } catch (e) { /* */ } if (typeof Space3D !== 'undefined') Space3D.reset(); st.launch = { time: reduce ? END : 0, lift: 0, cb, done: false, docked: reduce }; Sound.launch(); running = true; kick(); },
+    /* « Passer la séquence » : aller directement à la navette amarrée */
+    skipLaunch() { const L = st.launch; if (L && !L.done) { L.time = Math.max(L.time, END - 1.2); smoke = []; } },
     reset() { st.launch = null; smoke = []; rep = []; },
     /* réparation réussie : dans la vue en coupe du module, l'appareil répare ; sinon (base), étincelles sur le bâtiment */
     repair(m, big, id, from) {
@@ -1100,6 +1468,7 @@ const Scene = (() => {
     hasInterior(m) { return !!INT[m]; },
     devBox(m, i) { const hgt = DEV_H[INT[m][i]], x = slots(m)[i]; return { x: x - 19, y: GY - 6 - hgt - 18, w: 38, h: hgt + 18 }; },
     redraw() { draw(); },
+    launchTime() { return st.launch ? st.launch.time : -1; },
     get reduce() { return reduce; }
   };
 })();
@@ -1161,6 +1530,20 @@ const Sound = (() => {
     no() { tone([300, 220], 0.14, 'triangle'); },
     fix() { tone([523, 659, 784], 0.12); },
     repair(big) { if (!on || !ac) return; try { const t0 = ac.currentTime; weld(t0 + 0.5, 1.2); powerUp(t0 + 1.1, big); } catch (e) { /* son indisponible */ } },
+    launch() {
+      if (!on || !ac) return;
+      try {
+        /* 3 s de grondement, joués en boucle (plus rapide à fabriquer que 19 s : pas d'à-coup à l'allumage) */
+        const t0 = ac.currentTime, len = ac.sampleRate * 3, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let b = 0;
+        for (let i = 0; i < len; i++) { b = 0.985 * b + 0.015 * (Math.random() * 2 - 1); d[i] = b * 6; }
+        const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = buf; f.type = 'lowpass'; f.frequency.value = 240;
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 2); g.gain.exponentialRampToValueAtTime(0.35, t0 + 12); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 18.5);
+        s.loop = true; s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t0); s.stop(t0 + 19);
+      } catch (e) { /* son indisponible */ }
+    },
+    dock() { tone([98, 73], 0.16, 'square'); },
+    /* bang du passage du mur du son : deux coups sourds rapprochés (onde en N) */
+    boom() { if (!on || !ac) return; const t0 = ac.currentTime, len = ac.sampleRate * 0.9, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < len; i++) { const t = i / ac.sampleRate; b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 7 * (Math.exp(-t * 9) + 0.8 * (t > 0.12 ? Math.exp(-(t - 0.12) * 9) : 0)); } const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = 0.32; s.connect(g); g.connect(ac.destination); s.start(t0); },
     thunder() { if (!on || !ac) return; const t0 = ac.currentTime, len = ac.sampleRate * 1.6, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < len; i++) { b = 0.995 * b + 0.005 * (Math.random() * 2 - 1); d[i] = b * 9 * Math.exp(-i / len * 3); } const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; g.gain.value = 0.25; s.connect(g); g.connect(ac.destination); s.start(t0); },
     get on() { return on; }
   };
