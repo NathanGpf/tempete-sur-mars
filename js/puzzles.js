@@ -108,13 +108,14 @@ PZ.push({ id: '1A', mod: 0, dev: 'Contrôleur du générateur', title: 'Signatur
       data: [T`Extrait de la classification : ${p.tab}.`, T`1 eV = 1,60 × 10^{−19} J. Un becquerel (Bq) correspond à une désintégration par seconde.`],
       steps: [isoQ, slots, actQ, pyq],
       guide: [
-        { kind: 'qcm', help: T`Une particule α est éjectée par le noyau père.`, ask: T`Qu'est-ce qu'une particule α ?`, opts: OPT(['Un noyau d\'hélium \\nuc{4}{2}{He}', 'Un électron \\nuc{0}{−1}{e}', 'Un neutron \\nuc{1}{0}{n}', 'Un photon'], 0) },
-        { kind: 'num', help: T`Le nombre de masse *A* se conserve : ${p.par[0]} = *A*_{fils} + 4.`, ask: T`Quel est le nombre de masse *A* du noyau fils ?`, unit: '', ans: kid[0], tolAbs: 0.4 },
-        { kind: 'num', help: T`Le nombre de charge *Z* se conserve : ${ZZ} = *Z*_{fils} + 2.`, ask: T`Quel est le numéro atomique *Z* du noyau fils ?`, unit: '', ans: kid[1], tolAbs: 0.4 },
-        { kind: 'qcm', help: T`Le symbole se lit dans la classification à partir de *Z*.`, ask: T`Quel est donc le noyau fils ?`, opts: p.kid.map((a, i) => ({ t: T`${N(a)}`, ok: i === p.ki })) },
-        { kind: 'num', help: T`*E* = ${fx(p.E, 2)} MeV = ${fx(p.E, 2)} × 10^{6} eV, et 1 eV = 1,60 × 10^{−19} J.`, ask: T`Convertissez l'énergie d'une désintégration en joules.`, unit: 'J', ans: Ej, tol: 0.02 },
-        { kind: 'num', help: T`Chaque seconde, la source fournit *P* joules. Chaque désintégration en apporte *E*. Le nombre de désintégrations par seconde vaut donc \frac{*P*}{*E*}.`, ask: T`Calculez l'activité *A* = \frac{*P*}{*E*}.`, unit: 'Bq', ans: A, tol: 0.02 },
-        Object.assign({ help: T`Le nombre de noyaux, donc l'activité et la puissance *P* = *A* × *E*, est divisé par 2 à chaque demi-vie : c'est une exponentielle décroissante, de constante λ = \frac{ln 2}{*t*_{1/2}}.` }, pyq)
+        { q: 0, kind: 'num', help: T`Le noyau \nuc{*A*}{*Z*}{X} contient *A* nucléons : *Z* protons et *A* − *Z* neutrons.`, ask: T`Combien de neutrons contient le noyau \nuc{${p.iso}}{${ZZ}}{${sym}} ?`, unit: '', ans: p.iso - ZZ, tolAbs: 0.4 },
+        { q: 1, kind: 'qcm', help: T`Une particule α est éjectée par le noyau père.`, ask: T`Qu'est-ce qu'une particule α ?`, opts: OPT(['Un noyau d\'hélium \\nuc{4}{2}{He}', 'Un électron \\nuc{0}{−1}{e}', 'Un neutron \\nuc{1}{0}{n}', 'Un photon'], 0) },
+        { q: 1, kind: 'num', help: T`Le nombre de masse *A* se conserve : ${p.par[0]} = *A*_{fils} + 4.`, ask: T`Quel est le nombre de masse *A* du noyau fils ?`, unit: '', ans: kid[0], tolAbs: 0.4 },
+        { q: 1, kind: 'num', help: T`Le nombre de charge *Z* se conserve : ${ZZ} = *Z*_{fils} + 2.`, ask: T`Quel est le numéro atomique *Z* du noyau fils ?`, unit: '', ans: kid[1], tolAbs: 0.4 },
+        { q: 1, kind: 'qcm', help: T`Le symbole se lit dans la classification à partir de *Z*.`, ask: T`Quel est donc le noyau fils ?`, opts: p.kid.map((a, i) => ({ t: T`${N(a)}`, ok: i === p.ki })) },
+        { q: 2, kind: 'num', help: T`*E* = ${fx(p.E, 2)} MeV = ${fx(p.E, 2)} × 10^{6} eV, et 1 eV = 1,60 × 10^{−19} J.`, ask: T`Convertissez l'énergie d'une désintégration en joules.`, unit: 'J', ans: Ej, tol: 0.02 },
+        { q: 2, kind: 'num', help: T`Chaque seconde, la source fournit *P* joules. Chaque désintégration en apporte *E*. Le nombre de désintégrations par seconde vaut donc \frac{*P*}{*E*}.`, ask: T`Calculez l'activité *A* = \frac{*P*}{*E*}.`, unit: 'Bq', ans: A, tol: 0.02 },
+        Object.assign({ q: 3, help: T`Le nombre de noyaux, donc l'activité et la puissance *P* = *A* × *E*, est divisé par 2 à chaque demi-vie : c'est une exponentielle décroissante, de constante λ = \frac{ln 2}{*t*_{1/2}}.` }, pyq)
       ],
       hints: [T`Isotopes : même élément, donc même *Z*. Dans une désintégration, *A* et *Z* se conservent. Activité : nombre de désintégrations par seconde.`,
         T`Pour l'activité : convertissez *E* en joules (×10^{6} puis ×1,60 × 10^{−19}), puis *A* = \frac{*P*}{*E*}.`],
@@ -144,12 +145,12 @@ PZ.push({ id: '1B', mod: 0, dev: 'Générateur à radioisotope', title: 'Puissan
           okmsg: T`*t*_{f} = ${Q(tf, 3, 'ans')} après la fabrication, soit encore ${Q(left, 3, 'ans')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Que représente la demi-vie *t*_{1/2} ?`, opts: OPT(['La durée au bout de laquelle la moitié des noyaux initialement présents se sont désintégrés', 'La moitié de la durée de vie d\'un noyau', 'La durée au bout de laquelle tous les noyaux se sont désintégrés', 'La durée d\'une désintégration'], 0) },
-        { kind: 'num', help: T`λ = \frac{ln 2}{*t*_{1/2}}, avec *t*_{1/2} en années.`, ask: T`Calculez λ, en an^{−1}.`, unit: 'an^{−1}', ans: lam, tol: 0.015 },
-        { kind: 'num', help: T`À la date *t*_{f}, \frac{*P*}{*P*_{0}} = \frac{${fx(p.Pm)}}{${fx(p.P0)}}, et ce rapport vaut aussi e^{−λ*t*_{f}}.`, ask: T`Calculez le rapport \frac{*P*_{min}}{*P*_{0}}.`, unit: '', ans: r, tol: 0.01 },
-        { kind: 'num', help: T`On prend le logarithme népérien des deux côtés : ln(\frac{*P*_{min}}{*P*_{0}}) = −λ*t*_{f}. Le résultat est négatif.`, ask: T`Calculez ln(\frac{*P*_{min}}{*P*_{0}}).`, unit: '', ans: Math.log(r), tol: 0.015 },
-        { kind: 'num', help: T`*t*_{f} = \frac{−ln(*P*_{min}/*P*_{0})}{λ}.`, ask: T`Calculez *t*_{f}, la durée depuis la fabrication.`, unit: 'ans', ans: tf, tol: 0.02 },
-        { kind: 'num', help: T`Le générateur a déjà ${p.age} ans.`, ask: T`Combien d'années reste-t-il à partir d'aujourd'hui ?`, unit: 'ans', ans: left, tol: 0.03 }
+        { q: 0, kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Que représente la demi-vie *t*_{1/2} ?`, opts: OPT(['La durée au bout de laquelle la moitié des noyaux initialement présents se sont désintégrés', 'La moitié de la durée de vie d\'un noyau', 'La durée au bout de laquelle tous les noyaux se sont désintégrés', 'La durée d\'une désintégration'], 0) },
+        { q: 0, kind: 'num', help: T`λ = \frac{ln 2}{*t*_{1/2}}, avec *t*_{1/2} en années.`, ask: T`Calculez λ, en an^{−1}.`, unit: 'an^{−1}', ans: lam, tol: 0.015 },
+        { q: 1, kind: 'num', help: T`À la date *t*_{f}, \frac{*P*}{*P*_{0}} = \frac{${fx(p.Pm)}}{${fx(p.P0)}}, et ce rapport vaut aussi e^{−λ*t*_{f}}.`, ask: T`Calculez le rapport \frac{*P*_{min}}{*P*_{0}}.`, unit: '', ans: r, tol: 0.01 },
+        { q: 1, kind: 'num', help: T`On prend le logarithme népérien des deux côtés : ln(\frac{*P*_{min}}{*P*_{0}}) = −λ*t*_{f}. Le résultat est négatif.`, ask: T`Calculez ln(\frac{*P*_{min}}{*P*_{0}}).`, unit: '', ans: Math.log(r), tol: 0.015 },
+        { q: 2, kind: 'num', help: T`*t*_{f} = \frac{−ln(*P*_{min}/*P*_{0})}{λ}.`, ask: T`Calculez *t*_{f}, la durée depuis la fabrication.`, unit: 'ans', ans: tf, tol: 0.02 },
+        { q: 2, kind: 'num', help: T`Le générateur a déjà ${p.age} ans.`, ask: T`Combien d'années reste-t-il à partir d'aujourd'hui ?`, unit: 'ans', ans: left, tol: 0.03 }
       ],
       hints: [T`Loi de décroissance : *P*(*t*) = *P*_{0} e^{−λ*t*}, avec λ = \frac{ln 2}{*t*_{1/2}}. Pour isoler *t*, on utilise ln(e^{*x*}) = *x*.`, T`*t*_{f} = \frac{1}{λ} ln(\frac{*P*_{0}}{*P*_{min}}) est compté depuis la fabrication : retranchez l'âge actuel du générateur.`],
       sol: T`λ = \frac{ln 2}{*t*_{1/2}} = \frac{ln 2}{87,7} = ${Q(lam, 3, 'an^{−1}')}. À la date *t*_{f} : *P*_{min} = *P*_{0} e^{−λ*t*_{f}}, d'où *t*_{f} = \frac{1}{λ} ln(\frac{*P*_{0}}{*P*_{min}}) = \frac{1}{${sci(lam, 3)}} × ln(\frac{${fx(p.P0)}}{${fx(p.Pm)}}) = ${Q(tf, 3, 'ans')}. Le générateur ayant ${p.age} ans, il reste ${n(tf, 3)} − ${p.age} = ${Q(left, 3, 'ans')}.`,
@@ -177,12 +178,12 @@ PZ.push({ id: '1C', mod: 0, dev: 'Pile de secours', title: 'Autonomie de la pile
           okmsg: T`*Q* = ${Q(Qc, 3, 'C')}, d'où Δ*t* = ${Q(h, 3, 'h')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Une oxydation est une perte d'électrons. Le pôle négatif est l'électrode d'où partent les électrons.`, ask: T`Dans Li(s) → Li^{+} + e^{−}, que subit le lithium ?`, opts: OPT(['Une oxydation : il cède un électron', 'Une réduction : il gagne un électron'], 0) },
-        { kind: 'num', help: T`*n* = \frac{*m*}{*M*}.`, ask: T`Calculez la quantité de matière de lithium *n*(Li).`, unit: 'mol', ans: nLi, tol: 0.02 },
-        { kind: 'num', help: T`Même méthode avec *M*(MnO_{2}) = 86,9 g·mol^{−1}.`, ask: T`Calculez *n*(MnO_{2}).`, unit: 'mol', ans: nMn, tol: 0.02 },
-        { kind: 'qcm', help: T`Une mole de Li réagit avec une mole de MnO_{2}. Le réactif limitant est celui dont la quantité est la plus petite.`, ask: T`Quel est le réactif limitant ?`, opts: limOpts },
-        { kind: 'num', help: T`Chaque mole de réactif limitant échange une mole d'électrons : *Q* = *n*(e^{−}) × *F*.`, ask: T`Calculez la capacité *Q* de la pile, en coulombs.`, unit: 'C', ans: Qc, tol: 0.02 },
-        { kind: 'num', help: T`*Q* = *I* × Δ*t*, avec *I* en ampères (${p.I} mA = ${fx(p.I / 1000, 3)} A) : Δ*t* sort en secondes, puis 1 h = 3 600 s.`, ask: T`Calculez la durée de fonctionnement, en heures.`, unit: 'h', ans: h, tol: 0.02 }
+        { q: 0, kind: 'qcm', help: T`Une oxydation est une perte d'électrons. Le pôle négatif est l'électrode d'où partent les électrons.`, ask: T`Dans Li(s) → Li^{+} + e^{−}, que subit le lithium ?`, opts: OPT(['Une oxydation : il cède un électron', 'Une réduction : il gagne un électron'], 0) },
+        { q: 1, kind: 'num', help: T`*n* = \frac{*m*}{*M*}.`, ask: T`Calculez la quantité de matière de lithium *n*(Li).`, unit: 'mol', ans: nLi, tol: 0.02 },
+        { q: 1, kind: 'num', help: T`Même méthode avec *M*(MnO_{2}) = 86,9 g·mol^{−1}.`, ask: T`Calculez *n*(MnO_{2}).`, unit: 'mol', ans: nMn, tol: 0.02 },
+        { q: 1, kind: 'qcm', help: T`Une mole de Li réagit avec une mole de MnO_{2}. Le réactif limitant est celui dont la quantité est la plus petite.`, ask: T`Quel est le réactif limitant ?`, opts: limOpts },
+        { q: 2, kind: 'num', help: T`Chaque mole de réactif limitant échange une mole d'électrons : *Q* = *n*(e^{−}) × *F*.`, ask: T`Calculez la capacité *Q* de la pile, en coulombs.`, unit: 'C', ans: Qc, tol: 0.02 },
+        { q: 2, kind: 'num', help: T`*Q* = *I* × Δ*t*, avec *I* en ampères (${p.I} mA = ${fx(p.I / 1000, 3)} A) : Δ*t* sort en secondes, puis 1 h = 3 600 s.`, ask: T`Calculez la durée de fonctionnement, en heures.`, unit: 'h', ans: h, tol: 0.02 }
       ],
       hints: [T`Pile : l'oxydation a lieu au pôle négatif. La pile s'arrête quand le réactif limitant est épuisé. Capacité : *Q* = *n*(e^{−}) × *F* = *I* × Δ*t*.`, T`Comparez *n*(Li) et *n*(MnO_{2}) (même coefficient 1), puis *Q* = *n*_{lim} × *F*, puis Δ*t* = \frac{*Q*}{*I*}, avec *I* en ampères.`],
       sol: T`Au pôle négatif, le lithium est oxydé : Li → Li^{+} + e^{−}. *n*(Li) = \frac{${n(p.mLi, 2)}}{6,9} = ${Q(nLi, 3, 'mol')} et *n*(MnO_{2}) = \frac{${n(p.mMn, 2)}}{86,9} = ${Q(nMn, 3, 'mol')} : ${li ? 'le lithium' : 'MnO_{2}'} est limitant. Une mole d'électrons par mole de réactif limitant : *Q* = ${n(nl, 3)} × 96 500 = ${Q(Qc, 3, 'C')}. Δ*t* = \frac{*Q*}{*I*} = \frac{${n(Qc, 3)}}{${fx(p.I / 1000, 3)}} = ${Q(dt, 3, 's')}, soit ${Q(h, 3, 'h')}.`,
@@ -213,12 +214,13 @@ PZ.push({ id: '1D', mod: 0, dev: 'Supercondensateurs', title: 'Capacité du banc
           why: T`5τ = ${Q(5 * tau, 3, 's')}, soit ${Q(5 * tau / 60, 2, 'min')}, à comparer à ${p.lim} min.`, okmsg: T`5τ = ${Q(5 * tau / 60, 2, 'min')} ${ok ? '&lt;' : '&gt;'} ${p.lim} min.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Pendant la charge, *u*_{C}(τ) = 0,63 × *E*.`, ask: T`À l'instant *t* = τ, que vaut *u*_{C} ?`, opts: OPT(['63 % de *E*', '50 % de *E*', '37 % de *E*', '99 % de *E*'], 0) },
-        { kind: 'num', help: T`0,63 × ${p.E}.`, ask: T`Calculez la tension atteinte à *t* = τ.`, unit: 'V', ans: 0.63 * p.E, tol: 0.02 },
-        { kind: 'num', help: T`Sur le graphique, cherchez l'abscisse du point d'ordonnée ${n(0.63 * p.E, 3)} V.`, ask: T`Lisez la constante de temps τ.`, unit: 's', ans: tau, tol: 0.08 },
-        { kind: 'num', help: T`τ = *R* × *C*, donc *C* = \frac{τ}{*R*}.`, ask: T`Calculez la capacité *C*.`, unit: 'F', ans: p.C, tol: 0.08 },
-        { kind: 'num', help: T`Multipliez τ par 5 puis convertissez en minutes (÷ 60).`, ask: T`Calculez la durée de charge 5τ, en minutes.`, unit: 'min', ans: 5 * tau / 60, tol: 0.08 },
-        { kind: 'qcm', help: T`Comparez avec ${p.lim} min.`, ask: T`Le cahier des charges est-il respecté ?`, opts: cmp }
+        { q: 0, kind: 'qcm', help: T`Dans la loi des mailles *E* = *u*_{R} + *u*_{C}, remplacez *u*_{R} par *R* × *i*, puis *i* par *C* × \frac{d*u*_{C}}{d*t*}.`, ask: T`Quelle relation obtient-on ?`, opts: OPT(['*E* = *RC* × \\frac{d*u*_{C}}{d*t*} + *u*_{C}', '*E* = *R* × \\frac{d*u*_{C}}{d*t*} + *u*_{C}', '*E* = \\frac{*R*}{*C*} × \\frac{d*u*_{C}}{d*t*} + *u*_{C}', '*E* = *RC* × \\frac{d*u*_{C}}{d*t*} − *u*_{C}'], 0) },
+        { q: 1, kind: 'qcm', help: T`Pendant la charge, *u*_{C}(τ) = 0,63 × *E*.`, ask: T`À l'instant *t* = τ, que vaut *u*_{C} ?`, opts: OPT(['63 % de *E*', '50 % de *E*', '37 % de *E*', '99 % de *E*'], 0) },
+        { q: 1, kind: 'num', help: T`0,63 × ${p.E}.`, ask: T`Calculez la tension atteinte à *t* = τ.`, unit: 'V', ans: 0.63 * p.E, tol: 0.02 },
+        { q: 1, kind: 'num', help: T`Sur le graphique, cherchez l'abscisse du point d'ordonnée ${n(0.63 * p.E, 3)} V.`, ask: T`Lisez la constante de temps τ.`, unit: 's', ans: tau, tol: 0.08 },
+        { q: 1, kind: 'num', help: T`τ = *R* × *C*, donc *C* = \frac{τ}{*R*}.`, ask: T`Calculez la capacité *C*.`, unit: 'F', ans: p.C, tol: 0.08 },
+        { q: 2, kind: 'num', help: T`Multipliez τ par 5 puis convertissez en minutes (÷ 60).`, ask: T`Calculez la durée de charge 5τ, en minutes.`, unit: 'min', ans: 5 * tau / 60, tol: 0.08 },
+        { q: 2, kind: 'qcm', help: T`Comparez avec ${p.lim} min.`, ask: T`Le cahier des charges est-il respecté ?`, opts: cmp }
       ],
       hints: [T`Loi des mailles avec *u*_{R} = *Ri* et *i* = *C* \frac{d*u*_{C}}{d*t*}. Graphiquement, τ correspond à *u*_{C} = 0,63 × *E*.`, T`*C* = \frac{τ}{*R*}. La charge est considérée comme terminée au bout de 5τ.`],
       sol: T`Loi des mailles : *E* = *RC* \frac{d*u*_{C}}{d*t*} + *u*_{C}, soit \frac{d*u*_{C}}{d*t*} + \frac{*u*_{C}}{*RC*} = \frac{*E*}{*RC*}. Sur le graphique, *u*_{C} = 0,63 × ${p.E} = ${Q(0.63 * p.E, 3, 'V')} pour τ ≈ ${Q(tau, 2, 's')}. *C* = \frac{τ}{*R*} = \frac{${n(tau, 2)}}{${n(p.R, 2)}} = ${Q(p.C, 2, 'F')}. Durée de charge : 5τ = ${Q(5 * tau, 3, 's')} = ${Q(5 * tau / 60, 2, 'min')}, ${ok ? 'inférieure' : 'supérieure'} à ${p.lim} min : le cahier des charges ${ok ? 'est respecté' : 'n\'est pas respecté, il faudrait une résistance de charge plus faible'}.`,
@@ -248,13 +250,13 @@ PZ.push({ id: '1E', mod: 0, dev: 'Capteur de jour', title: 'Le capteur qui croit
           okmsg: T`*E*_{c} = ${Q(Ec, 3, 'J')}, d'où *v* = ${Q(v / 1e3, 3, 'km·s^{−1}')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Un électron n'est arraché que si un seul photon lui apporte assez d'énergie.`, ask: T`À quelle condition un photon arrache-t-il un électron ?`, opts: OPT(['Si son énergie est au moins égale au travail d\'extraction *W*', 'Si l\'éclairement est intense', 'Si sa longueur d\'onde est supérieure à 600 nm', 'Toujours'], 0) },
-        { kind: 'num', help: T`*W* = ${n(p.W, 3)} × 1,60 × 10^{−19}.`, ask: T`Convertissez *W* en joules.`, unit: 'J', ans: WJ, tol: 0.01 },
-        { kind: 'num', help: T`Au seuil, \frac{*hc*}{λ_{s}} = *W*, donc λ_{s} = \frac{*hc*}{*W*} (en mètres, puis ×10^{9}).`, ask: T`Calculez λ_{s}, en nanomètres.`, unit: 'nm', ans: ls, tol: 0.01 },
-        { kind: 'qcm', help: T`Plus la longueur d'onde est grande, plus l'énergie du photon est faible.`, ask: T`Sous la poussière (λ &gt; 600 nm), des électrons sont-ils émis ?`, opts: cond },
-        { kind: 'num', help: T`*E* = \frac{*hc*}{λ}, avec λ = 450 × 10^{−9} m.`, ask: T`Calculez l'énergie d'un photon de 450 nm.`, unit: 'J', ans: Eph, tol: 0.01 },
-        { kind: 'num', help: T`Bilan d'énergie : *E*_{photon} = *W* + *E*_{c}.`, ask: T`Calculez l'énergie cinétique maximale *E*_{c} de l'électron.`, unit: 'J', ans: Ec, tol: 0.03 },
-        { kind: 'num', help: T`*E*_{c} = ½ *m*_{e} *v*^{2}, donc *v* = \sqrt{\frac{2 *E*_{c}}{*m*_{e}}}. Le résultat est en m·s^{−1}.`, ask: T`Calculez la vitesse maximale *v*, en km·s^{−1}.`, unit: 'km·s^{−1}', ans: v / 1e3, tol: 0.02 }
+        { q: 0, kind: 'qcm', help: T`Un électron n'est arraché que si un seul photon lui apporte assez d'énergie.`, ask: T`À quelle condition un photon arrache-t-il un électron ?`, opts: OPT(['Si son énergie est au moins égale au travail d\'extraction *W*', 'Si l\'éclairement est intense', 'Si sa longueur d\'onde est supérieure à 600 nm', 'Toujours'], 0) },
+        { q: 0, kind: 'num', help: T`*W* = ${n(p.W, 3)} × 1,60 × 10^{−19}.`, ask: T`Convertissez *W* en joules.`, unit: 'J', ans: WJ, tol: 0.01 },
+        { q: 0, kind: 'num', help: T`Au seuil, \frac{*hc*}{λ_{s}} = *W*, donc λ_{s} = \frac{*hc*}{*W*} (en mètres, puis ×10^{9}).`, ask: T`Calculez λ_{s}, en nanomètres.`, unit: 'nm', ans: ls, tol: 0.01 },
+        { q: 1, kind: 'qcm', help: T`Plus la longueur d'onde est grande, plus l'énergie du photon est faible.`, ask: T`Sous la poussière (λ &gt; 600 nm), des électrons sont-ils émis ?`, opts: cond },
+        { q: 2, kind: 'num', help: T`*E* = \frac{*hc*}{λ}, avec λ = 450 × 10^{−9} m.`, ask: T`Calculez l'énergie d'un photon de 450 nm.`, unit: 'J', ans: Eph, tol: 0.01 },
+        { q: 2, kind: 'num', help: T`Bilan d'énergie : *E*_{photon} = *W* + *E*_{c}.`, ask: T`Calculez l'énergie cinétique maximale *E*_{c} de l'électron.`, unit: 'J', ans: Ec, tol: 0.03 },
+        { q: 2, kind: 'num', help: T`*E*_{c} = ½ *m*_{e} *v*^{2}, donc *v* = \sqrt{\frac{2 *E*_{c}}{*m*_{e}}}. Le résultat est en m·s^{−1}.`, ask: T`Calculez la vitesse maximale *v*, en km·s^{−1}.`, unit: 'km·s^{−1}', ans: v / 1e3, tol: 0.02 }
       ],
       hints: [T`Un photon d'énergie \frac{*hc*}{λ} arrache un électron si cette énergie est au moins égale à *W*. Bilan : *E*_{photon} = *W* + *E*_{c}.`, T`λ_{s} = \frac{*hc*}{*W*} avec *W* en joules. Puis *v* = \sqrt{\frac{2 (*E*_{photon} − *W*)}{*m*_{e}}}.`],
       sol: T`*W* = ${n(p.W, 3)} × 1,60 × 10^{−19} = ${Q(WJ, 3, 'J')}, d'où λ_{s} = \frac{*hc*}{*W*} = ${Q(ls, 3, 'nm')}. Sous la poussière, λ &gt; 600 nm &gt; λ_{s} : chaque photon a une énergie inférieure à *W*, aucun électron n'est émis, quel que soit l'éclairement. À 450 nm : *E*_{photon} = \frac{*hc*}{λ} = ${Q(Eph, 3, 'J')}, *E*_{c} = *E*_{photon} − *W* = ${Q(Ec, 3, 'J')}, et *v* = \sqrt{\frac{2*E*_{c}}{*m*_{e}}} = ${Q(v, 3, 'm·s^{−1}')} = ${Q(v / 1e3, 3, 'km·s^{−1}')}.`,
@@ -290,11 +292,12 @@ PZ.push({ id: '2A', mod: 1, dev: 'Récepteur radio', title: 'Verrouillage de la 
           okmsg: T`*v* = ${Q(v, 3, 'm·s^{−1}')} = ${Q(vk, 3, 'km·s^{−1}')}. ${verdict}` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Un émetteur qui se rapproche « rattrape » les ondes qu'il vient d'émettre : elles arrivent plus serrées.`, ask: T`Quand un émetteur se rapproche du récepteur, comment est la fréquence reçue ?`, opts: OPT(['Plus grande que la fréquence émise', 'Plus petite que la fréquence émise', 'Égale à la fréquence émise'], 0) },
-        { kind: 'qcm', help: T`Comparez *f*_{R} = ${fRtxt} et *f*_{E} = 437,100${NN}000 MHz chiffre par chiffre.`, ask: T`Le Galilée se rapproche-t-il ou s'éloigne-t-il ?`, opts: sens },
-        { kind: 'num', help: T`Faites la soustraction en mégahertz, puis convertissez : 1 MHz = 10^{6} Hz.`, ask: T`Calculez l'écart |*f*_{R} − *f*_{E}|, en hertz.`, unit: 'Hz', ans: p.df, tolAbs: 5 },
-        { kind: 'num', help: T`La relation donne |Δ*f*| = *f*_{E} × \frac{*v*}{*c*}, donc *v* = *c* × \frac{|Δ*f*|}{*f*_{E}}, avec *f*_{E} = 437,10 × 10^{6} Hz.`, ask: T`Calculez la vitesse *v*, en m·s^{−1}.`, unit: 'm·s^{−1}', ans: v, tol: 0.02 },
-        { kind: 'num', help: T`1 km = 10^{3} m : divisez par 1 000.`, ask: T`Convertissez cette vitesse en km·s^{−1}.`, unit: 'km·s^{−1}', ans: vk, tol: 0.02 }
+        { q: 0, kind: 'qcm', help: T`Un émetteur qui se rapproche « rattrape » les ondes qu'il vient d'émettre : elles arrivent plus serrées.`, ask: T`Quand un émetteur se rapproche du récepteur, comment est la fréquence reçue ?`, opts: OPT(['Plus grande que la fréquence émise', 'Plus petite que la fréquence émise', 'Égale à la fréquence émise'], 0) },
+        { q: 0, kind: 'qcm', help: T`Comparez *f*_{R} = ${fRtxt} et *f*_{E} = 437,100${NN}000 MHz chiffre par chiffre.`, ask: T`Le Galilée se rapproche-t-il ou s'éloigne-t-il ?`, opts: sens },
+        { q: 1, kind: 'num', help: T`Faites la soustraction en mégahertz, puis convertissez : 1 MHz = 10^{6} Hz.`, ask: T`Calculez l'écart |*f*_{R} − *f*_{E}|, en hertz.`, unit: 'Hz', ans: p.df, tolAbs: 5 },
+        { q: 2, kind: 'qcm', help: T`L'énoncé donne |*f*_{R} − *f*_{E}| = *f*_{E} × \frac{*v*}{*c*}. Pour isoler *v*, il faut faire disparaître le facteur \frac{*f*_{E}}{*c*} du membre de droite.`, ask: T`Par quoi faut-il multiplier les deux membres de cette relation pour isoler *v* ?`, opts: OPT(['Par \\frac{*c*}{*f*_{E}}', 'Par \\frac{*f*_{E}}{*c*}', 'Par *c* × *f*_{E}', 'Par \\frac{1}{*c*}'], 0) },
+        { q: 3, kind: 'num', help: T`La relation donne |Δ*f*| = *f*_{E} × \frac{*v*}{*c*}, donc *v* = *c* × \frac{|Δ*f*|}{*f*_{E}}, avec *f*_{E} = 437,10 × 10^{6} Hz.`, ask: T`Calculez la vitesse *v*, en m·s^{−1}.`, unit: 'm·s^{−1}', ans: v, tol: 0.02 },
+        { q: 3, kind: 'num', help: T`1 km = 10^{3} m : divisez par 1 000.`, ask: T`Convertissez cette vitesse en km·s^{−1}.`, unit: 'km·s^{−1}', ans: vk, tol: 0.02 }
       ],
       hints: [T`Rapprochement : fréquence reçue plus grande que la fréquence émise ; éloignement : plus petite. Dans les deux cas, |*f*_{R} − *f*_{E}| = *f*_{E} × \frac{*v*}{*c*}.`,
         T`Écrivez les deux fréquences en hertz avant de les soustraire, puis *v* = *c* × \frac{|Δ*f*|}{*f*_{E}}, et terminez par la conversion en km·s^{−1}.`],
@@ -327,11 +330,13 @@ PZ.push({ id: '2B', mod: 1, dev: 'Lidar', title: 'Une fibre dans le lidar', icon
           okmsg: T`*a* = \frac{2 × ${sci(p.lam * 1e-9, 3)} × ${n(p.D, 3)}}{${sci(Lm, 3)}} = ${Q(ans, 3, 'µm')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Sur le schéma, θ est l'angle entre l'axe du faisceau et la direction de la première extinction, au bord de la tache centrale.`, ask: T`Quelle longueur de l'écran correspond à l'angle θ ?`, opts: OPT(['La demi-largeur \\frac{*L*}{2} de la tache centrale', 'La largeur *L* de la tache centrale', 'La distance *D* entre la fibre et l\'écran'], 0) },
-        { kind: 'num', help: T`*L* = ${n(p.L, 3)} mm = ${n(p.L, 3)} × 10^{−3} m, puis divisez par 2.`, ask: T`Calculez la demi-largeur \frac{*L*}{2} de la tache, en mètres.`, unit: 'm', ans: Lm / 2, tol: 0.01 },
-        { kind: 'num', help: T`tan θ = \frac{côté opposé}{côté adjacent} = \frac{*L*/2}{*D*}, et tan θ ≈ θ pour un petit angle.`, ask: T`Calculez l'angle θ, en radians.`, unit: 'rad', ans: th, tol: 0.015 },
-        { kind: 'num', help: T`θ = \frac{λ}{*a*}, donc *a* = \frac{λ}{θ}, avec λ = ${p.lam} × 10^{−9} m.`, ask: T`Calculez le diamètre *a*, en mètres.`, unit: 'm', ans: a, tol: 0.02 },
-        { kind: 'num', help: T`1 µm = 10^{−6} m : multipliez par 10^{6}.`, ask: T`Convertissez *a* en micromètres.`, unit: 'µm', ans, tol: 0.02 }
+        { q: 0, kind: 'qcm', help: T`Pour la diffraction par un fil ou une fente de largeur *a* : θ = \frac{λ}{*a*}, la longueur d'onde λ restant la même.`, ask: T`D'après cette relation, si le diamètre *a* diminue, l'écart angulaire θ…`, opts: OPT(['augmente', 'diminue', 'ne change pas'], 0) },
+        { q: 1, kind: 'qcm', help: T`Sur le schéma, θ est l'angle entre l'axe du faisceau et la direction de la première extinction, au bord de la tache centrale.`, ask: T`Quelle longueur de l'écran correspond à l'angle θ ?`, opts: OPT(['La demi-largeur \\frac{*L*}{2} de la tache centrale', 'La largeur *L* de la tache centrale', 'La distance *D* entre la fibre et l\'écran'], 0) },
+        { q: 2, kind: 'qcm', help: T`Les deux expressions de θ sont égales : \frac{λ}{*a*} = \frac{*L*}{2*D*}. Un produit en croix fait disparaître les fractions.`, ask: T`Quelle égalité obtient-on par produit en croix ?`, opts: OPT(['*a* × *L* = 2λ*D*', '*a* × 2*D* = λ*L*', '*a* × λ = 2*D* × *L*', '*a* = λ × *L*'], 0) },
+        { q: 3, kind: 'num', help: T`*L* = ${n(p.L, 3)} mm = ${n(p.L, 3)} × 10^{−3} m, puis divisez par 2.`, ask: T`Calculez la demi-largeur \frac{*L*}{2} de la tache, en mètres.`, unit: 'm', ans: Lm / 2, tol: 0.01 },
+        { q: 3, kind: 'num', help: T`tan θ = \frac{côté opposé}{côté adjacent} = \frac{*L*/2}{*D*}, et tan θ ≈ θ pour un petit angle.`, ask: T`Calculez l'angle θ, en radians.`, unit: 'rad', ans: th, tol: 0.015 },
+        { q: 3, kind: 'num', help: T`θ = \frac{λ}{*a*}, donc *a* = \frac{λ}{θ}, avec λ = ${p.lam} × 10^{−9} m.`, ask: T`Calculez le diamètre *a*, en mètres.`, unit: 'm', ans: a, tol: 0.02 },
+        { q: 3, kind: 'num', help: T`1 µm = 10^{−6} m : multipliez par 10^{6}.`, ask: T`Convertissez *a* en micromètres.`, unit: 'µm', ans, tol: 0.02 }
       ],
       hints: [T`Deux relations donnent θ : θ = \frac{λ}{*a*} (diffraction) et tan θ ≈ θ = \frac{*L*}{2*D*} (géométrie, avec la demi-largeur de la tache).`,
         T`*a* = \frac{2λ*D*}{*L*}, avec toutes les longueurs en mètres, puis conversion en micromètres.`],
@@ -364,12 +369,13 @@ PZ.push({ id: '2C', mod: 1, dev: 'Antenne de secours', title: 'Écart des deux f
           okmsg: T`*b* = \frac{λ*D*}{*i*} = ${Q(b, 3, 'm')} = ${Q(ans, 3, 'mm')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Qu'appelle-t-on l'interfrange *i* ?`, opts: OPT(['La distance entre les centres de deux franges brillantes consécutives', 'La largeur de l\'ensemble des franges', 'La distance entre les deux fentes', 'La distance entre le masque et l\'écran'], 0) },
-        { kind: 'num', help: T`Sur la figure, comptez toutes les bandes brillantes, de la première à la dernière.`, ask: T`Combien de franges brillantes voyez-vous sur la figure ?`, unit: '', ans: p.N + 1, tolAbs: 0.4 },
-        { kind: 'num', help: T`Entre ${p.N + 1} franges brillantes, il y a ${p.N} intervalles : *i* = \frac{${n(p.d, 3)}}{${p.N}} mm.`, ask: T`Calculez l'interfrange *i*, en millimètres.`, unit: 'mm', ans: im, tol: 0.02 },
-        { kind: 'num', help: T`1 mm = 10^{−3} m.`, ask: T`Convertissez *i* en mètres.`, unit: 'm', ans: i, tol: 0.02 },
-        { kind: 'num', help: T`*i* = \frac{λ*D*}{*b*}, donc *b* = \frac{λ*D*}{*i*}, avec λ = ${lam} × 10^{−9} m.`, ask: T`Calculez l'écart *b* entre les fentes, en mètres.`, unit: 'm', ans: b, tol: 0.02 },
-        { kind: 'num', help: T`Multipliez par 10^{3}.`, ask: T`Convertissez *b* en millimètres.`, unit: 'mm', ans, tol: 0.02 }
+        { q: 0, kind: 'qcm', help: T`Une frange brillante correspond à des interférences constructives : les deux ondes arrivent en phase. Un retard d'une période correspond à une différence de chemin d'une longueur d'onde λ.`, ask: T`Pour que les deux ondes arrivent en phase, leur différence de chemin δ doit être…`, opts: OPT(['un nombre entier de longueurs d\'onde', 'un nombre impair de demi-longueurs d\'onde', 'toujours nulle', 'égale à l\'écart entre les fentes'], 0) },
+        { q: 1, kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Qu'appelle-t-on l'interfrange *i* ?`, opts: OPT(['La distance entre les centres de deux franges brillantes consécutives', 'La largeur de l\'ensemble des franges', 'La distance entre les deux fentes', 'La distance entre le masque et l\'écran'], 0) },
+        { q: 2, kind: 'num', help: T`Sur la figure, comptez toutes les bandes brillantes, de la première à la dernière.`, ask: T`Combien de franges brillantes voyez-vous sur la figure ?`, unit: '', ans: p.N + 1, tolAbs: 0.4 },
+        { q: 2, kind: 'num', help: T`Entre ${p.N + 1} franges brillantes, il y a ${p.N} intervalles : *i* = \frac{${n(p.d, 3)}}{${p.N}} mm.`, ask: T`Calculez l'interfrange *i*, en millimètres.`, unit: 'mm', ans: im, tol: 0.02 },
+        { q: 3, kind: 'num', help: T`1 mm = 10^{−3} m.`, ask: T`Convertissez *i* en mètres.`, unit: 'm', ans: i, tol: 0.02 },
+        { q: 3, kind: 'num', help: T`*i* = \frac{λ*D*}{*b*}, donc *b* = \frac{λ*D*}{*i*}, avec λ = ${lam} × 10^{−9} m.`, ask: T`Calculez l'écart *b* entre les fentes, en mètres.`, unit: 'm', ans: b, tol: 0.02 },
+        { q: 3, kind: 'num', help: T`Multipliez par 10^{3}.`, ask: T`Convertissez *b* en millimètres.`, unit: 'mm', ans, tol: 0.02 }
       ],
       hints: [T`Frange brillante : δ = *k*λ. L'interfrange *i* est la distance entre deux franges brillantes consécutives : *i* = \frac{λ*D*}{*b*}.`,
         T`Sur la figure, *N* + 1 franges brillantes délimitent *N* interfranges : divisez la longueur mesurée par le nombre d'intervalles. Puis *b* = \frac{λ*D*}{*i*}, en mètres.`],
@@ -406,11 +412,11 @@ PZ.push({ id: '2D', mod: 1, dev: 'Lunette de visée', title: 'Phobos dans la lun
           okmsg: T`θ′ = *G* × θ = ${Q(thp, 3, 'rad')} = ${n(ans, 3)}°.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Une lunette afocale donne d'un objet à l'infini une image à l'infini : pour cela, deux foyers doivent coïncider.`, ask: T`Quelle condition rend la lunette afocale ?`, opts: afo },
-        { kind: 'num', help: T`Pour un petit angle, θ ≈ tan θ = \frac{diamètre}{distance}, les deux longueurs dans la même unité.`, ask: T`Calculez le diamètre apparent θ de Phobos à l'œil nu, en radians.`, unit: 'rad', ans: th, tol: 0.015 },
-        { kind: 'num', help: T`*G* = \frac{*f*′_{1}}{*f*′_{2}} = \frac{${fx(p.f1)}}{${p.f2}}.`, ask: T`Calculez le grossissement *G*.`, unit: '', ans: G, tol: 0.01 },
-        { kind: 'num', help: T`*G* = \frac{θ′}{θ}, donc θ′ = *G* × θ.`, ask: T`Calculez θ′, en radians.`, unit: 'rad', ans: thp, tol: 0.02 },
-        { kind: 'num', help: T`Pour passer des radians aux degrés, multipliez par \frac{180}{π}.`, ask: T`Convertissez θ′ en degrés.`, unit: '°', ans, tol: 0.02 }
+        { q: 0, kind: 'qcm', help: T`Une lunette afocale donne d'un objet à l'infini une image à l'infini : pour cela, deux foyers doivent coïncider.`, ask: T`Quelle condition rend la lunette afocale ?`, opts: afo },
+        { q: 1, kind: 'num', help: T`*G* = \frac{*f*′_{1}}{*f*′_{2}} = \frac{${fx(p.f1)}}{${p.f2}}.`, ask: T`Calculez le grossissement *G*.`, unit: '', ans: G, tol: 0.01 },
+        { q: 2, kind: 'num', help: T`Pour un petit angle, θ ≈ tan θ = \frac{diamètre}{distance}, les deux longueurs dans la même unité.`, ask: T`Calculez le diamètre apparent θ de Phobos à l'œil nu, en radians.`, unit: 'rad', ans: th, tol: 0.015 },
+        { q: 3, kind: 'num', help: T`*G* = \frac{θ′}{θ}, donc θ′ = *G* × θ.`, ask: T`Calculez θ′, en radians.`, unit: 'rad', ans: thp, tol: 0.02 },
+        { q: 3, kind: 'num', help: T`Pour passer des radians aux degrés, multipliez par \frac{180}{π}.`, ask: T`Convertissez θ′ en degrés.`, unit: '°', ans, tol: 0.02 }
       ],
       hints: [T`À l'œil nu, θ ≈ \frac{diamètre}{distance}, en radians. Lunette afocale : *G* = \frac{θ′}{θ} = \frac{*f*′_{1}}{*f*′_{2}}.`,
         T`θ = \frac{22}{6${NN}000} rad et *G* = \frac{${fx(p.f1)}}{${p.f2}}, donc θ′ = *G* × θ. Terminez par la conversion en degrés.`],
@@ -448,12 +454,12 @@ PZ.push({ id: '2E', mod: 1, dev: 'Sirène', title: 'Sirène d\'évacuation', ico
           okmsg: T`*L*_{2} = ${p.L1} − ${n(Ag, 3)} − ${p.Ab} = ${Q(ans, 3, 'dB')}. ${verdict}` }
       ],
       guide: [
-        { kind: 'qcm', help: T`*I* = \frac{*P*}{4π*d*^{2}} : l'intensité est inversement proportionnelle au carré de la distance.`, ask: T`Si la distance à la sirène est multipliée par *k*, l'intensité sonore est…`, opts: OPT(['divisée par *k*^{2}', 'divisée par *k*', 'multipliée par *k*', 'inchangée'], 0) },
-        { kind: 'num', help: T`Le niveau *L*_{1} est mesuré à 1,0 m, le poste de repos est à ${n(p.d, 2)} m.`, ask: T`Par combien la distance est-elle multipliée entre *d*_{1} et *d*_{2} ?`, unit: '', ans: p.d, tol: 0.01 },
-        { kind: 'num', help: T`*A*_{géo} = 10 log(\frac{*I*_{1}}{*I*_{2}}) = 10 log(*k*^{2}) = 20 log *k*.`, ask: T`Calculez l'atténuation géométrique *A*_{géo}.`, unit: 'dB', ans: Ag, tolAbs: 0.3 },
-        { kind: 'num', help: T`Sans la cloison, *L*_{2} = *L*_{1} − *A*_{géo}.`, ask: T`Quel serait le niveau au poste de repos sans la cloison ?`, unit: 'dB', ans: Lsans, tolAbs: 0.3 },
-        { kind: 'qcm', help: T`Le matériau de la cloison absorbe une partie de l'énergie de l'onde.`, ask: T`De quel type est l'atténuation due à la cloison ?`, opts: absO },
-        { kind: 'num', help: T`Les atténuations en décibels s'ajoutent : retranchez encore ${p.Ab} dB.`, ask: T`Calculez le niveau *L*_{2} au poste de repos, cloison comprise.`, unit: 'dB', ans, tolAbs: 0.3 }
+        { q: 0, kind: 'qcm', help: T`*I* = \frac{*P*}{4π*d*^{2}} : l'intensité est inversement proportionnelle au carré de la distance.`, ask: T`Si la distance à la sirène est multipliée par *k*, l'intensité sonore est…`, opts: OPT(['divisée par *k*^{2}', 'divisée par *k*', 'multipliée par *k*', 'inchangée'], 0) },
+        { q: 1, kind: 'num', help: T`Le niveau *L*_{1} est mesuré à 1,0 m, le poste de repos est à ${n(p.d, 2)} m.`, ask: T`Par combien la distance est-elle multipliée entre *d*_{1} et *d*_{2} ?`, unit: '', ans: p.d, tol: 0.01 },
+        { q: 1, kind: 'num', help: T`*A*_{géo} = 10 log(\frac{*I*_{1}}{*I*_{2}}) = 10 log(*k*^{2}) = 20 log *k*.`, ask: T`Calculez l'atténuation géométrique *A*_{géo}.`, unit: 'dB', ans: Ag, tolAbs: 0.3 },
+        { q: 2, kind: 'qcm', help: T`Le matériau de la cloison absorbe une partie de l'énergie de l'onde.`, ask: T`De quel type est l'atténuation due à la cloison ?`, opts: absO },
+        { q: 3, kind: 'num', help: T`Sans la cloison, *L*_{2} = *L*_{1} − *A*_{géo}.`, ask: T`Quel serait le niveau au poste de repos sans la cloison ?`, unit: 'dB', ans: Lsans, tolAbs: 0.3 },
+        { q: 3, kind: 'num', help: T`Les atténuations en décibels s'ajoutent : retranchez encore ${p.Ab} dB.`, ask: T`Calculez le niveau *L*_{2} au poste de repos, cloison comprise.`, unit: 'dB', ans, tolAbs: 0.3 }
       ],
       hints: [T`Quand la distance est multipliée par *k*, l'intensité est divisée par *k*^{2} : le niveau baisse de 20 log *k*. Une cloison ajoute une atténuation par absorption.`,
         T`*L*_{2} = *L*_{1} − 20 log(\frac{*d*_{2}}{*d*_{1}}) − *A*_{cloison}, avec *d*_{1} = 1,0 m et *d*_{2} = ${n(p.d, 2)} m.`],
@@ -490,13 +496,13 @@ PZ.push({ id: '3A', mod: 2, dev: 'Électrolyseur', title: 'Réserve de dioxygèn
           okmsg: T`*Q* = *n*(e^{−}) × *F* = ${Q(Qc, 3, 'C')} et Δ*t* = \frac{*Q*}{*I*} = ${Q(dt, 3, 's')}, soit ${Q(ans, 3, 'min')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Dans un électrolyseur, c'est le générateur qui impose le sens de circulation des électrons.`, ask: T`Une électrolyse est une transformation…`, opts: OPT(['forcée, grâce à l\'énergie électrique d\'un générateur', 'spontanée, qui fournit de l\'énergie électrique'], 0) },
-        { kind: 'qcm', help: T`Une oxydation est une perte d'électrons ; elle a lieu à l'anode.`, ask: T`Dans 2 ${CH.H2O} → ${CH.O2} + 4 H^{+} + 4 e^{−}, que se passe-t-il ?`, opts: elec },
-        { kind: 'num', help: T`Lisez le nombre devant e^{−} dans la demi-équation.`, ask: T`Combien d'électrons sont libérés pour une molécule de dioxygène formée ?`, unit: '', ans: 4, tolAbs: 0.4 },
-        { kind: 'num', help: T`*n*(e^{−}) = 4 × *n*(${CH.O2}) = 4 × ${n(p.nO, 2)}.`, ask: T`Calculez *n*(e^{−}).`, unit: 'mol', ans: ne, tol: 0.015 },
-        { kind: 'num', help: T`Charge transportée par *n*(e^{−}) moles d'électrons : *Q* = *n*(e^{−}) × *F*.`, ask: T`Calculez la charge *Q*, en coulombs.`, unit: 'C', ans: Qc, tol: 0.015 },
-        { kind: 'num', help: T`*Q* = *I* × Δ*t*, donc Δ*t* = \frac{*Q*}{*I*}, en secondes.`, ask: T`Calculez la durée Δ*t*, en secondes.`, unit: 's', ans: dt, tol: 0.015 },
-        { kind: 'num', help: T`1 min = 60 s.`, ask: T`Convertissez Δ*t* en minutes.`, unit: 'min', ans, tol: 0.015 }
+        { q: 0, kind: 'qcm', help: T`Dans un électrolyseur, c'est le générateur qui impose le sens de circulation des électrons.`, ask: T`Une électrolyse est une transformation…`, opts: OPT(['forcée, grâce à l\'énergie électrique d\'un générateur', 'spontanée, qui fournit de l\'énergie électrique'], 0) },
+        { q: 0, kind: 'qcm', help: T`Une oxydation est une perte d'électrons ; elle a lieu à l'anode.`, ask: T`Dans 2 ${CH.H2O} → ${CH.O2} + 4 H^{+} + 4 e^{−}, que se passe-t-il ?`, opts: elec },
+        { q: 1, kind: 'num', help: T`Lisez le nombre devant e^{−} dans la demi-équation.`, ask: T`Combien d'électrons sont libérés pour une molécule de dioxygène formée ?`, unit: '', ans: 4, tolAbs: 0.4 },
+        { q: 1, kind: 'num', help: T`*n*(e^{−}) = 4 × *n*(${CH.O2}) = 4 × ${n(p.nO, 2)}.`, ask: T`Calculez *n*(e^{−}).`, unit: 'mol', ans: ne, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`Charge transportée par *n*(e^{−}) moles d'électrons : *Q* = *n*(e^{−}) × *F*.`, ask: T`Calculez la charge *Q*, en coulombs.`, unit: 'C', ans: Qc, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`*Q* = *I* × Δ*t*, donc Δ*t* = \frac{*Q*}{*I*}, en secondes.`, ask: T`Calculez la durée Δ*t*, en secondes.`, unit: 's', ans: dt, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`1 min = 60 s.`, ask: T`Convertissez Δ*t* en minutes.`, unit: 'min', ans, tol: 0.015 }
       ],
       hints: [T`La charge qui traverse l'électrolyseur vaut *Q* = *I* × Δ*t*, et aussi *Q* = *n*(e^{−}) × *F*. La demi-équation relie *n*(e^{−}) à *n*(${CH.O2}).`,
         T`*n*(e^{−}) = 4 *n*(${CH.O2}), donc Δ*t* = \frac{4 *n*(${CH.O2}) × *F*}{*I*}, en secondes.`],
@@ -527,11 +533,11 @@ PZ.push({ id: '3B', mod: 2, dev: 'Recycleur d\'air', title: 'pH de la boucle d\'
           okmsg: T`${rap} = 10^{${fx(p.pH, 1)} − 6,4} = ${n(r, 3)}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Un acide est une espèce capable de céder un proton H^{+}. ${CH.HCO3} a un H de moins que ${CH.CO2},${CH.H2O} (soit H_{2}CO_{3}).`, ask: T`Dans le couple ${CH.CO2},${CH.H2O} / ${CH.HCO3}, quelle est la forme acide ?`, opts: OPT([CH.CO2 + ',' + CH.H2O, CH.HCO3], 0) },
-        { kind: 'qcm', help: T`L'acide cède son proton à l'eau, qui devient l'ion oxonium ${CH.H3O}.`, ask: T`Quelle équation modélise la réaction de cet acide avec l'eau ?`, opts: eq },
-        { kind: 'qcm', help: T`Sur le diagramme de prédominance, l'acide prédomine pour pH &lt; p*K*_{A} et la base pour pH &gt; p*K*_{A}.`, ask: T`Comparez le pH de la boucle au p*K*_{A}. Quelle espèce prédomine ?`, opts: pred },
-        { kind: 'num', help: T`pH = p*K*_{A} + log(${rap}), donc log(${rap}) = pH − p*K*_{A}.`, ask: T`Calculez log(${rap}).`, unit: '', ans: d, tolAbs: 0.02 },
-        { kind: 'num', help: T`Si log *x* = *a*, alors *x* = 10^{*a*}.`, ask: T`Calculez le rapport ${rap}.`, unit: '', ans: r, tol: 0.03 }
+        { q: 0, kind: 'qcm', help: T`Un acide est une espèce capable de céder un proton H^{+}. ${CH.HCO3} a un H de moins que ${CH.CO2},${CH.H2O} (soit H_{2}CO_{3}).`, ask: T`Dans le couple ${CH.CO2},${CH.H2O} / ${CH.HCO3}, quelle est la forme acide ?`, opts: OPT([CH.CO2 + ',' + CH.H2O, CH.HCO3], 0) },
+        { q: 0, kind: 'qcm', help: T`L'acide cède son proton à l'eau, qui devient l'ion oxonium ${CH.H3O}.`, ask: T`Quelle équation modélise la réaction de cet acide avec l'eau ?`, opts: eq },
+        { q: 1, kind: 'qcm', help: T`Sur le diagramme de prédominance, l'acide prédomine pour pH &lt; p*K*_{A} et la base pour pH &gt; p*K*_{A}.`, ask: T`Comparez le pH de la boucle au p*K*_{A}. Quelle espèce prédomine ?`, opts: pred },
+        { q: 2, kind: 'num', help: T`pH = p*K*_{A} + log(${rap}), donc log(${rap}) = pH − p*K*_{A}.`, ask: T`Calculez log(${rap}).`, unit: '', ans: d, tolAbs: 0.02 },
+        { q: 2, kind: 'num', help: T`Si log *x* = *a*, alors *x* = 10^{*a*}.`, ask: T`Calculez le rapport ${rap}.`, unit: '', ans: r, tol: 0.03 }
       ],
       hints: [T`Pour un couple acide/base : pH = p*K*_{A} + log(\frac{[base]}{[acide]}). Si pH &gt; p*K*_{A}, la base prédomine.`,
         T`${rap} = 10^{pH − p*K*_{A}}.`],
@@ -570,13 +576,13 @@ PZ.push({ id: '3C', mod: 2, dev: 'Burette automatique', title: 'Dosage de l\'eau
           okmsg: T`*C*_{A} = \frac{*C*_{B} × *V*_{E}}{*V*_{A}} = ${Q(p.Ca, 2, 'mmol·L^{−1}')}. ${verdict}` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Le titrant est l'ion hydroxyde, une base ; le titré est l'acide méthanoïque.`, ask: T`Quelle est l'équation de la réaction support du titrage ?`, opts: eq },
-        { kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Qu'est-ce que l'équivalence d'un titrage ?`, opts: OPT(['Le moment où les réactifs ont été introduits dans les proportions stœchiométriques', 'Le moment où le pH vaut 7', 'Le moment où tout le réactif titrant a été versé', 'Le moment où le pH vaut le p*K*_{A}'], 0) },
-        Object.assign({ help: T`Le programme calcule, pour chaque intervalle entre deux mesures, la variation du pH divisée par la variation de volume. L'équivalence est là où ce taux est maximal.` }, pyq),
-        { kind: 'num', help: T`Avec un suivi pH-métrique, l'équivalence se repère au saut de pH : le volume où le pH augmente le plus vite. Versez par 0,2 mL dans cette zone.`, ask: T`Lisez le volume *V*_{E} versé à l'équivalence.`, unit: 'mL', ans: Ve, tol: 0.05 },
-        { kind: 'num', help: T`*n*(HO^{−}) = *C*_{B} × *V*_{E}. Avec *C*_{B} en mol·L^{−1} et *V*_{E} en mL, le résultat sort en mmol.`, ask: T`Calculez la quantité d'ions hydroxyde versée à l'équivalence, en mmol.`, unit: 'mmol', ans: nb, tol: 0.05 },
-        { kind: 'num', help: T`D'après l'équation, une mole d'acide réagit avec une mole d'ions hydroxyde.`, ask: T`Quelle quantité d'acide méthanoïque contenait le prélèvement, en mmol ?`, unit: 'mmol', ans: nb, tol: 0.05 },
-        { kind: 'num', help: T`*C*_{A} = \frac{*n*(HCOOH)}{*V*_{A}}, avec *V*_{A} = 20,0 mL = 0,0200 L.`, ask: T`Calculez *C*_{A}, en mmol·L^{−1}.`, unit: 'mmol·L^{−1}', ans: p.Ca, tol: 0.045 }
+        { q: 0, kind: 'qcm', help: T`Le titrant est l'ion hydroxyde, une base ; le titré est l'acide méthanoïque.`, ask: T`Quelle est l'équation de la réaction support du titrage ?`, opts: eq },
+        { q: 1, kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Qu'est-ce que l'équivalence d'un titrage ?`, opts: OPT(['Le moment où les réactifs ont été introduits dans les proportions stœchiométriques', 'Le moment où le pH vaut 7', 'Le moment où tout le réactif titrant a été versé', 'Le moment où le pH vaut le p*K*_{A}'], 0) },
+        Object.assign({ q: 1, help: T`Le programme calcule, pour chaque intervalle entre deux mesures, la variation du pH divisée par la variation de volume. L'équivalence est là où ce taux est maximal.` }, pyq),
+        { q: 2, kind: 'num', help: T`Avec un suivi pH-métrique, l'équivalence se repère au saut de pH : le volume où le pH augmente le plus vite. Versez par 0,2 mL dans cette zone.`, ask: T`Lisez le volume *V*_{E} versé à l'équivalence.`, unit: 'mL', ans: Ve, tol: 0.05 },
+        { q: 3, kind: 'num', help: T`*n*(HO^{−}) = *C*_{B} × *V*_{E}. Avec *C*_{B} en mol·L^{−1} et *V*_{E} en mL, le résultat sort en mmol.`, ask: T`Calculez la quantité d'ions hydroxyde versée à l'équivalence, en mmol.`, unit: 'mmol', ans: nb, tol: 0.05 },
+        { q: 3, kind: 'num', help: T`D'après l'équation, une mole d'acide réagit avec une mole d'ions hydroxyde.`, ask: T`Quelle quantité d'acide méthanoïque contenait le prélèvement, en mmol ?`, unit: 'mmol', ans: nb, tol: 0.05 },
+        { q: 3, kind: 'num', help: T`*C*_{A} = \frac{*n*(HCOOH)}{*V*_{A}}, avec *V*_{A} = 20,0 mL = 0,0200 L.`, ask: T`Calculez *C*_{A}, en mmol·L^{−1}.`, unit: 'mmol·L^{−1}', ans: p.Ca, tol: 0.045 }
       ],
       hints: [T`L'équivalence correspond au saut de pH : c'est le volume pour lequel le pH augmente le plus vite. Versez par 0,2 mL dans cette zone pour la repérer précisément.`,
         T`À l'équivalence, les réactifs ont été introduits dans les proportions stœchiométriques : *C*_{A} × *V*_{A} = *C*_{B} × *V*_{E}.`],
@@ -616,12 +622,12 @@ PZ.push({ id: '3D', mod: 2, dev: 'Spectrophotomètre', title: 'Fer dans l\'eau f
           okmsg: T`*C* = ${p.dil} × ${n(Cd, 2)} = ${Q(ans, 2, 'mg·L^{−1}')}. ${verdict}` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Regardez si les points sont alignés et si la droite passe par l'origine.`, ask: T`Que montre la courbe d'étalonnage ?`, opts: bl },
-        { kind: 'num', help: T`Choisissez un point de la droite éloigné de l'origine, par exemple *C* = 10 mg·L^{−1} : *k* = \frac{*A*}{*C*}.`, ask: T`Calculez le coefficient directeur *k* de la droite, en L·mg^{−1}.`, unit: 'L·mg^{−1}', ans: k, tol: 0.03 },
-        { kind: 'num', help: T`*A* = *k* × *C*, donc *C*_{d} = \frac{*A*}{*k*} = \frac{${fx(p.A, 2)}}{${fx(k, 2)}}.`, ask: T`Calculez la concentration *C*_{d} de la solution diluée.`, unit: 'mg·L^{−1}', ans: Cd, tol: 0.04 },
-        Object.assign({ help: T`Le programme modélise les points par une droite : coeffs[0] est le coefficient directeur *a*. La loi s'écrit *A* = *a* × *C*.` }, pyq),
-        { kind: 'qcm', help: T`Diluer, c'est ajouter du solvant : la même quantité de fer se retrouve dans un volume plus grand.`, ask: T`L'échantillon a été dilué ${p.dil} fois. Par rapport à l'eau filtrée, la solution mesurée est…`, opts: OPT([p.dil + ' fois moins concentrée', p.dil + ' fois plus concentrée', 'aussi concentrée'], 0) },
-        { kind: 'num', help: T`*C* = ${p.dil} × *C*_{d}.`, ask: T`Calculez la concentration *C* de l'eau filtrée.`, unit: 'mg·L^{−1}', ans, tol: 0.04 }
+        { q: 0, kind: 'qcm', help: T`Regardez si les points sont alignés et si la droite passe par l'origine.`, ask: T`Que montre la courbe d'étalonnage ?`, opts: bl },
+        { q: 1, kind: 'num', help: T`Choisissez un point de la droite éloigné de l'origine, par exemple *C* = 10 mg·L^{−1} : *k* = \frac{*A*}{*C*}.`, ask: T`Calculez le coefficient directeur *k* de la droite, en L·mg^{−1}.`, unit: 'L·mg^{−1}', ans: k, tol: 0.03 },
+        { q: 1, kind: 'num', help: T`*A* = *k* × *C*, donc *C*_{d} = \frac{*A*}{*k*} = \frac{${fx(p.A, 2)}}{${fx(k, 2)}}.`, ask: T`Calculez la concentration *C*_{d} de la solution diluée.`, unit: 'mg·L^{−1}', ans: Cd, tol: 0.04 },
+        Object.assign({ q: 2, help: T`Le programme modélise les points par une droite : coeffs[0] est le coefficient directeur *a*. La loi s'écrit *A* = *a* × *C*.` }, pyq),
+        { q: 3, kind: 'qcm', help: T`Diluer, c'est ajouter du solvant : la même quantité de fer se retrouve dans un volume plus grand.`, ask: T`L'échantillon a été dilué ${p.dil} fois. Par rapport à l'eau filtrée, la solution mesurée est…`, opts: OPT([p.dil + ' fois moins concentrée', p.dil + ' fois plus concentrée', 'aussi concentrée'], 0) },
+        { q: 3, kind: 'num', help: T`*C* = ${p.dil} × *C*_{d}.`, ask: T`Calculez la concentration *C* de l'eau filtrée.`, unit: 'mg·L^{−1}', ans, tol: 0.04 }
       ],
       hints: [T`Loi de Beer-Lambert : l'absorbance est proportionnelle à la concentration. Reportez *A* = ${fx(p.A, 2)} sur la droite d'étalonnage et lisez la concentration de la solution diluée.`,
         T`La solution mesurée a été diluée ${p.dil} fois : l'eau filtrée est ${p.dil} fois plus concentrée que la valeur lue.`],
@@ -651,12 +657,12 @@ PZ.push({ id: '3E', mod: 2, dev: 'Bouteille de secours', title: 'Autonomie de la
           okmsg: T`L'équipage consomme 3 × 1,1 = 3,3 mol·h^{−1} : autonomie \frac{${n(nn, 3)}}{3,3} = ${Q(ans, 3, 'h')}.` }
       ],
       guide: [
-        { kind: 'num', help: T`*T*(K) = θ(°C) + 273.`, ask: T`Convertissez la température en kelvins.`, unit: 'K', ans: Tk, tolAbs: 0.6 },
-        { kind: 'num', help: T`1 bar = 10^{5} Pa.`, ask: T`Convertissez la pression en pascals.`, unit: 'Pa', ans: Pa, tol: 0.01 },
-        { kind: 'num', help: T`1 L = 10^{−3} m^{3}.`, ask: T`Convertissez le volume en mètres cubes.`, unit: 'm^{3}', ans: Vm, tol: 0.01 },
-        { kind: 'num', help: T`*n* = \frac{*P* *V*}{*R* *T*}, avec les valeurs en unités SI.`, ask: T`Calculez la quantité de matière *n* de dioxygène.`, unit: 'mol', ans: nn, tol: 0.02 },
-        { kind: 'num', help: T`Trois personnes consomment chacune 1,1 mol par heure.`, ask: T`Quelle quantité de dioxygène l'équipage consomme-t-il par heure ?`, unit: 'mol·h^{−1}', ans: 3.3, tol: 0.01 },
-        { kind: 'num', help: T`Autonomie = \frac{*n*}{consommation horaire}.`, ask: T`Calculez l'autonomie, en heures.`, unit: 'h', ans, tol: 0.02 }
+        { q: 0, kind: 'num', help: T`*T*(K) = θ(°C) + 273.`, ask: T`Convertissez la température en kelvins.`, unit: 'K', ans: Tk, tolAbs: 0.6 },
+        { q: 0, kind: 'num', help: T`1 bar = 10^{5} Pa.`, ask: T`Convertissez la pression en pascals.`, unit: 'Pa', ans: Pa, tol: 0.01 },
+        { q: 0, kind: 'num', help: T`1 L = 10^{−3} m^{3}.`, ask: T`Convertissez le volume en mètres cubes.`, unit: 'm^{3}', ans: Vm, tol: 0.01 },
+        { q: 1, kind: 'num', help: T`*n* = \frac{*P* *V*}{*R* *T*}, avec les valeurs en unités SI.`, ask: T`Calculez la quantité de matière *n* de dioxygène.`, unit: 'mol', ans: nn, tol: 0.02 },
+        { q: 2, kind: 'num', help: T`Trois personnes consomment chacune 1,1 mol par heure.`, ask: T`Quelle quantité de dioxygène l'équipage consomme-t-il par heure ?`, unit: 'mol·h^{−1}', ans: 3.3, tol: 0.01 },
+        { q: 2, kind: 'num', help: T`Autonomie = \frac{*n*}{consommation horaire}.`, ask: T`Calculez l'autonomie, en heures.`, unit: 'h', ans, tol: 0.02 }
       ],
       hints: [T`*n* = \frac{*P* *V*}{*R* *T*}, avec *P* en pascals, *V* en mètres cubes et *T* en kelvins.`,
         T`*P* = ${p.P} × 10^{5} Pa ; *V* = ${n(p.V, 3)} × 10^{−3} m^{3} ; *T* = ${Tk} K. Autonomie : \frac{*n*}{3 × 1,1} heures.`],
@@ -698,13 +704,13 @@ PZ.push({ id: '4A', mod: 3, dev: 'Vanne du réacteur', title: 'Purge du circuit'
           okmsg: T`*t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}) = ${Q(ans, 3, 'min')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`C'est la définition du cours. Pour un réactif totalement consommé, c'est aussi la durée au bout de laquelle sa concentration a été divisée par 2.`, ask: T`Qu'est-ce que le temps de demi-réaction *t*_{1/2} ?`, opts: def },
-        { kind: 'num', help: T`*C*_{0} = ${Q(p.C0, 2, 'mmol·L^{−1}')} se lit à *t* = 0.`, ask: T`Quelle concentration correspond à la moitié de la concentration initiale ?`, unit: 'mmol·L^{−1}', ans: p.C0 / 2, tol: 0.02 },
-        { kind: 'num', help: T`Sur la courbe, cherchez l'abscisse du point d'ordonnée ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')}.`, ask: T`Lisez le temps de demi-réaction *t*_{1/2}.`, unit: 'min', ans: p.th, tol: 0.06 },
-        { kind: 'num', help: T`*k* × *t*_{1/2} = ln 2, donc *k* = \frac{ln 2}{*t*_{1/2}}.`, ask: T`Calculez *k*, en min^{−1}.`, unit: 'min^{−1}', ans: k, tol: 0.06 },
-        Object.assign({ help: T`Une boucle while répète son bloc tant que sa condition est vraie. Ici, on veut continuer tant que la vanne doit rester fermée.` }, pyq),
-        { kind: 'num', help: T`À la date cherchée, *C* = ${Q(p.Cf, 2, 'mmol·L^{−1}')} et e^{*k**t*} = \frac{*C*_{0}}{*C*}.`, ask: T`Calculez le rapport \frac{*C*_{0}}{*C*}.`, unit: '', ans: r, tol: 0.01 },
-        { kind: 'num', help: T`On prend le logarithme népérien : *k**t* = ln(\frac{*C*_{0}}{*C*}), donc *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}).`, ask: T`Calculez la durée *t* avant la réouverture de la vanne.`, unit: 'min', ans, tol: 0.06 }
+        { q: 0, kind: 'qcm', help: T`C'est la définition du cours. Pour un réactif totalement consommé, c'est aussi la durée au bout de laquelle sa concentration a été divisée par 2.`, ask: T`Qu'est-ce que le temps de demi-réaction *t*_{1/2} ?`, opts: def },
+        { q: 0, kind: 'num', help: T`*C*_{0} = ${Q(p.C0, 2, 'mmol·L^{−1}')} se lit à *t* = 0.`, ask: T`Quelle concentration correspond à la moitié de la concentration initiale ?`, unit: 'mmol·L^{−1}', ans: p.C0 / 2, tol: 0.02 },
+        { q: 0, kind: 'num', help: T`Sur la courbe, cherchez l'abscisse du point d'ordonnée ${Q(p.C0 / 2, 2, 'mmol·L^{−1}')}.`, ask: T`Lisez le temps de demi-réaction *t*_{1/2}.`, unit: 'min', ans: p.th, tol: 0.06 },
+        { q: 1, kind: 'num', help: T`*k* × *t*_{1/2} = ln 2, donc *k* = \frac{ln 2}{*t*_{1/2}}.`, ask: T`Calculez *k*, en min^{−1}.`, unit: 'min^{−1}', ans: k, tol: 0.06 },
+        Object.assign({ q: 2, help: T`Une boucle while répète son bloc tant que sa condition est vraie. Ici, on veut continuer tant que la vanne doit rester fermée.` }, pyq),
+        { q: 3, kind: 'num', help: T`À la date cherchée, *C* = ${Q(p.Cf, 2, 'mmol·L^{−1}')} et e^{*k**t*} = \frac{*C*_{0}}{*C*}.`, ask: T`Calculez le rapport \frac{*C*_{0}}{*C*}.`, unit: '', ans: r, tol: 0.01 },
+        { q: 3, kind: 'num', help: T`On prend le logarithme népérien : *k**t* = ln(\frac{*C*_{0}}{*C*}), donc *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}).`, ask: T`Calculez la durée *t* avant la réouverture de la vanne.`, unit: 'min', ans, tol: 0.06 }
       ],
       hints: [T`Le temps de demi-réaction *t*_{1/2} est la durée au bout de laquelle la concentration du réactif a été divisée par 2. Pour une loi d'ordre 1, *k* = \frac{ln 2}{*t*_{1/2}}.`,
         T`[${CH.H2O2}] = *C*_{0} × e^{−*k**t*}, donc *t* = \frac{1}{*k*} × ln(\frac{*C*_{0}}{*C*}).`],
@@ -742,11 +748,11 @@ PZ.push({ id: '4B', mod: 3, dev: 'Bain de régénération', title: 'Sens d\'évo
           okmsg: tex(concl) }
       ],
       guide: [
-        { kind: 'qcm', help: T`À l'équilibre, le quotient de réaction ne varie plus.`, ask: T`Que vaut le quotient de réaction quand le système a atteint l'équilibre ?`, opts: OPT(['La constante d\'équilibre *K*', '1', '0', 'Il dépend de la composition initiale'], 0) },
-        { kind: 'qcm', help: T`Les produits (à droite de l'équation) au numérateur, les réactifs (à gauche) au dénominateur.`, ask: T`Quelle est l'expression de *Q*_{r} ?`, opts: expr },
-        { kind: 'num', help: T`Remplacez chaque concentration par sa valeur initiale : \frac{${n(c, 2)} × ${n(d, 2)}}{${n(a, 2)} × ${n(b, 2)}}. Les unités se simplifient.`, ask: T`Calculez *Q*_{r,i}.`, unit: '', ans: Qr, tol: 0.02 },
-        { kind: 'qcm', help: T`Comparez ${n(Qr, 2)} à *K* = 10.`, ask: T`Comment *Q*_{r,i} se situe-t-il par rapport à *K* ?`, opts: cmp },
-        { kind: 'qcm', help: T`Le système évolue de façon que *Q*_{r} se rapproche de *K*. Pour que *Q*_{r} augmente, il faut former des produits ; pour qu'il diminue, il faut former des réactifs.`, ask: T`Dans quel sens le mélange évolue-t-il spontanément ?`, opts: sensO }
+        { q: 0, kind: 'qcm', help: T`Les produits (à droite de l'équation) au numérateur, les réactifs (à gauche) au dénominateur.`, ask: T`Quelle est l'expression de *Q*_{r} ?`, opts: expr },
+        { q: 1, kind: 'num', help: T`Remplacez chaque concentration par sa valeur initiale : \frac{${n(c, 2)} × ${n(d, 2)}}{${n(a, 2)} × ${n(b, 2)}}. Les unités se simplifient.`, ask: T`Calculez *Q*_{r,i}.`, unit: '', ans: Qr, tol: 0.02 },
+        { q: 2, kind: 'qcm', help: T`À l'équilibre, le quotient de réaction ne varie plus.`, ask: T`Que vaut le quotient de réaction quand le système a atteint l'équilibre ?`, opts: OPT(['La constante d\'équilibre *K*', '1', '0', 'Il dépend de la composition initiale'], 0) },
+        { q: 2, kind: 'qcm', help: T`Comparez ${n(Qr, 2)} à *K* = 10.`, ask: T`Comment *Q*_{r,i} se situe-t-il par rapport à *K* ?`, opts: cmp },
+        { q: 2, kind: 'qcm', help: T`Le système évolue de façon que *Q*_{r} se rapproche de *K*. Pour que *Q*_{r} augmente, il faut former des produits ; pour qu'il diminue, il faut former des réactifs.`, ask: T`Dans quel sens le mélange évolue-t-il spontanément ?`, opts: sensO }
       ],
       hints: [T`*Q*_{r} = \frac{[HCOO^{−}] × [CH_{3}COOH]}{[HCOOH] × [CH_{3}COO^{−}]} : les produits au numérateur, les réactifs au dénominateur.`,
         T`Comparez *Q*_{r,i} à *K*. Si *Q*_{r,i} &lt; *K*, le système évolue dans le sens direct. Si *Q*_{r,i} &gt; *K*, dans le sens inverse. Si *Q*_{r,i} = *K*, il est à l'équilibre.`],
@@ -776,11 +782,11 @@ PZ.push({ id: '4C', mod: 3, dev: 'Réacteur de Sabatier', title: 'Rendement du r
           okmsg: T`η = \frac{${n(p.m, 3)}}{${n(mmax, 3)}} = ${n(ans / 100, 2)}, soit ${n(ans, 2)} %.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Le réactif limitant est celui qui est entièrement consommé. Ici, le dioxyde de carbone est en excès.`, ask: T`Quel est le réactif limitant ?`, opts: OPT(['Le dihydrogène ' + CH.H2, 'Le dioxyde de carbone ' + CH.CO2], 0) },
-        { kind: 'num', help: T`D'après l'équation, 4 moles de ${CH.H2} donnent 1 mole de ${CH.CH4} : *n*_{max} = \frac{${p.nH}}{4}.`, ask: T`Calculez la quantité maximale de méthane *n*_{max}.`, unit: 'mol', ans: nmax, tol: 0.01 },
-        { kind: 'num', help: T`*m*_{max} = *n*_{max} × *M*(${CH.CH4}).`, ask: T`Calculez la masse maximale de méthane, en grammes.`, unit: 'g', ans: mg, tol: 0.01 },
-        { kind: 'num', help: T`1 kg = 1 000 g.`, ask: T`Convertissez cette masse en kilogrammes.`, unit: 'kg', ans: mmax, tol: 0.015 },
-        { kind: 'num', help: T`η = \frac{*m*_{obtenue}}{*m*_{max}}, puis × 100 pour un pourcentage.`, ask: T`Calculez le rendement η, en pourcentage.`, unit: '%', ans, tol: 0.015 }
+        { q: 0, kind: 'qcm', help: T`Le réactif limitant est celui qui est entièrement consommé. Ici, le dioxyde de carbone est en excès.`, ask: T`Quel est le réactif limitant ?`, opts: OPT(['Le dihydrogène ' + CH.H2, 'Le dioxyde de carbone ' + CH.CO2], 0) },
+        { q: 1, kind: 'num', help: T`D'après l'équation, 4 moles de ${CH.H2} donnent 1 mole de ${CH.CH4} : *n*_{max} = \frac{${p.nH}}{4}.`, ask: T`Calculez la quantité maximale de méthane *n*_{max}.`, unit: 'mol', ans: nmax, tol: 0.01 },
+        { q: 1, kind: 'num', help: T`*m*_{max} = *n*_{max} × *M*(${CH.CH4}).`, ask: T`Calculez la masse maximale de méthane, en grammes.`, unit: 'g', ans: mg, tol: 0.01 },
+        { q: 1, kind: 'num', help: T`1 kg = 1 000 g.`, ask: T`Convertissez cette masse en kilogrammes.`, unit: 'kg', ans: mmax, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`η = \frac{*m*_{obtenue}}{*m*_{max}}, puis × 100 pour un pourcentage.`, ask: T`Calculez le rendement η, en pourcentage.`, unit: '%', ans, tol: 0.015 }
       ],
       hints: [T`Le rendement est le rapport entre la quantité de produit obtenue et la quantité maximale attendue. Ici, le dihydrogène est le réactif limitant.`,
         T`*n*_{max}(${CH.CH4}) = \frac{*n*(${CH.H2})}{4}, puis *m*_{max} = *n*_{max} × *M*, puis η = \frac{*m*_{obtenue}}{*m*_{max}}.`],
@@ -833,11 +839,11 @@ PZ.push({ id: '4D', mod: 3, dev: 'Spectromètre infrarouge', title: 'Le fût san
         { kind: 'qcm', ask: T`Quelle espèce ce fût contient-il ?`, opts: species, okmsg: tex(sol) }
       ],
       guide: [
-        { kind: 'qcm', help: T`Chaque liaison absorbe le rayonnement infrarouge dans un domaine de nombres d'onde caractéristique.`, ask: T`Que signale une bande d'absorption sur un spectre infrarouge ?`, opts: OPT(['La présence d\'un type de liaison dans la molécule', 'La masse de la molécule', 'La couleur de l\'espèce', 'La concentration de l\'espèce'], 0) },
-        { kind: 'qcm', help: T`Lisez la table des données : quelles liaisons donnent une bande large au-dessus de 2 500 cm^{−1} ?`, ask: T`Quelle liaison donne une bande forte et large au-dessus de 2 500 cm^{−1} ?`, opts: OPT(['La liaison O–H', 'La liaison C=O', 'La liaison C–O', 'La liaison C–H'], 0) },
-        { kind: 'qcm', help: T`Ignorez les bandes fines vers 2 900 cm^{−1} (liaisons C–H). Comparez la position et la largeur de la bande aux données.`, ask: T`Ce spectre présente-t-il une bande large au-dessus de 2 500 cm^{−1} ?`, opts: oh },
-        { kind: 'qcm', help: T`Cherchez une bande forte et fine entre 1 650 et 1 750 cm^{−1} et lisez sa position au trait près.`, ask: T`Ce spectre présente-t-il une bande C=O ?`, opts: co },
-        { kind: 'qcm', help: T`Rassemblez vos deux observations et comparez aux groupes caractéristiques des quatre espèces.`, ask: T`Quelle espèce ce fût contient-il ?`, opts: species }
+        { q: 0, kind: 'qcm', help: T`Chaque liaison absorbe le rayonnement infrarouge dans un domaine de nombres d'onde caractéristique.`, ask: T`Que signale une bande d'absorption sur un spectre infrarouge ?`, opts: OPT(['La présence d\'un type de liaison dans la molécule', 'La masse de la molécule', 'La couleur de l\'espèce', 'La concentration de l\'espèce'], 0) },
+        { q: 0, kind: 'qcm', help: T`Lisez la table des données : quelles liaisons donnent une bande large au-dessus de 2 500 cm^{−1} ?`, ask: T`Quelle liaison donne une bande forte et large au-dessus de 2 500 cm^{−1} ?`, opts: OPT(['La liaison O–H', 'La liaison C=O', 'La liaison C–O', 'La liaison C–H'], 0) },
+        { q: 0, kind: 'qcm', help: T`Ignorez les bandes fines vers 2 900 cm^{−1} (liaisons C–H). Comparez la position et la largeur de la bande aux données.`, ask: T`Ce spectre présente-t-il une bande large au-dessus de 2 500 cm^{−1} ?`, opts: oh },
+        { q: 1, kind: 'qcm', help: T`Cherchez une bande forte et fine entre 1 650 et 1 750 cm^{−1} et lisez sa position au trait près.`, ask: T`Ce spectre présente-t-il une bande C=O ?`, opts: co },
+        { q: 2, kind: 'qcm', help: T`Rassemblez vos deux observations et comparez aux groupes caractéristiques des quatre espèces.`, ask: T`Quelle espèce ce fût contient-il ?`, opts: species }
       ],
       hints: [T`Regardez d'abord au-dessus de 2 500 cm^{−1} : y a-t-il une bande large, signe d'une liaison O–H ou N–H ?`,
         T`Cherchez ensuite une bande forte et fine entre 1 650 et 1 750 cm^{−1}, signe d'une liaison C=O, et lisez précisément sa position.`],
@@ -867,12 +873,12 @@ PZ.push({ id: '4E', mod: 3, dev: 'Poste de rinçage', title: 'Le bidon sans éti
           okmsg: T`τ ≪ 100 % : réaction limitée, acide faible. Le bidon contient de l'acide éthanoïque.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Qu'est-ce qu'un acide fort ?`, opts: OPT(['Un acide dont la réaction avec l\'eau est totale', 'Un acide dont la solution a un pH inférieur à 7', 'Un acide très concentré', 'Un acide qui ne réagit pas avec l\'eau'], 0) },
-        { kind: 'num', help: T`[${CH.H3O}]_{f} = 10^{−pH} = 10^{−${fx(p.pH, 1)}}.`, ask: T`Calculez [${CH.H3O}]_{f}, en mol·L^{−1}.`, unit: 'mol·L^{−1}', ans: h, tol: 0.03 },
-        { kind: 'num', help: T`Si la réaction était totale, chaque molécule d'acide formerait un ion ${CH.H3O} : on aurait [${CH.H3O}] = *c*, donc pH = −log *c*.`, ask: T`Quel pH mesurerait-on si l'acide était fort ?`, unit: '', ans: pHf, tolAbs: 0.05 },
-        { kind: 'num', help: T`τ = \frac{*x*_{f}}{*x*_{max}} = \frac{[${CH.H3O}]_{f} × *V*}{*c* × *V*} = \frac{[${CH.H3O}]_{f}}{*c*}.`, ask: T`Calculez le taux d'avancement final τ, sous forme décimale.`, unit: '', ans: tau, tol: 0.04 },
-        { kind: 'num', help: T`Multipliez par 100.`, ask: T`Exprimez τ en pourcentage.`, unit: '%', ans, tol: 0.04 },
-        { kind: 'qcm', help: T`Un acide est fort si τ = 100 %, faible si τ &lt; 100 %.`, ask: T`L'acide du bidon est-il fort ou faible ?`, opts: force }
+        { q: 0, kind: 'num', help: T`[${CH.H3O}]_{f} = 10^{−pH} = 10^{−${fx(p.pH, 1)}}.`, ask: T`Calculez [${CH.H3O}]_{f}, en mol·L^{−1}.`, unit: 'mol·L^{−1}', ans: h, tol: 0.03 },
+        { q: 1, kind: 'num', help: T`τ = \frac{*x*_{f}}{*x*_{max}} = \frac{[${CH.H3O}]_{f} × *V*}{*c* × *V*} = \frac{[${CH.H3O}]_{f}}{*c*}.`, ask: T`Calculez le taux d'avancement final τ, sous forme décimale.`, unit: '', ans: tau, tol: 0.04 },
+        { q: 1, kind: 'num', help: T`Multipliez par 100.`, ask: T`Exprimez τ en pourcentage.`, unit: '%', ans, tol: 0.04 },
+        { q: 2, kind: 'qcm', help: T`C'est la définition du cours.`, ask: T`Qu'est-ce qu'un acide fort ?`, opts: OPT(['Un acide dont la réaction avec l\'eau est totale', 'Un acide dont la solution a un pH inférieur à 7', 'Un acide très concentré', 'Un acide qui ne réagit pas avec l\'eau'], 0) },
+        { q: 2, kind: 'num', help: T`Si la réaction était totale, chaque molécule d'acide formerait un ion ${CH.H3O} : on aurait [${CH.H3O}] = *c*, donc pH = −log *c*.`, ask: T`Quel pH mesurerait-on si l'acide était fort ?`, unit: '', ans: pHf, tolAbs: 0.05 },
+        { q: 2, kind: 'qcm', help: T`Un acide est fort si τ = 100 %, faible si τ &lt; 100 %.`, ask: T`L'acide du bidon est-il fort ou faible ?`, opts: force }
       ],
       hints: [T`Le taux d'avancement final est le rapport τ = \frac{*x*_{f}}{*x*_{max}}. Ici, *x*_{f} = [${CH.H3O}]_{f} × *V* et *x*_{max} = *c* × *V*.`,
         T`τ = \frac{[${CH.H3O}]_{f}}{*c*} = \frac{10^{−pH}}{*c*}. Un acide fort réagit totalement avec l'eau (τ = 100 %).`],
@@ -904,12 +910,12 @@ PZ.push({ id: '5A', mod: 4, dev: 'Chauffage de secours', title: 'Pertes par la p
           okmsg: T`Φ = \frac{${dT}}{${n(Rth, 3)}} = ${Q(ans, 3, 'W')}, soit ${Q(ans / 1000, 3, 'kW')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Un transfert thermique spontané se fait toujours du corps le plus chaud vers le plus froid.`, ask: T`Dans quel sens se fait le transfert thermique à travers la paroi ?`, opts: OPT(['De l\'intérieur vers l\'extérieur', 'De l\'extérieur vers l\'intérieur', 'Il n\'y a pas de transfert'], 0) },
-        { kind: 'qcm', help: T`Dans un solide, il n'y a pas de déplacement de matière.`, ask: T`Par quel mode l'énergie traverse-t-elle l'isolant ?`, opts: mode },
-        { kind: 'num', help: T`1 cm = 10^{−2} m.`, ask: T`Convertissez l'épaisseur *e* en mètres.`, unit: 'm', ans: em, tol: 0.01 },
-        { kind: 'num', help: T`*R*_{th} = \frac{*e*}{λ × *S*} = \frac{${fx(em, 2)}}{${fx(p.lam, 3)} × ${p.S}}.`, ask: T`Calculez *R*_{th}.`, unit: 'K·W^{−1}', ans: Rth, tol: 0.015 },
-        { kind: 'num', help: T`Δθ = θ_{int} − θ_{ext} = ${p.Ti} − (${neg(p.Te)}). Un écart de température a la même valeur en °C et en K.`, ask: T`Calculez l'écart de température Δθ.`, unit: 'K', ans: dT, tolAbs: 0.4 },
-        { kind: 'num', help: T`Φ = \frac{Δθ}{*R*_{th}}.`, ask: T`Calculez le flux thermique Φ.`, unit: 'W', ans, tol: 0.015 }
+        { q: 0, kind: 'qcm', help: T`Un transfert thermique spontané se fait toujours du corps le plus chaud vers le plus froid.`, ask: T`Dans quel sens se fait le transfert thermique à travers la paroi ?`, opts: OPT(['De l\'intérieur vers l\'extérieur', 'De l\'extérieur vers l\'intérieur', 'Il n\'y a pas de transfert'], 0) },
+        { q: 0, kind: 'qcm', help: T`Dans un solide, il n'y a pas de déplacement de matière.`, ask: T`Par quel mode l'énergie traverse-t-elle l'isolant ?`, opts: mode },
+        { q: 1, kind: 'num', help: T`1 cm = 10^{−2} m.`, ask: T`Convertissez l'épaisseur *e* en mètres.`, unit: 'm', ans: em, tol: 0.01 },
+        { q: 1, kind: 'num', help: T`*R*_{th} = \frac{*e*}{λ × *S*} = \frac{${fx(em, 2)}}{${fx(p.lam, 3)} × ${p.S}}.`, ask: T`Calculez *R*_{th}.`, unit: 'K·W^{−1}', ans: Rth, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`Δθ = θ_{int} − θ_{ext} = ${p.Ti} − (${neg(p.Te)}). Un écart de température a la même valeur en °C et en K.`, ask: T`Calculez l'écart de température Δθ.`, unit: 'K', ans: dT, tolAbs: 0.4 },
+        { q: 2, kind: 'num', help: T`Φ = \frac{Δθ}{*R*_{th}}.`, ask: T`Calculez le flux thermique Φ.`, unit: 'W', ans, tol: 0.015 }
       ],
       hints: [T`Le transfert thermique se fait du chaud vers le froid, par conduction à travers l'isolant. L'écart de température vaut θ_{int} − θ_{ext} = ${p.Ti} − (${neg(p.Te)}) = ${dT} K.`,
         T`*R*_{th} = \frac{${fx(em, 2)}}{${fx(p.lam, 3)} × ${p.S}}, avec *e* en mètres. Ensuite Φ = \frac{${dT}}{*R*_{th}}.`],
@@ -947,12 +953,12 @@ PZ.push({ id: '5B', mod: 4, dev: 'Conduites d\'eau', title: 'Compte à rebours d
           okmsg: T`*t* = τ × ln(\frac{${p.T0 - p.Te}}{${p.Tc - p.Te}}) = ${Q(th, 3, 'h')}, soit ${Q(ans, 3, 'min')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Quand la température de l'air atteint θ_{ext}, \frac{dθ}{d*t*} s'annule : elle n'évolue plus.`, ask: T`Vers quelle température tend l'air de l'habitat si on attend très longtemps ?`, opts: OPT(['θ_{ext}', '0 °C', 'θ_{0}', '\\frac{θ_{0} + θ_{ext}}{2}'], 0) },
-        { kind: 'qcm', help: T`La solution doit valoir θ_{0} à *t* = 0 (e^{0} = 1) et tendre vers θ_{ext}.`, ask: T`Quelle fonction est solution de l'équation différentielle ?`, opts: solq },
-        { kind: 'num', help: T`θ_{ext} + (θ_{0} − θ_{ext}) e^{−*t*/τ} = ${p.Tc}, donc e^{−*t*/τ} = \frac{${p.Tc} − (${neg(p.Te)})}{${p.T0} − (${neg(p.Te)})}.`, ask: T`Calculez e^{−*t*/τ} à la date cherchée.`, unit: '', ans: r, tol: 0.01 },
-        { kind: 'num', help: T`On prend le logarithme népérien : −\frac{*t*}{τ} = ln(${n(r, 3)}), donc \frac{*t*}{τ} = ln(\frac{1}{${n(r, 3)}}).`, ask: T`Calculez \frac{*t*}{τ}.`, unit: '', ans: L, tol: 0.015 },
-        { kind: 'num', help: T`*t* = τ × ${n(L, 3)}, avec τ = ${Q(p.tau, 2, 'h')}.`, ask: T`Calculez *t*, en heures.`, unit: 'h', ans: th, tol: 0.02 },
-        { kind: 'num', help: T`1 h = 60 min.`, ask: T`Convertissez *t* en minutes.`, unit: 'min', ans, tol: 0.02 }
+        { q: 0, kind: 'qcm', help: T`Quand la température de l'air atteint θ_{ext}, \frac{dθ}{d*t*} s'annule : elle n'évolue plus.`, ask: T`Vers quelle température tend l'air de l'habitat si on attend très longtemps ?`, opts: OPT(['θ_{ext}', '0 °C', 'θ_{0}', '\\frac{θ_{0} + θ_{ext}}{2}'], 0) },
+        { q: 0, kind: 'qcm', help: T`La solution doit valoir θ_{0} à *t* = 0 (e^{0} = 1) et tendre vers θ_{ext}.`, ask: T`Quelle fonction est solution de l'équation différentielle ?`, opts: solq },
+        { q: 1, kind: 'num', help: T`θ_{ext} + (θ_{0} − θ_{ext}) e^{−*t*/τ} = ${p.Tc}, donc e^{−*t*/τ} = \frac{${p.Tc} − (${neg(p.Te)})}{${p.T0} − (${neg(p.Te)})}.`, ask: T`Calculez e^{−*t*/τ} à la date cherchée.`, unit: '', ans: r, tol: 0.01 },
+        { q: 2, kind: 'num', help: T`On prend le logarithme népérien : −\frac{*t*}{τ} = ln(${n(r, 3)}), donc \frac{*t*}{τ} = ln(\frac{1}{${n(r, 3)}}).`, ask: T`Calculez \frac{*t*}{τ}.`, unit: '', ans: L, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`*t* = τ × ${n(L, 3)}, avec τ = ${Q(p.tau, 2, 'h')}.`, ask: T`Calculez *t*, en heures.`, unit: 'h', ans: th, tol: 0.02 },
+        { q: 2, kind: 'num', help: T`1 h = 60 min.`, ask: T`Convertissez *t* en minutes.`, unit: 'min', ans, tol: 0.02 }
       ],
       hints: [T`La solution est θ(*t*) = θ_{ext} + (θ_{0} − θ_{ext}) × e^{−*t*/τ}. Écrivez θ(*t*) = ${p.Tc} °C et isolez l'exponentielle.`,
         T`*t* = τ × ln(\frac{θ_{0} − θ_{ext}}{θ − θ_{ext}}) = ${n(p.tau, 2)} × ln(\frac{${p.T0 - p.Te}}{${p.Tc - p.Te}}), en heures.`],
@@ -987,12 +993,12 @@ PZ.push({ id: '5C', mod: 4, dev: 'Radiateurs', title: 'Remise en température', 
           okmsg: T`Δ*t* = \frac{*Q*}{*P*} = ${Q(dt, 3, 's')}, soit ${Q(ans, 3, 'min')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Aucune pièce mobile ne pousse l'air : il n'y a pas de travail. Les radiateurs le chauffent par transfert thermique.`, ask: T`Comment s'écrit le premier principe pour l'air de l'habitat ?`, opts: pp },
-        { kind: 'num', help: T`*m* = ρ × *V* = 1,2 × ${p.V}.`, ask: T`Calculez la masse d'air *m*.`, unit: 'kg', ans: m, tol: 0.01 },
-        { kind: 'num', help: T`Δθ = θ_{finale} − θ_{initiale}.`, ask: T`Calculez la variation de température Δθ.`, unit: 'K', ans: dT, tolAbs: 0.4 },
-        { kind: 'num', help: T`*Q* = Δ*U* = *m* × *c* × Δθ.`, ask: T`Calculez l'énergie *Q* à fournir.`, unit: 'J', ans: Qj, tol: 0.015 },
-        { kind: 'num', help: T`*Q* = *P* × Δ*t*, donc Δ*t* = \frac{*Q*}{*P*}, avec *P* = ${p.P} × 10^{3} W.`, ask: T`Calculez la durée Δ*t*, en secondes.`, unit: 's', ans: dt, tol: 0.015 },
-        { kind: 'num', help: T`1 min = 60 s.`, ask: T`Convertissez Δ*t* en minutes.`, unit: 'min', ans, tol: 0.015 }
+        { q: 0, kind: 'qcm', help: T`Aucune pièce mobile ne pousse l'air : il n'y a pas de travail. Les radiateurs le chauffent par transfert thermique.`, ask: T`Comment s'écrit le premier principe pour l'air de l'habitat ?`, opts: pp },
+        { q: 1, kind: 'num', help: T`*m* = ρ × *V* = 1,2 × ${p.V}.`, ask: T`Calculez la masse d'air *m*.`, unit: 'kg', ans: m, tol: 0.01 },
+        { q: 1, kind: 'num', help: T`Δθ = θ_{finale} − θ_{initiale}.`, ask: T`Calculez la variation de température Δθ.`, unit: 'K', ans: dT, tolAbs: 0.4 },
+        { q: 1, kind: 'num', help: T`*Q* = Δ*U* = *m* × *c* × Δθ.`, ask: T`Calculez l'énergie *Q* à fournir.`, unit: 'J', ans: Qj, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`*Q* = *P* × Δ*t*, donc Δ*t* = \frac{*Q*}{*P*}, avec *P* = ${p.P} × 10^{3} W.`, ask: T`Calculez la durée Δ*t*, en secondes.`, unit: 's', ans: dt, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`1 min = 60 s.`, ask: T`Convertissez Δ*t* en minutes.`, unit: 'min', ans, tol: 0.015 }
       ],
       hints: [T`Premier principe appliqué à l'air, qui ne reçoit aucun travail : Δ*U* = *Q*, avec Δ*U* = *m* × *c* × Δθ.`,
         T`*m* = ρ × *V*, puis *Q* = *m* × *c* × Δθ, puis Δ*t* = \frac{*Q*}{*P*}, avec *P* en watts. Le résultat est en secondes.`],
@@ -1031,12 +1037,12 @@ PZ.push({ id: '5D', mod: 4, dev: 'Débitmètre', title: 'Débitmètre à effet V
           okmsg: T`*P*_{1} − *P*_{2} = ½ × 1,0 × 10^{3} × (${n(v2, 2)}^{2} − ${n(p.v1, 2)}^{2}) = ${Q(dP, 3, 'Pa')} = ${Q(ans, 3, 'kPa')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Le même volume d'eau passe chaque seconde dans les deux parties de la conduite.`, ask: T`Dans l'étranglement, plus étroit, la vitesse de l'eau est…`, opts: OPT(['plus grande', 'plus petite', 'la même'], 0) },
-        { kind: 'num', help: T`*v*_{1} × *S*_{1} = *v*_{2} × *S*_{2}, donc *v*_{2} = ${n(p.v1, 2)} × \frac{${n(p.S1, 2)}}{${n(p.S2, 2)}}. Les sections peuvent rester en cm^{2} : seul leur rapport compte.`, ask: T`Calculez *v*_{2}.`, unit: 'm·s^{−1}', ans: v2, tol: 0.02 },
-        { kind: 'qcm', help: T`*z* est l'altitude du point considéré.`, ask: T`Pourquoi les termes ρ *g* *z* disparaissent-ils de la relation de Bernoulli ici ?`, opts: OPT(['La conduite est horizontale : *z* est le même aux deux capteurs', 'L\'eau est incompressible', 'La pesanteur est négligeable sur Mars', 'Le débit se conserve'], 0) },
-        { kind: 'num', help: T`½ ρ *v*_{1}^{2} = ½ × 1,0 × 10^{3} × ${n(p.v1, 2)}^{2}.`, ask: T`Calculez ½ ρ *v*_{1}^{2}, en pascals.`, unit: 'Pa', ans: e1, tol: 0.02 },
-        { kind: 'num', help: T`Même calcul avec *v*_{2} = ${Q(v2, 2, 'm·s^{−1}')}.`, ask: T`Calculez ½ ρ *v*_{2}^{2}, en pascals.`, unit: 'Pa', ans: e2, tol: 0.02 },
-        { kind: 'num', help: T`*P*_{1} − *P*_{2} = ½ ρ *v*_{2}^{2} − ½ ρ *v*_{1}^{2}, puis 1 kPa = 10^{3} Pa.`, ask: T`Calculez *P*_{1} − *P*_{2}, en kilopascals.`, unit: 'kPa', ans, tol: 0.02 }
+        { q: 0, kind: 'qcm', help: T`Le même volume d'eau passe chaque seconde dans les deux parties de la conduite.`, ask: T`Dans l'étranglement, plus étroit, la vitesse de l'eau est…`, opts: OPT(['plus grande', 'plus petite', 'la même'], 0) },
+        { q: 0, kind: 'num', help: T`*v*_{1} × *S*_{1} = *v*_{2} × *S*_{2}, donc *v*_{2} = ${n(p.v1, 2)} × \frac{${n(p.S1, 2)}}{${n(p.S2, 2)}}. Les sections peuvent rester en cm^{2} : seul leur rapport compte.`, ask: T`Calculez *v*_{2}.`, unit: 'm·s^{−1}', ans: v2, tol: 0.02 },
+        { q: 1, kind: 'qcm', help: T`*z* est l'altitude du point considéré.`, ask: T`Pourquoi les termes ρ *g* *z* disparaissent-ils de la relation de Bernoulli ici ?`, opts: OPT(['La conduite est horizontale : *z* est le même aux deux capteurs', 'L\'eau est incompressible', 'La pesanteur est négligeable sur Mars', 'Le débit se conserve'], 0) },
+        { q: 2, kind: 'num', help: T`½ ρ *v*_{1}^{2} = ½ × 1,0 × 10^{3} × ${n(p.v1, 2)}^{2}.`, ask: T`Calculez ½ ρ *v*_{1}^{2}, en pascals.`, unit: 'Pa', ans: e1, tol: 0.02 },
+        { q: 2, kind: 'num', help: T`Même calcul avec *v*_{2} = ${Q(v2, 2, 'm·s^{−1}')}.`, ask: T`Calculez ½ ρ *v*_{2}^{2}, en pascals.`, unit: 'Pa', ans: e2, tol: 0.02 },
+        { q: 2, kind: 'num', help: T`*P*_{1} − *P*_{2} = ½ ρ *v*_{2}^{2} − ½ ρ *v*_{1}^{2}, puis 1 kPa = 10^{3} Pa.`, ask: T`Calculez *P*_{1} − *P*_{2}, en kilopascals.`, unit: 'kPa', ans, tol: 0.02 }
       ],
       hints: [T`Conservation du débit volumique : *v*_{1} × *S*_{1} = *v*_{2} × *S*_{2}. L'eau accélère dans l'étranglement.`,
         T`La conduite est horizontale, donc *z* ne change pas : *P*_{1} − *P*_{2} = ½ ρ (*v*_{2}^{2} − *v*_{1}^{2}), en pascals.`],
@@ -1080,12 +1086,12 @@ PZ.push({ id: '5E', mod: 4, dev: 'Sonde extérieure', title: 'Température de Ma
           okmsg: T`θ = ${n(Tk, 3)} − 273 = ${n(ans, 3)} °C.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Si la planète absorbait plus qu'elle n'émet, elle se réchaufferait ; sa température ne serait pas stable.`, ask: T`À l'équilibre radiatif, comment se comparent la puissance absorbée et la puissance émise ?`, opts: OPT(['Elles sont égales', 'La puissance absorbée est plus grande', 'La puissance émise est plus grande'], 0) },
-        { kind: 'qcm', help: T`La fraction réfléchie est *A* ; la fraction absorbée est le reste. Le rayonnement est reçu sur le disque π*R*^{2} et émis par la sphère 4π*R*^{2}.`, ask: T`Quelle égalité traduit l'équilibre radiatif de Mars ?`, opts: eq },
-        { kind: 'num', help: T`En simplifiant par π*R*^{2} : σ*T*^{4} = \frac{(1 − *A*) × *E*_{S}}{4} = \frac{${fx(1 - p.A, 2)} × ${p.E}}{4}.`, ask: T`Calculez la puissance surfacique moyenne émise σ*T*^{4}.`, unit: 'W·m^{−2}', ans: phi, tol: 0.01 },
-        { kind: 'num', help: T`*T*^{4} = \frac{${n(phi, 3)}}{5,67 × 10^{−8}}.`, ask: T`Calculez *T*^{4}.`, unit: 'K^{4}', ans: T4, tol: 0.02 },
-        { kind: 'num', help: T`*T* = (*T*^{4})^{1/4} : à la calculatrice, deux racines carrées de suite.`, ask: T`Calculez *T*, en kelvins.`, unit: 'K', ans: Tk, tolAbs: 1.5 },
-        { kind: 'num', help: T`θ(°C) = *T*(K) − 273.`, ask: T`Convertissez en degrés Celsius.`, unit: '°C', ans, tolAbs: 1.5 }
+        { q: 0, kind: 'qcm', help: T`Si la planète absorbait plus qu'elle n'émet, elle se réchaufferait ; sa température ne serait pas stable.`, ask: T`À l'équilibre radiatif, comment se comparent la puissance absorbée et la puissance émise ?`, opts: OPT(['Elles sont égales', 'La puissance absorbée est plus grande', 'La puissance émise est plus grande'], 0) },
+        { q: 0, kind: 'qcm', help: T`La fraction réfléchie est *A* ; la fraction absorbée est le reste. Le rayonnement est reçu sur le disque π*R*^{2} et émis par la sphère 4π*R*^{2}.`, ask: T`Quelle égalité traduit l'équilibre radiatif de Mars ?`, opts: eq },
+        { q: 1, kind: 'num', help: T`En simplifiant par π*R*^{2} : σ*T*^{4} = \frac{(1 − *A*) × *E*_{S}}{4} = \frac{${fx(1 - p.A, 2)} × ${p.E}}{4}.`, ask: T`Calculez la puissance surfacique moyenne émise σ*T*^{4}.`, unit: 'W·m^{−2}', ans: phi, tol: 0.01 },
+        { q: 1, kind: 'num', help: T`*T*^{4} = \frac{${n(phi, 3)}}{5,67 × 10^{−8}}.`, ask: T`Calculez *T*^{4}.`, unit: 'K^{4}', ans: T4, tol: 0.02 },
+        { q: 1, kind: 'num', help: T`*T* = (*T*^{4})^{1/4} : à la calculatrice, deux racines carrées de suite.`, ask: T`Calculez *T*, en kelvins.`, unit: 'K', ans: Tk, tolAbs: 1.5 },
+        { q: 2, kind: 'num', help: T`θ(°C) = *T*(K) − 273.`, ask: T`Convertissez en degrés Celsius.`, unit: '°C', ans, tolAbs: 1.5 }
       ],
       hints: [T`À l'équilibre, la puissance absorbée (sur le disque π*R*^{2}) est égale à la puissance émise (par la sphère 4π*R*^{2}). Le rayon *R* se simplifie.`,
         T`σ*T*^{4} = \frac{(1 − *A*) × *E*_{S}}{4}, donc *T* = (\frac{(1 − *A*) × *E*_{S}}{4σ})^{1/4}, en kelvins. À la calculatrice : deux racines carrées de suite.`],
@@ -1127,13 +1133,13 @@ PZ.push({ id: '6A', mod: 5, dev: 'Ordinateur de vol', title: 'Profil d\'ascensio
           okmsg: T`*z* = ½ × ${n(a, 3)} × ${p.dt}^{2} = ${Q(ans, 3, 'm')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Après le décollage, le sol ne touche plus la navette, et on néglige l'atmosphère.`, ask: T`Quelles forces s'exercent sur la navette pendant l'ascension ?`,
+        { q: 0, kind: 'qcm', help: T`Après le décollage, le sol ne touche plus la navette, et on néglige l'atmosphère.`, ask: T`Quelles forces s'exercent sur la navette pendant l'ascension ?`,
           opts: OPT(['Le poids et la poussée des moteurs', 'La poussée seule', 'Le poids seul', 'Le poids, la poussée et la réaction du sol'], 0) },
-        { kind: 'num', help: T`*P* = *m* × *g*, avec *m* en kilogrammes : ${p.m} t = ${fx(mk)} kg. Divisez ensuite par 10^{3} pour avoir des kilonewtons.`, ask: T`Calculez le poids *P* de la navette, en kilonewtons.`, unit: 'kN', ans: P / 1e3, tol: 0.015 },
-        { kind: 'qcm', help: T`L'axe est orienté vers le haut : une force vers le haut compte positivement, une force vers le bas négativement.`, ask: T`Quelle relation traduit la deuxième loi de Newton projetée sur l'axe vertical (*Oz*) ?`, opts: proj },
-        { kind: 'num', help: T`*a* = \frac{*F* − *P*}{*m*} = \frac{${p.F} − ${n(P / 1e3, 3)}}{${p.m}}. Des kilonewtons divisés par des tonnes donnent des m·s^{−2}.`, ask: T`Calculez l'accélération *a*.`, unit: 'm·s^{−2}', ans: a, tol: 0.015 },
-        { kind: 'qcm', help: T`La navette part du repos (*v*(0) = 0) depuis le sol (*z*(0) = 0). On cherche une primitive de *a*, puis une primitive de *v*.`, ask: T`Quelles sont les équations horaires du mouvement ?`, opts: hor },
-        { kind: 'num', help: T`*z* = ½ × ${n(a, 3)} × ${p.dt}^{2}.`, ask: T`Calculez l'altitude atteinte ${p.dt} s après le décollage.`, unit: 'm', ans, tol: 0.02 }
+        { q: 0, kind: 'qcm', help: T`L'axe est orienté vers le haut : une force vers le haut compte positivement, une force vers le bas négativement.`, ask: T`Quelle relation traduit la deuxième loi de Newton projetée sur l'axe vertical (*Oz*) ?`, opts: proj },
+        { q: 1, kind: 'num', help: T`*P* = *m* × *g*, avec *m* en kilogrammes : ${p.m} t = ${fx(mk)} kg. Divisez ensuite par 10^{3} pour avoir des kilonewtons.`, ask: T`Calculez le poids *P* de la navette, en kilonewtons.`, unit: 'kN', ans: P / 1e3, tol: 0.015 },
+        { q: 1, kind: 'num', help: T`*a* = \frac{*F* − *P*}{*m*} = \frac{${p.F} − ${n(P / 1e3, 3)}}{${p.m}}. Des kilonewtons divisés par des tonnes donnent des m·s^{−2}.`, ask: T`Calculez l'accélération *a*.`, unit: 'm·s^{−2}', ans: a, tol: 0.015 },
+        { q: 2, kind: 'qcm', help: T`La navette part du repos (*v*(0) = 0) depuis le sol (*z*(0) = 0). On cherche une primitive de *a*, puis une primitive de *v*.`, ask: T`Quelles sont les équations horaires du mouvement ?`, opts: hor },
+        { q: 2, kind: 'num', help: T`*z* = ½ × ${n(a, 3)} × ${p.dt}^{2}.`, ask: T`Calculez l'altitude atteinte ${p.dt} s après le décollage.`, unit: 'm', ans, tol: 0.02 }
       ],
       hints: [
         T`Système : la navette. Référentiel : le sol martien, supposé galiléen. Forces : le poids et la poussée. Deuxième loi de Newton, en projection sur un axe vertical vers le haut : *m* *a* = *F* − *m* *g*.`,
@@ -1184,15 +1190,15 @@ PZ.push({ id: '6B', mod: 5, dev: 'Lanceur de balises', title: 'Tir de la balise'
           okmsg: T`*v*_{0} = \sqrt{\frac{*g* *d*}{sin(2α)}} = \sqrt{\frac{3,71 × ${p.d}}{${n(s2, 3)}}} = ${Q(ans, 3, 'm·s^{−1}')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Les frottements sont négligeables : seul le poids s'exerce. Deuxième loi de Newton : *m* *a* = *m* *g*.`, ask: T`Que peut-on dire de l'accélération de la balise pendant son vol ?`,
+        { q: 0, kind: 'qcm', help: T`Les frottements sont négligeables : seul le poids s'exerce. Deuxième loi de Newton : *m* *a* = *m* *g*.`, ask: T`Que peut-on dire de l'accélération de la balise pendant son vol ?`,
           opts: OPT(['Elle est verticale, vers le bas, de valeur *g* = 3,71 m·s^{−2}', 'Elle est nulle, car plus rien ne pousse la balise', 'Elle a la direction de la vitesse initiale', 'Elle diminue au cours du vol'], 0) },
-        Object.assign({ help: T`Une accélération est une variation de vitesse divisée par la durée de cette variation, comme une vitesse est une variation de position divisée par une durée.` }, pyq),
-        { kind: 'qcm', help: T`Le vecteur vitesse initiale est incliné de α au-dessus de l'horizontale : le côté adjacent à l'angle α est horizontal.`, ask: T`Quelles sont les coordonnées de la vitesse initiale ?`,
+        { q: 0, kind: 'qcm', help: T`Le vecteur vitesse initiale est incliné de α au-dessus de l'horizontale : le côté adjacent à l'angle α est horizontal.`, ask: T`Quelles sont les coordonnées de la vitesse initiale ?`,
           opts: OPT(['*v*_{0x} = *v*_{0} cos α et *v*_{0y} = *v*_{0} sin α', '*v*_{0x} = *v*_{0} sin α et *v*_{0y} = *v*_{0} cos α', '*v*_{0x} = *v*_{0} et *v*_{0y} = 0', '*v*_{0x} = 0 et *v*_{0y} = *v*_{0}'], 0) },
-        { kind: 'qcm', help: T`*a*_{x} = 0 et *a*_{y} = −*g* : on cherche deux primitives successives, avec la balise partant de l'origine.`, ask: T`${repere} Quelles sont les équations horaires de la balise ?`, opts: hor },
-        { kind: 'qcm', help: T`*y* = 0 donne *t* = \frac{2 *v*_{0} sin α}{*g*}. Remplacez *t* dans *x*(*t*), puis utilisez 2 sin α cos α = sin(2α).`, ask: T`Quelle est l'expression de la portée *d* ?`, opts: por },
-        { kind: 'num', help: T`D'après l'expression de la portée : *v*_{0}^{2} = \frac{*g* *d*}{sin(2α)}, avec 2α = ${2 * p.al}° (calculatrice réglée en degrés) : sin(2α) = ${n(s2, 3)}.`, ask: T`Calculez *v*_{0}^{2}.`, unit: 'm^{2}·s^{−2}', ans: v2, tol: 0.015 },
-        { kind: 'num', help: T`*v*_{0} = \sqrt{${n(v2, 3)}}. Le lanceur tire avec la valeur que vous donnez : regardez où retombe la balise.`, ask: T`Calculez *v*_{0}, puis tirez.`, unit: 'm·s^{−1}', ans, tol: 0.015, shoot: true, submit: 'Tirer la balise' }
+        { q: 0, kind: 'qcm', help: T`*a*_{x} = 0 et *a*_{y} = −*g* : on cherche deux primitives successives, avec la balise partant de l'origine.`, ask: T`${repere} Quelles sont les équations horaires de la balise ?`, opts: hor },
+        Object.assign({ q: 1, help: T`Une accélération est une variation de vitesse divisée par la durée de cette variation, comme une vitesse est une variation de position divisée par une durée.` }, pyq),
+        { q: 2, kind: 'qcm', help: T`*y* = 0 donne *t* = \frac{2 *v*_{0} sin α}{*g*}. Remplacez *t* dans *x*(*t*), puis utilisez 2 sin α cos α = sin(2α).`, ask: T`Quelle est l'expression de la portée *d* ?`, opts: por },
+        { q: 3, kind: 'num', help: T`D'après l'expression de la portée : *v*_{0}^{2} = \frac{*g* *d*}{sin(2α)}, avec 2α = ${2 * p.al}° (calculatrice réglée en degrés) : sin(2α) = ${n(s2, 3)}.`, ask: T`Calculez *v*_{0}^{2}.`, unit: 'm^{2}·s^{−2}', ans: v2, tol: 0.015 },
+        { q: 3, kind: 'num', help: T`*v*_{0} = \sqrt{${n(v2, 3)}}. Le lanceur tire avec la valeur que vous donnez : regardez où retombe la balise.`, ask: T`Calculez *v*_{0}, puis tirez.`, unit: 'm·s^{−1}', ans, tol: 0.015, shoot: true, submit: 'Tirer la balise' }
       ],
       hints: [
         T`Dans le champ de pesanteur uniforme, les équations horaires sont : *x*(*t*) = *v*_{0} cos α × *t* et *y*(*t*) = *v*_{0} sin α × *t* − ½ *g* *t*^{2}.`,
@@ -1236,15 +1242,15 @@ PZ.push({ id: '6C', mod: 5, dev: 'Horloge de lancement', title: 'Prochain passag
           okmsg: T`*T* = \frac{2π *r*}{*v*} = ${Q(Ts, 3, 's')}, soit ${Q(ans, 3, 'min')}.` }
       ],
       guide: [
-        { kind: 'num', help: T`*r* = *R* + *h* = 3 390 km + ${p.h} km, puis 1 km = 10^{3} m.`, ask: T`Calculez le rayon *r* de l'orbite, en mètres.`, unit: 'm', ans: r, tol: 0.005 },
-        { kind: 'qcm', help: T`La seule force est l'attraction de Mars, dirigée vers son centre. D'après la deuxième loi de Newton, l'accélération a la même direction et le même sens que cette force.`, ask: T`Que peut-on dire de l'accélération du Galilée ?`, opts: acc },
-        { kind: 'qcm', help: T`Pour un mouvement circulaire uniforme, *a* = \frac{*v*^{2}}{*r*}. Égalez avec \frac{*G* *M*}{*r*^{2}}.`, ask: T`Quelle est l'expression de la vitesse du Galilée ?`,
+        { q: 0, kind: 'qcm', help: T`La seule force est l'attraction de Mars, dirigée vers son centre. D'après la deuxième loi de Newton, l'accélération a la même direction et le même sens que cette force.`, ask: T`Que peut-on dire de l'accélération du Galilée ?`, opts: acc },
+        { q: 1, kind: 'num', help: T`*r* = *R* + *h* = 3 390 km + ${p.h} km, puis 1 km = 10^{3} m.`, ask: T`Calculez le rayon *r* de l'orbite, en mètres.`, unit: 'm', ans: r, tol: 0.005 },
+        { q: 1, kind: 'qcm', help: T`Pour un mouvement circulaire uniforme, *a* = \frac{*v*^{2}}{*r*}. Égalez avec \frac{*G* *M*}{*r*^{2}}.`, ask: T`Quelle est l'expression de la vitesse du Galilée ?`,
           opts: OPT(['*v* = \\sqrt{\\frac{*G* *M*}{*r*}}', '*v* = \\frac{*G* *M*}{*r*}', '*v* = \\sqrt{*G* *M* *r*}', '*v* = \\sqrt{\\frac{*G* *M*}{*r*^{2}}}'], 0) },
-        { kind: 'num', help: T`*v* = \sqrt{\frac{6,67 × 10^{−11} × 6,42 × 10^{23}}{${sci(r, 3)}}}.`, ask: T`Calculez la vitesse *v*.`, unit: 'm·s^{−1}', ans: v, tol: 0.015 },
-        { kind: 'qcm', help: T`Pendant une période, le vaisseau fait un tour complet à vitesse constante.`, ask: T`Quelle relation donne la période *T* ?`,
+        { q: 1, kind: 'num', help: T`*v* = \sqrt{\frac{6,67 × 10^{−11} × 6,42 × 10^{23}}{${sci(r, 3)}}}.`, ask: T`Calculez la vitesse *v*.`, unit: 'm·s^{−1}', ans: v, tol: 0.015 },
+        { q: 2, kind: 'qcm', help: T`Pendant une période, le vaisseau fait un tour complet à vitesse constante.`, ask: T`Quelle relation donne la période *T* ?`,
           opts: OPT(['*T* = \\frac{2π *r*}{*v*}', '*T* = \\frac{*v*}{2π *r*}', '*T* = 2π *r* × *v*', '*T* = \\frac{π *r*}{*v*}'], 0) },
-        { kind: 'num', help: T`*T* = \frac{2π × ${sci(r, 3)}}{${n(v, 3)}}.`, ask: T`Calculez *T* en secondes.`, unit: 's', ans: Ts, tol: 0.015 },
-        { kind: 'num', help: T`1 min = 60 s.`, ask: T`Convertissez *T* en minutes.`, unit: 'min', ans, tol: 0.015 }
+        { q: 2, kind: 'num', help: T`*T* = \frac{2π × ${sci(r, 3)}}{${n(v, 3)}}.`, ask: T`Calculez *T* en secondes.`, unit: 's', ans: Ts, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`1 min = 60 s.`, ask: T`Convertissez *T* en minutes.`, unit: 'min', ans, tol: 0.015 }
       ],
       hints: [
         T`Le mouvement est circulaire uniforme. Deuxième loi de Newton appliquée au vaisseau : \frac{*G* *M* *m*}{*r*^{2}} = \frac{*m* *v*^{2}}{*r*}, d'où *v* = \sqrt{\frac{*G* *M*}{*r*}}.`,
@@ -1282,13 +1288,13 @@ PZ.push({ id: '6D', mod: 5, dev: 'Liaison Galilée', title: 'Propulseur ionique'
           okmsg: T`*v* = \sqrt{\frac{2 *E*_{c}}{*m*}} = ${Q(v, 3, 'm·s^{−1}')} = ${Q(ans, 3, 'km·s^{−1}')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`*F* = *q* × *E* : avec une charge positive, la force a le sens du champ. Sur le schéma, le champ va de la grille + vers la grille −.`, ask: T`Quel est le sens de la force électrique subie par l'ion ?`, opts: sens },
-        { kind: 'qcm', help: T`Théorème de l'énergie cinétique : la variation d'énergie cinétique est égale à la somme des travaux des forces. Ici, seule la force électrique travaille.`, ask: T`Que vaut le travail de la force électrique sur un ion qui traverse les grilles ?`,
+        { q: 0, kind: 'qcm', help: T`*F* = *q* × *E* : avec une charge positive, la force a le sens du champ. Sur le schéma, le champ va de la grille + vers la grille −.`, ask: T`Quel est le sens de la force électrique subie par l'ion ?`, opts: sens },
+        { q: 1, kind: 'qcm', help: T`Théorème de l'énergie cinétique : la variation d'énergie cinétique est égale à la somme des travaux des forces. Ici, seule la force électrique travaille.`, ask: T`Que vaut le travail de la force électrique sur un ion qui traverse les grilles ?`,
           opts: OPT(['*W* = *q* × *U*', '*W* = \\frac{*q*}{*U*}', '*W* = *m* × *U*', '*W* = \\frac{*U*}{*q*}'], 0) },
-        { kind: 'qcm', help: T`L'ion part du repos : sa variation d'énergie cinétique vaut ½ *m* *v*^{2} − 0. Elle est égale au travail *W* = *e* × *U*.`, ask: T`Quelle relation donne le théorème de l'énergie cinétique ?`, opts: tec },
-        { kind: 'num', help: T`½ *m* *v*^{2} = *e* *U*, donc *v*^{2} = \frac{2 *e* *U*}{*m*} = \frac{2 × 1,60 × 10^{−19} × ${fx(p.U)}}{2,18 × 10^{−25}}.`, ask: T`Calculez *v*^{2}.`, unit: 'm^{2}·s^{−2}', ans: v2, tol: 0.015 },
-        { kind: 'num', help: T`*v* = \sqrt{${sci(v2, 3)}}.`, ask: T`Calculez *v*, en mètres par seconde.`, unit: 'm·s^{−1}', ans: v, tol: 0.015 },
-        { kind: 'num', help: T`1 km·s^{−1} = 10^{3} m·s^{−1}.`, ask: T`Convertissez *v* en kilomètres par seconde.`, unit: 'km·s^{−1}', ans, tol: 0.015 }
+        { q: 1, kind: 'qcm', help: T`L'ion part du repos : sa variation d'énergie cinétique vaut ½ *m* *v*^{2} − 0. Elle est égale au travail *W* = *e* × *U*.`, ask: T`Quelle relation donne le théorème de l'énergie cinétique ?`, opts: tec },
+        { q: 2, kind: 'num', help: T`½ *m* *v*^{2} = *e* *U*, donc *v*^{2} = \frac{2 *e* *U*}{*m*} = \frac{2 × 1,60 × 10^{−19} × ${fx(p.U)}}{2,18 × 10^{−25}}.`, ask: T`Calculez *v*^{2}.`, unit: 'm^{2}·s^{−2}', ans: v2, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`*v* = \sqrt{${sci(v2, 3)}}.`, ask: T`Calculez *v*, en mètres par seconde.`, unit: 'm·s^{−1}', ans: v, tol: 0.015 },
+        { q: 2, kind: 'num', help: T`1 km·s^{−1} = 10^{3} m·s^{−1}.`, ask: T`Convertissez *v* en kilomètres par seconde.`, unit: 'km·s^{−1}', ans, tol: 0.015 }
       ],
       hints: [
         T`Entre les grilles, la force électrique fournit à l'ion le travail *W* = *e* × *U*. Théorème de l'énergie cinétique : Δ*E*_{c} = *W*.`,
@@ -1325,14 +1331,14 @@ PZ.push({ id: '6E', mod: 5, dev: 'Ballon-sonde', title: 'Volume du ballon', icon
           okmsg: T`*V* = \frac{*m*}{ρ_{atm} − ρ_{He}} = \frac{${n(p.m, 2)}}{${fx(dr, 4)}} = ${Q(ans, 3, 'm^{3}')}.` }
       ],
       guide: [
-        { kind: 'qcm', help: T`Pas de vent ni de frottement : on ne garde que l'action de Mars (à distance) et celle de l'atmosphère (au contact).`, ask: T`Quelles forces s'exercent sur le système {ballon + hélium} au moment du lâcher ?`,
+        { q: 0, kind: 'qcm', help: T`Pas de vent ni de frottement : on ne garde que l'action de Mars (à distance) et celle de l'atmosphère (au contact).`, ask: T`Quelles forces s'exercent sur le système {ballon + hélium} au moment du lâcher ?`,
           opts: OPT(['Son poids et la poussée d\'Archimède', 'La poussée d\'Archimède seule', 'Son poids seul', 'Son poids, la poussée d\'Archimède et la poussée des moteurs'], 0) },
-        { kind: 'qcm', help: T`Masse = masse volumique × volume.`, ask: T`Quelle est la masse de l'hélium contenu dans le ballon ?`,
+        { q: 0, kind: 'qcm', help: T`Archimède : la poussée est égale au poids du fluide déplacé par le ballon.`, ask: T`Quelle est la valeur de la poussée d'Archimède ?`, opts: arch },
+        { q: 1, kind: 'qcm', help: T`Masse = masse volumique × volume.`, ask: T`Quelle est la masse de l'hélium contenu dans le ballon ?`,
           opts: OPT(['*m*_{He} = ρ_{He} × *V*', '*m*_{He} = \\frac{ρ_{He}}{*V*}', '*m*_{He} = \\frac{*V*}{ρ_{He}}', '*m*_{He} = ρ_{atm} × *V*'], 0) },
-        { kind: 'qcm', help: T`Archimède : la poussée est égale au poids du fluide déplacé par le ballon.`, ask: T`Quelle est la valeur de la poussée d'Archimède ?`, opts: arch },
-        { kind: 'qcm', help: T`Le ballon décolle si la force vers le haut est au moins égale au poids total : nacelle, enveloppe et hélium.`, ask: T`À quelle condition le ballon décolle-t-il ?`, opts: cond },
-        { kind: 'num', help: T`À la limite, après simplification par *g* : ρ_{atm} *V* = *m* + ρ_{He} *V*, donc *V* × (ρ_{atm} − ρ_{He}) = *m*. Calculez d'abord la différence.`, ask: T`Calculez ρ_{atm} − ρ_{He}.`, unit: 'kg·m^{−3}', ans: dr, tol: 0.01 },
-        { kind: 'num', help: T`*V* = \frac{*m*}{ρ_{atm} − ρ_{He}} = \frac{${n(p.m, 2)}}{${fx(dr, 4)}}.`, ask: T`Calculez le volume minimal *V*.`, unit: 'm^{3}', ans, tol: 0.02 }
+        { q: 1, kind: 'qcm', help: T`Le ballon décolle si la force vers le haut est au moins égale au poids total : nacelle, enveloppe et hélium.`, ask: T`À quelle condition le ballon décolle-t-il ?`, opts: cond },
+        { q: 2, kind: 'num', help: T`À la limite, après simplification par *g* : ρ_{atm} *V* = *m* + ρ_{He} *V*, donc *V* × (ρ_{atm} − ρ_{He}) = *m*. Calculez d'abord la différence.`, ask: T`Calculez ρ_{atm} − ρ_{He}.`, unit: 'kg·m^{−3}', ans: dr, tol: 0.01 },
+        { q: 2, kind: 'num', help: T`*V* = \frac{*m*}{ρ_{atm} − ρ_{He}} = \frac{${n(p.m, 2)}}{${fx(dr, 4)}}.`, ask: T`Calculez le volume minimal *V*.`, unit: 'm^{3}', ans, tol: 0.02 }
       ],
       hints: [
         T`Le ballon décolle si la poussée d'Archimède, de valeur ρ_{atm} × *V* × *g*, est au moins égale au poids total : nacelle, enveloppe et hélium.`,

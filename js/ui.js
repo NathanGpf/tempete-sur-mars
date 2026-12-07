@@ -64,6 +64,8 @@ function allMods() { return MODS.every((_, m) => modOk(m)); }
 function canLaunch() { return allMods() && ambers() <= maxAmber(); }
 function recMod() { const s = (S.num - 1) % 6; for (let k = 0; k < 6; k++) { const m = (s + k) % 6; if (!modOk(m)) return m; } return -1; }
 function recDev(m) { const d = modDevs(m), s = (S.num - 1 + m) % 5; for (let k = 0; k < 5; k++) { const p = d[(s + k) % 5]; if (!S.res[p.id]) return p.id; } return null; }
+/* reprise d'un appareil « à revoir » : tout de suite si une question ratée a été reprise en mode guidé,
+   sinon après une autre panne (espacement) */
 function canRetry(r) { return r && r.st === 3 && (r.gd || S.seq > r.at); }
 function progress() { return S.fmt === 'L' ? 0.18 : Math.min(1, Math.max(0, 1 - S.left / S.dur)); }
 function log(text, who) { S.journal.push({ t: stamp(), who: who || 'Kepler', text }); if (S.journal.length > 60) S.journal.shift(); }
@@ -95,7 +97,8 @@ function plainShort(html) {
 }
 function reglage(steps, vals) {
   const k = steps.length - 1, s = steps[k], v = vals && vals[k];
-  if (!v) return null;
+  /* dernière question non reposée (reprise ciblée) : l'appareil prend la bonne valeur */
+  if (!v) return s.kind === 'num' ? { val: s.ans, set: n(s.ans, 3) + (s.unit ? NN + tex(s.unit) : '') } : { set: esc(plainShort(ansText(s))) };
   if (s.kind === 'num') return { val: v.x, set: n(v.x, 3) + (s.unit ? NN + tex(s.unit) : '') };
   if (s.kind === 'slots') return { set: esc(plainShort(ansText(s))) };
   return { set: esc(plainShort(v.t)) };
@@ -283,7 +286,7 @@ function devStatus(p) {
   const r = S.res[p.id];
   if (!r) return 'En défaut';
   return { 1: 'Réparé du premier coup', 2: 'Réparé avec de l\'aide', 4: 'Réparé à la reprise' }[r.st] ||
-    (S.pend[p.id] && S.pend[p.id].mode === 'guide' ? 'Mode guidé en cours' : r.gd ? 'Mode guidé terminé : à reprendre au niveau normal' : canRetry(r) ? 'À reprendre avec de nouvelles valeurs' : 'En mode dégradé : reprise possible après une autre panne');
+    (S.pend[p.id] && S.pend[p.id].mode === 'guide' ? 'Mode guidé en cours' : canRetry(r) ? 'À revoir : reprise possible avec de nouvelles valeurs' : 'Réparé en mode dégradé : reprise possible après une autre panne');
 }
 function showRoom(m) {
   closeSheet(); clearUI(); S.view = 'room'; S.room = m; hud(); Scene.pause(false);
@@ -456,7 +459,8 @@ function ansText(s) {
 function closeSheet() {
   const l = $('#sheet'); if (l) l.remove();
   if (cur && !cur.done && !cur.preview && S && (cur.mode === 'play' || cur.mode === 'guide'))
-    S.pend[cur.id] = { v: cur.v, mode: cur.mode, step: cur.step, log: cur.log, errs: cur.errs, sub: cur.sub, hints: cur.hints, conf: cur.conf, dur: cur.dur, first: cur.first };
+    S.pend[cur.id] = { v: cur.v, mode: cur.mode, step: cur.step, tries: cur.tries, log: cur.log, errs: cur.errs, sub: cur.sub, hints: cur.hints, conf: cur.conf, dur: cur.dur, first: cur.first,
+      gq: cur.gq, gdq: cur.gdq, back: cur.back, glog: cur.glog, only: cur.only, vals: cur.vals, failed: cur.failed };
   cur = null;
 }
 function openPuzzle(id, opt) {
@@ -464,17 +468,23 @@ function openPuzzle(id, opt) {
   if (!$('#sheet')) sheetOpener = document.activeElement;
   closeSheet();
   const p = PZ[pidx(id)];
-  let mode = 'play', v, first = true;
-  const r = S && !opt.preview ? S.res[id] : null, pd = S && !opt.preview ? S.pend[id] : null;
+  let mode = 'play', v, first = true, only = null;
+  const r = S && !opt.preview ? S.res[id] : null;
+  /* panne interrompue (feuille fermée) : on la reprend telle quelle ; une sauvegarde de l'ancien mode guidé complet est ignorée */
+  const pd0 = S && !opt.preview ? S.pend[id] : null, pd = pd0 && (pd0.mode === 'play' || pd0.back >= 0) ? pd0 : null;
   if (opt.preview) { v = opt.v; if (opt.guide) mode = 'guide'; }
-  else if (pd && pd.mode === 'guide') { v = pd.v; mode = 'guide'; first = false; }
+  else if (pd) { v = pd.v; mode = pd.mode; only = pd.only || null; }
   else if (!r) v = variantOf(id);
-  else if (canRetry(r)) { v = (r.v + 1) % 3; first = false; }
+  else if (canRetry(r)) { v = (r.v + 1) % 3; first = false; only = r.fq && r.fq.length ? r.fq.slice() : null; }
   else { v = r.v; mode = 'review'; }
   const q = normQ(p.make(p.vars[v]));
-  const keep = pd && pd.v === v && pd.mode === mode ? pd : null;
-  cur = { id, p, v, q, mode, first: keep && keep.first != null ? keep.first : first, preview: !!opt.preview, step: keep ? keep.step : 0, tries: 0, log: keep ? keep.log : [], errs: keep ? keep.errs : 0, sub: keep ? keep.sub : 0,
-    hints: keep ? keep.hints : 0, conf: keep ? keep.conf : 0, dur: keep ? keep.dur : 0, done: mode === 'review' };
+  const keep = pd;
+  cur = { id, p, v, q, mode, first: keep && keep.first != null ? keep.first : first, preview: !!opt.preview, step: keep ? keep.step : 0, tries: keep && keep.tries ? keep.tries : 0, log: keep ? keep.log : [], errs: keep ? keep.errs : 0, sub: keep ? keep.sub : 0,
+    hints: keep ? keep.hints : 0, conf: keep ? keep.conf : 0, dur: keep ? keep.dur : 0, done: mode === 'review',
+    gq: keep && keep.gq ? keep.gq : [], gdq: keep && keep.gdq ? keep.gdq : [], back: keep && keep.back >= 0 ? keep.back : -1, glog: keep && keep.glog ? keep.glog : [], only, vals: keep && keep.vals ? keep.vals : [], failed: keep ? keep.failed : null };
+  if (mode === 'guide') cur.gsteps = opt.preview ? q.guide : guideOf(cur.back);
+  /* reprise ciblée : les questions réussies la dernière fois sont affichées comme faites ; on pose la première question ratée */
+  if (!keep && mode === 'play' && only) { cur.step = only[0]; logSkipped(0, only[0]); }
   const layer = h('div', { class: 'layer', id: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sh-t' });
   const sh = h('article', { class: 'sheet' });
   layer.append(sh);
@@ -493,7 +503,7 @@ function openPuzzle(id, opt) {
   document.body.append(layer);
   trapFocus(layer);
   if (mode === 'review') { renderReview(); showCorrection(r.st !== 3, true); }
-  else renderStep();
+  else { renderStep(); if (mode === 'play' && cur.failed === cur.step) failQuestion(''); }
   /* le focus entre dans la fiche : sur le champ de réponse (renderStep), sinon sur le titre */
   setTimeout(() => { if (layer.isConnected && !layer.contains(document.activeElement)) focusTitle($('#sh-t')); }, 60);
 }
@@ -506,7 +516,13 @@ function backFromSheet() {
   const b = id && document.querySelector('button.dev[data-id="' + id + '"]');
   if (b) b.focus({ preventScroll: true });
 }
-function stepsNow() { return cur.mode === 'guide' ? cur.q.guide : cur.q.steps; }
+function stepsNow() { return cur.mode === 'guide' ? cur.gsteps : cur.q.steps; }
+/* guidage ciblé : les étapes guidées de la question k (propriété q de chaque étape guidée) */
+function guideOf(k) { return (cur.q.guide || []).filter((g) => g.q === k); }
+/* question à poser après la question k ; à une reprise ciblée, seulement celles ratées la dernière fois */
+function nextQ(k) { for (let j = k + 1; j < cur.q.steps.length; j++) if (!cur.only || cur.only.includes(j)) return j; return -1; }
+/* reprise ciblée : questions réussies la dernière fois, affichées comme faites avec la bonne réponse des nouvelles valeurs */
+function logSkipped(from, to) { for (let j = from; j < to; j++) { const s = cur.q.steps[j]; cur.log.push({ ask: s.ask, got: 'Déjà réussie la dernière fois. Avec ces nouvelles valeurs : ' + ansText(s) + '.' }); } }
 function renderReview() {
   const R = cur.el.R, q = cur.q;
   R.innerHTML = '<h3>À faire</h3>' + q.steps.map((s, i) => '<div class="stepdone"><span class="qn">Question ' + (i + 1) + '</span>' + s.ask + '<div class="got">Réponse attendue : ' + ansText(s) + '</div></div>').join('');
@@ -514,12 +530,21 @@ function renderReview() {
 function renderStep() {
   const R = cur.el.R, q = cur.q, steps = stepsNow(), s = steps[cur.step], guide = cur.mode === 'guide', many = steps.length > 1;
   R.innerHTML = '';
-  if (guide) R.append(h('div', { class: 'banner' }, '<b>Mode guidé</b>La même situation, découpée en petites étapes. Lisez l\'aide de chaque étape avant de répondre. À la fin, vous reprendrez la panne au niveau normal avec de nouvelles valeurs.'));
-  R.append(h('h3', {}, guide ? 'Étapes guidées' : 'À faire'));
-  cur.log.forEach((l, i) => R.append(h('div', { class: 'stepdone' }, '<span class="qn">' + (guide ? 'Étape ' : 'Question ') + (i + 1) + '</span>' + l.ask + '<div class="got">' + l.got + '</div>')));
+  if (guide && cur.preview) R.append(h('div', { class: 'banner' }, '<b>Version guidée</b>Toutes les étapes guidées de la panne. En jeu, une question ratée ne propose que ses propres étapes, puis l\'équipe passe à la question suivante.'));
+  else if (guide) R.append(h('div', { class: 'banner' }, '<b>Mode guidé, question ' + (cur.back + 1) + '</b>Quelques étapes pour reprendre cette question pas à pas. Lisez l\'aide de chaque étape avant de répondre. ' +
+    (nextQ(cur.back) >= 0 ? 'Ensuite, vous passerez à la question suivante, avec les mêmes valeurs.' : 'Ensuite, la panne sera terminée.')));
+  R.append(h('h3', {}, guide && cur.preview ? 'Étapes guidées' : 'À faire'));
+  const done = (lab, l) => h('div', { class: 'stepdone' }, '<span class="qn">' + lab + '</span>' + l.ask + '<div class="got">' + l.got + '</div>');
+  cur.log.forEach((l, i) => R.append(done('Question ' + (i + 1), l)));
+  if (guide && !cur.preview) {
+    R.append(h('div', { class: 'stepdone missed' }, '<span class="qn">Question ' + (cur.back + 1) + ', reprise pas à pas</span>' + q.steps[cur.back].ask));
+    R.append(h('h3', {}, 'Étapes guidées'));
+  }
+  if (guide) cur.glog.forEach((l, i) => R.append(done('Étape ' + (i + 1), l)));
   const box = h('div', { class: 'stepcur' });
   R.append(box);
-  box.append(h('p', { class: 'ask' }, (many ? '<span class="qn">' + (guide ? 'Étape ' : 'Question ') + (cur.step + 1) + ' sur ' + steps.length + '</span>' : '') + s.ask));
+  const qn = guide ? 'Étape ' + (cur.step + 1) + ' sur ' + steps.length + (cur.preview ? ', pour la question ' + (s.q + 1) : '') : 'Question ' + (cur.step + 1) + ' sur ' + steps.length;
+  box.append(h('p', { class: 'ask' }, (many || guide ? '<span class="qn">' + qn + '</span>' : '') + s.ask));
   if (guide && s.help) box.append(h('div', { class: 'help' }, '<b>Aide</b>' + s.help));
   if (s.kind === 'num') {
     if (s.choice) {
@@ -627,16 +652,60 @@ function submit() {
 }
 function stepGot(s) { return s.okmsg ? s.okmsg : 'Réponse juste : ' + ansText(s) + '.'; }
 function nextStep(s, got) {
-  cur.log.push({ ask: s.ask, got });
-  if (cur.mode === 'play') { cur.vals = cur.vals || []; cur.vals[cur.step] = cur.given || {}; }
-  cur.step++; cur.tries = 0;
-  if (cur.step >= stepsNow().length) {
-    const R = cur.el.R, sc = R.querySelector('.stepcur'), i = cur.log.length;
-    if (sc) sc.replaceWith(h('div', { class: 'stepdone' }, '<span class="qn">' + (cur.mode === 'guide' ? 'Étape ' : 'Question ') + i + '</span>' + s.ask + '<div class="got">' + got + '</div>'));
-    if (cur.mode === 'guide') finishGuide(); else finishPanne(true); return;
+  cur.tries = 0;
+  if (cur.mode === 'guide') {
+    cur.glog.push({ ask: s.ask, got }); cur.step++;
+    if (cur.step < cur.gsteps.length) { renderStep(); fb('yes', 'Étape suivante.'); return; }
+    if (cur.preview) { cur.done = true; showLogOnly(); showCorrection(true, true); return; }
+    endGuide(); return;
   }
-  renderStep();
-  fb('yes', 'Juste. Question suivante.');
+  cur.log.push({ ask: s.ask, got });
+  cur.vals[cur.step] = cur.given || {};
+  advance('Juste. Question suivante.');
+}
+/* passe à la question suivante (en affichant celles qui n'ont pas à être reposées), ou termine la panne */
+function advance(msg) {
+  const k = cur.step, nx = nextQ(k);
+  logSkipped(k + 1, nx >= 0 ? nx : cur.q.steps.length);
+  cur.tries = 0; cur.failed = null;
+  if (nx < 0) { cur.step = cur.q.steps.length; showLogOnly(); finishPanne(); return; }
+  cur.step = nx; renderStep();
+  if (msg) fb('yes', msg);
+}
+/* feuille sans question en cours : seulement le journal des questions faites */
+function showLogOnly() {
+  const R = cur.el.R;
+  R.innerHTML = '<h3>' + (cur.mode === 'guide' ? 'Étapes guidées' : 'À faire') + '</h3>';
+  (cur.mode === 'guide' ? cur.glog : cur.log).forEach((l, i) => R.append(h('div', { class: 'stepdone' }, '<span class="qn">' + (cur.mode === 'guide' ? 'Étape ' : 'Question ') + (i + 1) + '</span>' + l.ask + '<div class="got">' + l.got + '</div>')));
+}
+/* question ratée (essais épuisés) : mini-guidage de cette question seulement.
+   La première fois de la partie, il est imposé ; ensuite, l'équipe choisit de le refaire ou de passer à la suite. */
+function failQuestion(msg) {
+  const k = cur.step, s = cur.q.steps[k], g = guideOf(k), nx = nextQ(k);
+  if (!cur.gq.includes(k)) cur.gq.push(k);
+  cur.vals[k] = null; cur.failed = k;
+  lockAnswer();
+  const box = cur.el.R.querySelector('.stepcur'), act = h('div', { class: 'actions' });
+  const pre = msg ? msg.replace(/\s+/g, ' ').trim() + ' ' : '';
+  if (cur.preview || !g.length) {
+    fb('no', pre + 'La réponse attendue était : <b>' + ansText(s) + '</b>.');
+    act.append(h('button', { class: 'btn primary', onclick: () => skipGuide(k) }, nx >= 0 ? 'Question suivante' : 'Terminer la panne'));
+  } else if (S && S.gdOnce) {
+    fb('no', pre + 'Question ratée. Voulez-vous la reprendre pas à pas en mode guidé (' + g.length + (g.length > 1 ? ' étapes' : ' étape') + ') ? Sinon, le pupitre vous donne la réponse et vous passez ' + (nx >= 0 ? 'à la question suivante.' : 'à la fin de la panne.'));
+    act.append(h('button', { class: 'btn primary', onclick: () => startGuide(k) }, 'Oui, guider la question ' + (k + 1)),
+      h('button', { class: 'btn', onclick: () => skipGuide(k) }, 'Non, voir la réponse et continuer'));
+  } else {
+    fb('no', pre + 'Cette question passe en mode guidé : quelques étapes pour la reprendre pas à pas, avec les mêmes valeurs. Les questions déjà réussies restent validées.');
+    act.append(h('button', { class: 'btn primary', onclick: () => startGuide(k) }, 'Commencer le guidage'));
+  }
+  box.append(act);
+  setTimeout(() => { const b = act.querySelector('button'); if (b && b.isConnected) b.focus(); }, 30);
+}
+function skipGuide(k) {
+  const s = cur.q.steps[k];
+  cur.log.push({ ask: s.ask, got: 'Ratée. Réponse attendue : ' + ansText(s) + '.' });
+  if (S && !cur.preview) log(cur.p.dev + ' : question ' + (k + 1) + ' ratée, réponse donnée par le pupitre.');
+  cur.step = k; advance('');
 }
 function verdict(ok, msg, s) {
   cur.tries++;
@@ -660,19 +729,22 @@ function verdict(ok, msg, s) {
   const cf = cur.el.R.querySelector('.conf'); if (cf) cf.disabled = true;
   if (ok) { Sound.ok(); nextStep(s, stepGot(s)); return; }
   Sound.no();
-  if (cur.tries >= stepMax(s)) { finishPanne(false, (msg ? msg + ' ' : '') + bonus); return; }
+  if (cur.tries >= stepMax(s)) { failQuestion((msg ? msg + ' ' : '') + bonus); return; }
   fb('no', (msg || 'Ce n\'est pas la valeur attendue.') + bonus);
   updTries();
 }
 function record(ok) {
   if (cur.preview || !S) return;
-  const id = cur.id;
+  const id = cur.id, fq = ok ? [] : cur.gq.slice().sort((a, b) => a - b);
   delete S.pend[id];
-  if (cur.first) S.res[id] = { st: ok ? (cur.errs === 0 && cur.hints === 0 ? 1 : 2) : 3, conf: cur.conf, hints: cur.hints, tries: Math.min(7, cur.sub), dur: cur.dur, v: cur.v, gd: 0 };
-  else { const r = S.res[id]; r.v = cur.v; r.dur += cur.dur; r.gd = 0; if (ok) r.st = 4; }
+  /* fq : questions ratées (guidées ou non), seules reposées à la reprise ; gardé dans la sauvegarde, pas dans le code bilan */
+  /* gd : une question ratée a été reprise en mode guidé, la reprise avec d'autres valeurs est permise tout de suite */
+  const gd = !ok && cur.gdq.length ? 1 : 0;
+  if (cur.first) S.res[id] = { st: ok ? (cur.errs === 0 && cur.hints === 0 ? 1 : 2) : 3, conf: cur.conf, hints: cur.hints, tries: Math.min(7, cur.sub), dur: cur.dur, v: cur.v, fq, gd };
+  else { const r = S.res[id]; r.v = cur.v; r.dur += cur.dur; r.fq = fq; r.st = ok ? 4 : 3; r.gd = gd; }
   S.seq++; S.res[id].at = S.seq;
   if (ok) { const g = reglage(cur.q.steps, cur.vals); if (g) { S.res[id].set = g.set; S.res[id].val = g.val; } }
-  log(cur.p.dev + (ok ? ' réparé' + (S.res[id].set ? ', réglé sur ' + S.res[id].set : '') + '.' : (cur.q.guide ? ' en défaut : passage en mode guidé.' : ' en mode dégradé.')));
+  log(cur.p.dev + (ok ? ' réparé' + (S.res[id].set ? ', réglé sur ' + S.res[id].set : '') + '.' : ' réparé en mode dégradé : ' + (fq.length > 1 ? 'questions ' + fq.map((x) => x + 1).join(' et ') : 'question ' + (fq[0] + 1)) + ' à revoir.'));
   const m = cur.p.mod;
   if (modOk(m) && !S.ok[m]) { S.ok[m] = 1; log(MODS[m].msg, 'Galilée'); toast(MODS[m].full + ' rétabli.'); Sound.fix(); }
   if (canLaunch() && !S.auth) { S.auth = true; log('Les six modules répondent. Décollage autorisé : rejoignez le pas de tir Newton.', 'Galilée'); toast('Décollage autorisé.'); }
@@ -684,53 +756,62 @@ function lockAnswer() {
   ['#submit', '#hintb'].forEach((k) => { const b = R.querySelector(k); if (b) b.hidden = true; });
   const t = R.querySelector('.tries'); if (t) t.textContent = '';
 }
-function finishPanne(ok, msg) {
+function finishPanne() {
+  const ok = cur.gq.length === 0;
   let bonus = '';
   if (ok && cur.first && !cur.preview && S && S.fmt !== 'L' && cur.conf === 1 && cur.errs === 0) { S.left += 30; bonus = ' Certitude justifiée : 30 secondes gagnées.'; }
   const wasOk = S && !cur.preview ? modOk(cur.p.mod) : true, wasSt = S && S.res[cur.id] ? S.res[cur.id].st : 0;   /* état avant : défaut (0) ou dégradé (3) */
   record(ok);
   if (ok && S && !cur.preview) fxRepair = { m: cur.p.mod, id: cur.id, big: !wasOk && modOk(cur.p.mod), from: wasSt };
-  if (ok) {
-    cur.done = true;
-    cur.el.R.querySelector('.stepcur') && cur.el.R.querySelector('.stepcur').remove();
-    cur.el.R.append(h('div', { class: 'fb yes', role: 'status' }, (cur.q.steps.length > 1 ? 'Toutes les questions sont justes.' : 'Réponse juste.') + bonus));
-    showCorrection(true, false); return;
-  }
-  lockAnswer();
-  if (cur.q.guide && !cur.preview) {
-    fb('no', (msg || '') + ' La panne n\'est pas réparée. Le pupitre passe en mode guidé : la même situation, découpée en petites étapes.');
-    const b = h('button', { class: 'btn primary', onclick: startGuide }, 'Commencer le mode guidé');
-    cur.el.R.querySelector('.stepcur').append(h('div', { class: 'actions' })); cur.el.R.querySelector('.stepcur .actions:last-child').append(b);
-    b.focus(); return;
-  }
   cur.done = true;
-  fb('no', (msg || '') + ' Plus d\'essai : lisez la correction ci-dessous.');
-  showCorrection(false, false);
-}
-function startGuide() { cur.mode = 'guide'; cur.step = 0; cur.tries = 0; cur.log = []; cur.el.corr.hidden = true; renderStep(); cur.el.R.scrollIntoView({ block: 'start' }); }
-function finishGuide() {
-  cur.done = true;
-  if (!cur.preview && S) { delete S.pend[cur.id]; const r = S.res[cur.id]; if (r) r.gd = 1; log(cur.p.dev + ' : mode guidé terminé.'); save(); }
   cur.el.R.querySelector('.stepcur') && cur.el.R.querySelector('.stepcur').remove();
-  cur.el.R.append(h('div', { class: 'fb yes' }, 'Mode guidé terminé. Relisez la correction complète, puis reprenez la panne au niveau normal : les valeurs seront différentes.'));
-  showCorrection(false, false, true);
+  const asked = cur.only ? cur.only.length : cur.q.steps.length, nf = cur.gq.length;
+  const okTxt = cur.only ? (asked > 1 ? 'Les questions reprises sont justes.' : 'La question reprise est juste.') : (asked > 1 ? 'Toutes les questions sont justes.' : 'Réponse juste.');
+  cur.el.R.append(h('div', { class: 'fb ' + (ok ? 'yes' : 'no'), role: 'status' }, ok ? okTxt + bonus :
+    'Panne terminée, avec ' + (nf > 1 ? nf + ' questions ratées' : 'une question ratée') + ' : l\'appareil fonctionne en mode dégradé. Lisez la correction ci-dessous.'));
+  showCorrection(ok, false);
 }
-function showCorrection(ok, review, afterGuide) {
+/* mini-guidage de la question k : ses étapes guidées seulement, avec les mêmes valeurs */
+function startGuide(k) {
+  cur.mode = 'guide'; cur.back = k; cur.gsteps = guideOf(k); cur.step = 0; cur.tries = 0; cur.glog = []; cur.failed = null;
+  cur.el.corr.hidden = true; renderStep(); cur.el.R.scrollIntoView({ block: 'start' });
+}
+/* fin du mini-guidage : la question est notée « guidée » avec sa bonne réponse, et l'équipe passe à la suivante */
+function endGuide() {
+  const k = cur.back, s = cur.q.steps[k];
+  cur.log.push({ ask: s.ask, got: 'Reprise en mode guidé. Le pupitre retient la valeur correcte : ' + ansText(s) + '.' });
+  cur.mode = 'play'; cur.glog = []; cur.gsteps = null; cur.back = -1; cur.step = k;
+  if (!cur.gdq.includes(k)) cur.gdq.push(k);
+  if (S && !cur.preview) { S.gdOnce = 1; log(cur.p.dev + ' : question ' + (k + 1) + ' reprise en mode guidé.'); save(); }
+  advance(nextQ(k) >= 0 ? 'Mode guidé terminé. Question suivante, avec les mêmes valeurs.' : '');
+}
+function showCorrection(ok, review) {
   const c = cur.el.corr, p = cur.p, q = cur.q;
   c.hidden = false;
   let verdictTxt;
   if (cur.preview) verdictTxt = '<p class="verdict ok">Correction</p>';
-  else if (afterGuide) verdictTxt = '<p class="verdict ok">Mode guidé terminé</p>';
   else if (review) {
     const r = S.res[cur.id];
-    verdictTxt = '<p class="verdict ' + (r.st === 3 ? 'no' : 'ok') + '">' + (r.st === 3 ? 'Panne à reprendre' : 'Appareil réparé') + '</p>' +
-      (r.st === 3 ? '<p>Vous pourrez reprendre cette panne avec d\'autres valeurs après avoir traité une autre panne.</p>' : '');
-  } else verdictTxt = ok ? '<p class="verdict ok">Appareil réparé</p>' : '<p class="verdict no">Appareil en mode dégradé</p><p>Lisez la correction attentivement : vous pourrez reprendre cette panne plus tard, avec d\'autres valeurs, après avoir traité une autre panne.</p>';
+    const fq = r.fq && r.fq.length ? r.fq : null;
+    verdictTxt = '<p class="verdict ' + (r.st === 3 ? 'no' : 'ok') + '">' + (r.st === 3 ? 'Appareil réparé en mode dégradé' : 'Appareil réparé') + '</p>' +
+      (r.st === 3 ? '<p>' + (fq ? (fq.length > 1 ? 'Questions ' + fq.map((x) => x + 1).join(' et ') + ' à revoir. ' : 'Question ' + (fq[0] + 1) + ' à revoir. ') : '') +
+        'Vous pourrez ' + (fq ? 'la reprendre' + (fq.length > 1 ? ' (ces questions seulement)' : '') : 'reprendre cette panne') + ' avec d\'autres valeurs après avoir traité une autre panne.</p>' : '');
+  } else if (ok) verdictTxt = '<p class="verdict ok">Appareil réparé</p>';
+  else {
+    const nf = cur.gq.length, qs = nf > 1 ? 'les questions ratées' : 'la question ratée';
+    verdictTxt = '<p class="verdict no">Appareil réparé en mode dégradé</p><p>La notion est à revoir. ' + (canRetry(S && S.res[cur.id]) ?
+      'Vous venez de la travailler pas à pas : relisez la correction, puis reprenez ' + qs + ' tout de suite avec d\'autres valeurs, ou plus tard.' :
+      'Vous pourrez reprendre ' + qs + ' avec d\'autres valeurs après avoir traité une autre panne.') + '</p>';
+  };
   c.innerHTML = verdictTxt + '<h3>Correction</h3><p class="sol">' + q.sol + '</p><div class="keep"><b>À retenir</b><br>' + q.keep + '</div>' +
     '<p class="notion"><b>Notion travaillée</b> : ' + p.notion + ' (' + THEMES[p.th].toLowerCase() + ').</p>' + (p.src ? '<p class="small">' + p.src + '</p>' : '');
   const act = h('div', { class: 'actions' });
-  if (afterGuide && !cur.preview) act.append(h('button', { class: 'btn primary', onclick: () => openPuzzle(cur.id) }, 'Reprendre au niveau normal'), h('button', { class: 'btn', onclick: backFromSheet }, 'Plus tard'));
-  else if (!cur.preview) act.append(h('button', { class: 'btn primary', onclick: backFromSheet }, S && S.end ? 'Fermer' : 'Retour au module'));
+  const again = !cur.preview && !review && !ok && S && !S.end && canRetry(S.res[cur.id]);
+  if (again) {
+    const id = cur.id, nf = cur.gq.length;
+    act.append(h('button', { class: 'btn primary', onclick: () => openPuzzle(id) }, 'Reprendre ' + (nf > 1 ? 'les questions ratées' : 'la question ratée') + ' avec d\'autres valeurs'),
+      h('button', { class: 'btn', onclick: backFromSheet }, 'Plus tard, retour au module'));
+  } else if (!cur.preview) act.append(h('button', { class: 'btn primary', onclick: backFromSheet }, S && S.end ? 'Fermer' : 'Retour au module'));
   else act.append(h('button', { class: 'btn', onclick: backFromSheet }, 'Fermer'));
   c.append(act);
   if (!review) setTimeout(() => c.scrollIntoView({ behavior: Scene.reduce ? 'auto' : 'smooth', block: 'start' }), 60);
@@ -807,7 +888,7 @@ function showReport() {
     html += '<tr class="th"><td colspan="6">' + THEMES[th] + '</td></tr>';
     PZ.filter((p) => p.th === th).forEach((p) => {
       const r = res[p.id], st = r ? r.st : 0;
-      html += '<tr><td>' + p.notion + '</td><td>' + (r ? '<button class="link" data-id="' + p.id + '">' + p.title + '</button>' : p.title) + '</td><td><span class="chip ' + CHIP[st][0] + '">' + CHIP[st][1] + '</span></td><td class="num">' + (r ? r.tries : '') + '</td><td class="num">' + (r ? r.hints : '') + '</td><td>' + (r ? CONF[r.conf] || '' : '') + '</td></tr>';
+      html += '<tr><td>' + p.notion + '</td><td>' + (r ? '<button class="link" data-id="' + p.id + '">' + p.title + '</button>' : p.title) + '</td><td><span class="chip ' + CHIP[st][0] + '">' + CHIP[st][1] + '</span>' + (st === 3 && r.fq && r.fq.length ? '<span class="small"> question' + (r.fq.length > 1 ? 's ' : ' ') + r.fq.map((x) => x + 1).join(' et ') + '</span>' : '') + '</td><td class="num">' + (r ? r.tries : '') + '</td><td class="num">' + (r ? r.hints : '') + '</td><td>' + (r ? CONF[r.conf] || '' : '') + '</td></tr>';
     });
   });
   html += '</tbody></table>';

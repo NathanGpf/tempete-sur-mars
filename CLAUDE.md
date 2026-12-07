@@ -83,10 +83,15 @@ PZ.push({ id: '2A', mod: 1, dev: 'Récepteur radio', title: 'Verrouillage de la 
     story, data: [...], fig,               // situation martienne, données, schéma ou graphique facultatif
     steps: [ ... ],                        // niveau bac : 2 à 4 questions enchaînées
     guide: [ ... ],                        // mode guidé : la même situation en 5 à 7 petites étapes, chacune avec `help`
+                                           // et `q`, le numéro (à partir de 0) de la question de `steps` qu'elle prépare
     hints: [coursRappel, methode],         // 2 coups de pouce (niveau normal)
     sol, keep                              // correction rédigée complète, et « À retenir »
   }; } });
 ```
+
+Mode guidé ciblé : une question ratée ne propose que les étapes guidées de même `q` (1 à 4 étapes, dans l'ordre des
+questions), puis l'équipe passe à la question suivante ; à la reprise, seules les questions ratées sont reposées.
+Chaque question de `steps` a donc au moins une étape guidée (vérifié par `tests/verifier.js`). Détail : `docs/guidage-cible.md`.
 
 Types de questions (`steps` et `guide`) :
 

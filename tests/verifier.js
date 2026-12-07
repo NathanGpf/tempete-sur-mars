@@ -2,6 +2,7 @@
    - chaque réponse attendue est acceptée par le correcteur ;
    - aucun message d'erreur ciblé ne correspond à la bonne réponse ;
    - chaque question à choix a exactement une bonne réponse ;
+   - chaque étape guidée est rattachée à une question (q), et chaque question a 1 à 4 étapes guidées ;
    - aucun texte ne contient « undefined » ou « NaN » ;
    - la dernière question de calcul correspond aux valeurs de référence recalculées ;
    - le code bilan se code et se décode sans perte.
@@ -35,6 +36,21 @@ for (const p of PZ) {
       else ko(lieu, ': type de question inconnu', s.kind);
     });
     if (/undefined|NaN/.test(JSON.stringify([q.story, q.data, q.sol, q.keep, q.hints]))) ko(p.id, 'valeurs', k + 1, ': énoncé ou correction avec undefined ou NaN');
+    /* guidage ciblé : chaque étape guidée dit quelle question elle prépare (q), dans l'ordre des questions,
+       et chaque question a de 1 à 4 étapes guidées (un mini-guidage court) */
+    if (!q.guide || !q.guide.length) ko(p.id, 'valeurs', k + 1, ': pas de version guidée');
+    else {
+      const nq = steps.length, qs = q.guide.map((g) => g.q);
+      if (!qs.every((x) => Number.isInteger(x) && x >= 0 && x < nq)) ko(p.id, 'valeurs', k + 1, ': chaque étape guidée doit avoir q, numéro de la question qu\'elle prépare (de 0 à ' + (nq - 1) + ')');
+      else {
+        if (qs.some((x, i) => i > 0 && x < qs[i - 1])) ko(p.id, 'valeurs', k + 1, ': les étapes guidées doivent suivre l\'ordre des questions (q ne décroît jamais)');
+        for (let j = 0; j < nq; j++) {
+          const c = qs.filter((x) => x === j).length;
+          if (!c) ko(p.id, 'valeurs', k + 1, ': la question', j + 1, 'n\'a aucune étape guidée');
+          else if (c > 4) ko(p.id, 'valeurs', k + 1, ': plus de 4 étapes guidées pour la question', j + 1, '(regroupez-les)');
+        }
+      }
+    }
     const ref = REF[p.id], nums = steps.filter((s) => s.kind === 'num'), fin = nums[nums.length - 1];
     if (ref && fin && Math.abs(fin.ans / ref[k] - 1) > 0.006) ko(p.id, 'valeurs', k + 1, ': réponse', fin.ans, 'au lieu de la référence', ref[k]);
   });

@@ -133,10 +133,12 @@ const Scene = (() => {
     const bg = b.getContext('2d'); bg.scale(K, K);
     const mk = document.createElement('canvas'); mk.width = WW; mk.height = WH;
     drawModules(bg, mk.getContext('2d'));
-    try { g.globalAlpha = 0.62; g.drawImage(softShadow(mk), 0, 0, WW, WH); rocketShadow(); } catch (e) { /* ombres facultatives */ }
+    let shade = null;
+    try { shade = softShadow(mk); g.globalAlpha = 0.62; g.drawImage(shade, 0, 0, WW, WH); rocketShadow(); } catch (e) { /* ombres facultatives */ }
     g.globalAlpha = 1;
     groundLinks(g); contactShadows(g);
     g.drawImage(b, 0, 0, WW, WH);
+    if (terrain) sandBanks(g, shade);
   }
   /* graphismes légers : les bâtiments dessinés d'origine, en aplats */
   function flatBuildings(g) {
@@ -632,6 +634,39 @@ const Scene = (() => {
     pipe(D, pt(4, 784), 0.9, 'rgba(24,15,11,.7)');
     g.restore();
   }
+  /* sable accumulé contre le pied des modules (idée et rendu de Hauke, PR #31) : bourrelets irréguliers remplis avec le sol
+     de la photo elle-même, crête éclairée par le soleil rasant, quelques cailloux ; mis à l'échelle de la distance de chaque
+     module, et assombris là où tombe une ombre portée */
+  function sandBanks(g, shade) {
+    const r = rng(41), n = vnoise(83);
+    FEET.forEach((list, m) => {
+      const k = PLACE[m].k, pad = 26 * k;
+      for (const [a, b] of list) {
+        const [x0, yb] = toW(m, a, GY), [x1] = toW(m, b, GY);
+        const path = (dk) => {
+          g.beginPath(); g.moveTo(x0 - pad, yb + 14 * k);
+          for (let x = x0 - pad; x <= x1 + pad; x += 3 * Math.max(0.5, k)) {
+            const e = Math.min(1, (x - x0 + pad) / (34 * k), (x1 + pad - x) / (34 * k));
+            const hump = (5 + 6 * n(x * 0.06 / k) + 3 * n(x * 0.21 / k + 9)) * k * Math.sin(Math.PI / 2 * Math.max(0, e));
+            g.lineTo(x, yb + (4 + dk) * k - hump);
+          }
+          g.lineTo(x1 + pad, yb + 14 * k); g.closePath();
+        };
+        for (const [dk, al] of [[-2, 0.35], [0, 0.55], [2, 1]]) {   /* trois passes : bord supérieur adouci */
+          g.save(); path(dk); g.clip(); g.globalAlpha = al; g.drawImage(terrain, 0, TY, WW, terrainH()); g.restore();
+        }
+        g.save(); path(0); g.clip();
+        if (shade) { g.globalAlpha = 0.62; g.drawImage(shade, 0, 0, WW, WH); g.globalAlpha = 1; }
+        const cr = g.createLinearGradient(0, yb - 12 * k, 0, yb + 6 * k);   /* crête éclairée par le soleil rasant */
+        cr.addColorStop(0, 'rgba(236,178,128,.32)'); cr.addColorStop(1, 'rgba(236,178,128,0)');
+        g.fillStyle = cr; g.fillRect(x0 - pad - 4, yb - 14 * k, x1 - x0 + 2 * pad + 8, 22 * k); g.restore();
+        for (let i = 0; i < 10; i++) {   /* quelques cailloux au pied */
+          const x = x0 - 20 * k + r() * (x1 - x0 + 40 * k), y = yb + (5 + r() * 9) * k, w = (1 + r() * 2.4) * k;
+          g.fillStyle = 'rgba(40,20,13,.5)'; g.beginPath(); g.ellipse(x, y, w * 1.8, w * 0.8, 0, 0, 7); g.fill();
+        }
+      }
+    });
+  }
   /* ombre de contact au pied de chaque module */
   const FEET = [[[95, 210], [220, 260], [272, 312]], [[404, 492]], [[600, 728], [736, 766]], [[1060, 1180], [1196, 1264]], [[780, 1002]], [[1362, 1498]]];
   function contactShadows(g) {
@@ -682,6 +717,8 @@ const Scene = (() => {
     if (flat) { g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(1432, 372, 10, 176); }
     g.fillStyle = flat ? '#b0552f' : rocketGrad(g, 1); g.fillRect(1418, 420, 24, 5);
     g.fillStyle = fin;
+    g.beginPath(); g.moveTo(1418, 520); g.lineTo(1406, 548); g.lineTo(1418, 548); g.fill();
+    g.beginPath(); g.moveTo(1442, 520); g.lineTo(1454, 548); g.lineTo(1442, 548); g.fill();
     g.fillStyle = '#2b2522'; g.fillRect(1423, 546, 14, 5);
     g.restore();
   }
