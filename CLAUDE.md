@@ -42,7 +42,7 @@ Ne fusionnez jamais la pull request d'une autre personne, et ne contournez jamai
 | `js/puzzles.js` | modules (`MODS`), thèmes (`THEMES`), schémas (`FIG`) et les 30 pannes (`PZ`) |
 | `js/espace3d.js` | décollage en 3D (WebGL pur, sans bibliothèque) : Mars (carte réelle), tempête et éclairs, nuages, Voie lactée, orbite, amarrage au Galilée ; résolution ajustée en continu |
 | `img/` | photos du décor (Curiosity), carte de Mars et Voie lactée du décollage 3D : crédits et licences dans le `README.md` |
-| `js/scene.js` | panorama de Mars au canvas (modules réalistes placés en perspective, `PLACE`), tempête (= chronomètre), décollage (gros plan 2D puis 3D), son, graphismes légers ou élevés (`Scene.setGfx`) |
+| `js/scene.js` | panorama de Mars au canvas (modules réalistes placés en perspective, `PLACE`), tempête (= chronomètre), décollage (gros plan 2D puis 3D), son, graphismes légers ou élevés (`Scene.setGfx`), jour ou nuit (`Scene.setNight` : voile `#nuit` et calque `#lumieres`) |
 | `js/ui.js` | écrans, règles du jeu, feuille de panne, mode guidé, bilan, espace enseignant |
 | `css/style.css`, `css/polices.css` | apparence ; polices Latin Modern dans `fonts/` |
 | `tests/verifier.js`, `tests/references.js` | vérification automatique des pannes |
