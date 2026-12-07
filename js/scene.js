@@ -127,7 +127,7 @@ const Scene = (() => {
   /* façades : poussière, contre-jour, texture du sol de la photo, liseré lumineux côté soleil */
   function gradeBuildings(b, bg) {
     bg.save(); bg.globalCompositeOperation = 'source-atop';
-    bg.fillStyle = 'rgba(150,88,52,.34)'; bg.fillRect(0, 0, WW, WH);
+    bg.fillStyle = 'rgba(150,88,52,.2)'; bg.fillRect(0, 0, WW, WH);
     for (const [x0, x1] of SITES) {   /* chaque bâtiment : côté gauche dans l'ombre, haut plus clair */
       const h = bg.createLinearGradient(x0, 0, x1, 0);
       h.addColorStop(0, 'rgba(34,17,11,.36)'); h.addColorStop(0.65, 'rgba(34,17,11,.1)'); h.addColorStop(1, 'rgba(34,17,11,0)');
@@ -136,8 +136,13 @@ const Scene = (() => {
     const v = bg.createLinearGradient(0, GY - 90, 0, GY);
     v.addColorStop(0, 'rgba(40,20,12,0)'); v.addColorStop(1, 'rgba(40,20,12,.3)');
     bg.fillStyle = v; bg.fillRect(0, GY - 90, WW, 92);
-    bg.globalAlpha = 0.22; bg.drawImage(terrain, 0, TY - 150, WW, terrainH());   /* grain et salissures */
-    bg.globalAlpha = 1;
+    /* salissures : bruit fin sans motif de sol (une image du sol donnait l'impression de voir à travers les murs) */
+    const gt = rng(61), n1 = tnoise(301, 16), n2 = tnoise(302, 64);
+    const grime = texture(256, 256, (u, v) => {
+      const n = 0.6 * n1(u * 16, v * 16) + 0.4 * n2(u * 64, v * 64 * 0.35), d = n < 0.5;
+      return d ? [52, 28, 18, Math.round(255 * (0.5 - n) * 0.5)] : [214, 170, 132, Math.round(255 * (n - 0.5) * 0.28 * gt())];
+    });
+    bg.fillStyle = bg.createPattern(grime, 'repeat'); bg.fillRect(0, 0, WW, WH);
     const dust = bg.createLinearGradient(0, GY - 40, 0, GY + 2);
     dust.addColorStop(0, 'rgba(170,104,62,0)'); dust.addColorStop(1, 'rgba(170,104,62,.55)');
     bg.fillStyle = dust; bg.fillRect(0, GY - 40, WW, 44);
