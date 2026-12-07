@@ -140,8 +140,9 @@ function hud() {
     for (const [m, word, tip, msg] of [
       ['low', 'légers', 'Décor dessiné et décollage en 2D : pour les ordinateurs modestes', 'Graphismes légers : décor dessiné et décollage en 2D.'],
       ['high', 'élevés', 'Photo de Mars, modules réalistes et décollage en 3D', 'Graphismes élevés : photo de Mars, modules réalistes et décollage en 3D.']]) {
-      gx.append(h('button', { class: 'btn small', 'data-k': 'gfx-' + m, 'aria-pressed': Scene.gfx === m ? 'true' : 'false', title: tip,
-        onclick: () => { if (Scene.gfx === m) return; Scene.setGfx(m); hud(); toast(msg); } }, '<span class="gw">Graphismes </span>' + word));
+      const auto = m === 'low' && Scene.gfx === 'low' && Scene.gfxAuto;   /* choisi automatiquement : on l'écrit */
+      gx.append(h('button', { class: 'btn small', 'data-k': 'gfx-' + m, 'aria-pressed': Scene.gfx === m ? 'true' : 'false', title: auto ? tip + ' (choisi automatiquement)' : tip,
+        onclick: () => { if (Scene.gfx === m) return; Scene.setGfx(m); hud(); toast(msg); } }, '<span class="gw">Graphismes </span>' + word + (auto ? ' (auto)' : '')));
     }
     tools.append(gx);
   }
@@ -258,6 +259,7 @@ function startPlay() {
 /* ---------- la base (vue d'ensemble) ---------- */
 function showHub() {
   closeSheet(); clearUI(); S.view = 'hub'; hud(); Scene.pause(false); Scene.view('hub'); syncScene();
+  if (Scene.gfxAuto && Scene.gfx === 'low') tellGfx(Scene.gfxAuto);
   if (fxRepair) { Scene.repair(fxRepair.m, fxRepair.big); fxRepair = null; }
   const rm = recMod();
   const spots = $('#spots');
@@ -1071,7 +1073,7 @@ function ficheHTML(k) {
   return '<h2>Tempête sur Mars : fiche de séance</h2>' +
     '<p class="sub">Format ' + f.titre + '. ' + f.but + '</p>' +
     '<h3>Préparer</h3><ul>' +
-    '<li>Tester le lien du jeu sur un poste du lycée (ou déposer la version en un seul fichier dans Moodle).</li>' +
+    '<li>Tester le lien du jeu sur un poste du lycée (ou déposer la version en un seul fichier dans Moodle). Sur un ordinateur lent, le jeu passe de lui-même en graphismes légers ; les boutons du bandeau permettent de changer.</li>' +
     '<li>Un ordinateur par équipe de 3 (2 à 4 possible), calculatrice, brouillon. Les sons sont coupés par défaut.</li>' +
     '<li>Préparer les numéros d\'équipe, de 1 à 15 : chaque numéro fixe le module de départ et les valeurs numériques, donc deux équipes voisines ne font pas les mêmes calculs.</li>' +
     '<li>Prévoir où les équipes déposeront leur code bilan (devoir Moodle en texte en ligne, par exemple).</li></ul>' +
@@ -1126,8 +1128,20 @@ function howTab(pane) {
 /* ---------- démarrage ---------- */
 const LIFT = [0, 0, 0, 0, 0, 0];
 const BEACONS = [[240, 478], [450, 398], [665, 486], [1125, 444], [905, 482], [1467, 322]];
+/* graphismes légers choisis automatiquement : on le dit une fois, à l'arrivée dans la base ou au moment du changement */
+const GFX_MSG = {
+  materiel: 'Graphismes légers choisis automatiquement pour cet ordinateur.',
+  avant: 'Graphismes légers choisis automatiquement : cet ordinateur dessinait lentement lors d\'une partie précédente.',
+  lent: 'Graphismes légers choisis automatiquement : cet ordinateur dessinait lentement.'
+};
+let gfxTold = false;
+function tellGfx(why) {
+  if (gfxTold || !GFX_MSG[why]) return; gfxTold = true;
+  toast(GFX_MSG[why] + ' Les graphismes élevés restent disponibles en haut de l\'écran.');
+}
 function boot(data) {
   Scene.mount($('#world'));
+  if (Scene.onGfxAuto) Scene.onGfxAuto((why) => { if (S && S.view) hud(); tellGfx(why); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#sheet') && cur) backFromSheet(); });
   if (data && data.S) { S = data.S; PROF = !!data.PROF; startPlay(); } else showTitle();
 }

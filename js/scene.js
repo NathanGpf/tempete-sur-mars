@@ -29,8 +29,19 @@ const Scene = (() => {
   const TERRAIN_SRC = 'img/mars-murray-buttes.webp', TY = 450;   /* horizon de la photo (ligne 78) en HZ = 528 */
   /* graphismes : « élevés » (photo de Mars, modules réalistes, décollage en 3D) ou « légers » (décor dessiné d'origine,
      décollage en 2D : pour les ordinateurs modestes du lycée). Choix fait dans le bandeau, gardé d'une partie à l'autre. */
-  const GFX_KEY = 'tsm-graphismes';
-  let gfx = (() => { try { return localStorage.getItem(GFX_KEY) === 'low' ? 'low' : 'high'; } catch (e) { return 'high'; } })();
+  const GFX_KEY = 'tsm-graphismes', GFX_AUTO = 'tsm-graphismes-auto';
+  /* choix automatique, tant que l'équipe n'a rien choisi : graphismes légers d'emblée sur un ordinateur très modeste
+     (2 cœurs ou 2 Go de mémoire au plus, quand le navigateur l'indique), ou si une partie précédente a dû y passer ;
+     sinon graphismes élevés, puis passage aux légers si le dessin reste trop lent (voir measure). Le choix de l'équipe
+     (boutons du bandeau) est gardé et l'emporte toujours. */
+  let gfxChosen = (() => { try { const v = localStorage.getItem(GFX_KEY); return v === 'low' || v === 'high' ? v : ''; } catch (e) { return ''; } })();
+  let gfxAuto = '', gfxAutoCb = null;
+  let gfx = gfxChosen || (() => {
+    try { if (localStorage.getItem(GFX_AUTO) === 'low') { gfxAuto = 'avant'; return 'low'; } } catch (e) { /* stockage indisponible */ }
+    const nav = typeof navigator !== 'undefined' ? navigator : {}, mem = nav.deviceMemory, cpu = nav.hardwareConcurrency;
+    if ((mem && mem <= 2) || (cpu && cpu <= 2)) { gfxAuto = 'materiel'; return 'low'; }
+    return 'high';
+  })();
   const lowG = () => gfx === 'low';
   let terrain = null, terrainAsked = false;
   function loadTerrain() {
@@ -1133,7 +1144,36 @@ const Scene = (() => {
   }
   /* mode allégé : si l'ordinateur peine (images trop longues à dessiner), on retire les effets coûteux */
   let low = false, drawCost = 0, drawN = 0;
-  function measure(ms) { if (low || reduce || (st.launch && st.launch.time >= A_START)) return; drawN++; drawCost = drawCost * 0.95 + ms * 0.05; if (drawN > 90 && drawCost > 24) low = true; }
+  function measure(ms) {
+    if (reduce || (st.launch && st.launch.time >= A_START) || (typeof document !== 'undefined' && document.hidden)) return;
+    drawN++; drawCost = drawCost * 0.95 + ms * 0.05;
+    if (!low && drawN > 90 && drawCost > 24) low = true;
+  }
+  /* cadence réelle, par fenêtres de 4 secondes dans la base : le temps de dessin seul ne voit pas tout
+     (composition de l'image par le navigateur, processeur très chargé). On attend 15 s après le démarrage
+     (chargement de la photo, préparation de la 3D : passage lent même sur un bon ordinateur).
+     Moins de 15 images/s : on allège ; trois fenêtres lentes de suite (12 s), graphismes légers (si l'équipe n'a rien choisi). */
+  const win = { n: 0, ms: 0, slow: 0, from: 0 };
+  function slowWatch(ft) {
+    if (reduce || ft > 1000 || (typeof document !== 'undefined' && document.hidden)) return;   /* pause, onglet caché */
+    const now = performance.now();
+    if (!win.from) win.from = now + 15000;
+    if (now < win.from) return;
+    win.n++; win.ms += ft;
+    if (win.ms < 4000) return;
+    const fps = win.n * 1000 / win.ms; win.n = 0; win.ms = 0;
+    win.slow = fps < 15 ? win.slow + 1 : 0;
+    if (win.slow >= 1) low = true;
+    if (win.slow >= 3 && !gfxChosen && !lowG()) autoLow('lent');
+  }
+  function autoLow(why) {
+    gfx = 'low'; gfxAuto = why;
+    try { localStorage.setItem(GFX_AUTO, 'low'); } catch (e) { /* stockage indisponible */ }
+    prepTimers.forEach(clearTimeout); prepTimers = [];
+    applyPlace(); offKey = '';
+    target(); cam.x = cam.tx; cam.y = cam.ty; cam.z = cam.tz; draw(); kick();
+    if (gfxAutoCb) try { gfxAutoCb(why); } catch (e) { /* */ }
+  }
 
   function drawBeacons(g, time) {
     st.mods.forEach((ok, i) => {
@@ -1732,6 +1772,7 @@ const Scene = (() => {
     /* gros plan 2D du décollage : si les images arrivent trop lentement (écran très fin, carte graphique modeste),
        la fumée est allégée tout de suite (lq = 1) */
     if (st.launch && !live && last) { const ft = now - last; lqEma = lqEma * 0.7 + Math.min(ft, 400) * 0.3; if (lqEma > 55) lq = 1; }
+    if (last && !st.launch && (st.mode === 'hub' || st.mode === 'room')) slowWatch(now - last);
     last = now; t += dt;
     update(dt); draw();
     if (!reduce || (st.launch && !st.launch.done)) raf = requestAnimationFrame(frame);
@@ -2109,12 +2150,16 @@ const Scene = (() => {
       if (!todDur) tod = todB;
       skyKey = ''; draw(); kick();
     },
+    /* graphismes légers choisis automatiquement : '' (non), 'materiel', 'avant' (partie précédente) ou 'lent' */
+    get gfxAuto() { return gfxAuto; },
+    onGfxAuto(fn) { gfxAutoCb = fn; },
     setGfx(m) {
       m = m === 'low' ? 'low' : 'high';
       if (m === gfx || (st.launch && !st.launch.done)) return;
-      gfx = m; try { localStorage.setItem(GFX_KEY, m); } catch (e) { /* stockage indisponible */ }
+      gfx = m; gfxChosen = m; gfxAuto = '';
+      try { localStorage.setItem(GFX_KEY, m); localStorage.removeItem(GFX_AUTO); } catch (e) { /* stockage indisponible */ }
       applyPlace(); offKey = '';
-      if (m === 'high') { low = false; drawN = 0; drawCost = 0; loadTerrain(); prepHigh(500); }
+      if (m === 'high') { low = false; drawN = 0; drawCost = 0; win.slow = 0; win.from = performance.now() + 15000; loadTerrain(); prepHigh(500); }
       target(); cam.x = cam.tx; cam.y = cam.ty; cam.z = cam.tz; draw(); kick();
     },
     /* position d'une balise dans le décor (pour placer l'étiquette du module) */
