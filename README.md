@@ -124,7 +124,7 @@ Quand la pull request d'une tâche est fusionnée, passez son état à « Fait �
 | Guidage ciblé : une question ratée ne guide que cette question, puis on passe à la suivante ; mini-guidage au choix après le premier ; reprise limitée aux questions ratées. Détail : [`docs/guidage-cible.md`](docs/guidage-cible.md) | `js/ui.js`, `js/puzzles.js` (`q` des étapes guidées), `tests/verifier.js` | Nathan et Claude | Fait (#33) |
 | Modules réalistes à l'échelle de la photo, répartis en profondeur ; boutons « Graphismes légers / élevés » ; collerette de condensation au passage du mur du son | `js/scene.js`, `js/ui.js`, `js/espace3d.js`, `css/style.css` | Nathan et Claude | Fait (#35) |
 | L'alerte des dix minutes ne ferme plus la panne en cours | `js/ui.js` | Hauke et Claude | Fait (#26) |
-| Vue en coupe à l'échelle des modules réalistes : la coupe (15 m de large) est plus grande que certains modules, comme la centrale au loin | `js/scene.js` (`drawInterior`) | | À faire |
+| Vue en coupe à l'échelle des modules réalistes : la coupe (15 m de large) est plus grande que certains modules, comme la centrale au loin | `js/scene.js` (`drawInterior`) | Hauke et Claude | En cours |
 
 On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des équipes dépend de leur liste, et les anciens codes ne seraient plus lisibles.
 
