@@ -130,6 +130,7 @@ Quand la pull request d'une tâche est fusionnée, passez son état à « Fait �
 | Mode jour / nuit : boutons soleil / lune dans le bandeau ; coucher de Soleil lent (fondu) et lever qui rebondit, Phobos qui se lève à l'ouest, étoiles et Voie lactée, lumières de la base, éclairs dans la tempête ; en graphismes élevés, ombres qui suivent le Soleil ; nuit simple en graphismes légers | `js/scene.js`, `js/ui.js`, `css/style.css` | Nathan et Claude | Fait (#41) |
 | Tempête vue d'en haut pixelisée dans la vue finale, une fois amarré au Galilée (constaté après un décollage lancé de nuit, [capture](docs/captures/tempete-pixelisee.jpg)). Piste non vérifiée : la 3D baisse sa résolution quand l'ordinateur ne suit plus, et les calques de nuit `#nuit` et `#lumieres` (en `mix-blend-mode`) restent mélangés à chaque image pendant la 3D ; les masquer (`display: none`) pendant la 3D, puis comparer avec un décollage de jour | `js/espace3d.js`, `js/scene.js` | | À faire |
 | Décollage 3D de nuit : quand la base est de nuit, la 3D reste de jour (Mars de nuit, terminateur, lumières de la base vues d'en haut) | `js/espace3d.js`, `js/scene.js` | | À faire |
+| Espace enseignant : bouton « Voir le décollage » (séquence complète, de jour ou de nuit, sans partie en cours ni enregistrement) | `js/ui.js`, `css/style.css` | Teora et Claude | En cours |
 
 On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des équipes dépend de leur liste, et les anciens codes ne seraient plus lisibles.
 
