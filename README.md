@@ -14,6 +14,10 @@ des pannes de niveau bac, puis décollent avant que la tempête n'atteigne la na
 Ouvrez le site GitHub Pages du dépôt (adresse dans « À propos », en haut à droite de la page du dépôt),
 ou ouvrez `index.html` dans un navigateur après avoir téléchargé le dépôt.
 
+En haut à droite, pendant la partie, deux boutons règlent les graphismes (le choix est gardé sur l'ordinateur) :
+**légers** (décor dessiné d'origine et décollage en 2D, pour les ordinateurs modestes du lycée) ou
+**élevés** (photo de Mars, modules réalistes à l'échelle, décollage en 3D).
+
 ## Mise en place (une seule fois, par la personne qui crée le dépôt)
 
 1. Créez un compte sur [github.com](https://github.com), puis un dépôt : bouton « New », nom `tempete-sur-mars`.
@@ -117,6 +121,7 @@ Notez votre nom en face d'une tâche avant de la commencer, pour éviter de trav
 | Décollage en 3D : vraie carte de Mars, tempête vue d'en haut avec éclairs, nuages, Voie lactée, amarrage au Galilée | `js/espace3d.js`, `js/scene.js`, `img/` | Nathan et Claude |
 | Bâtiments mieux intégrés à la photo : ombres portées, sable au pied, contre-jour, navette accordée | `js/scene.js` | Hauke et Claude |
 | Guidage ciblé (fait) : une question ratée ne guide que cette question, puis on passe à la suivante ; mini-guidage au choix après le premier ; reprise limitée aux questions ratées. Détail : [`docs/guidage-cible.md`](docs/guidage-cible.md) | `js/ui.js`, `js/puzzles.js` (`q` des étapes guidées), `tests/verifier.js` | Nathan et Claude |
+| Modules réalistes à l'échelle de la photo, répartis en profondeur ; boutons « Graphismes légers / élevés » ; collerette de condensation au passage du mur du son | `js/scene.js`, `js/ui.js`, `js/espace3d.js`, `css/style.css` | Nathan et Claude |
 
 On n'ajoute, ne supprime et ne réordonne jamais une panne : le code bilan des équipes dépend de leur liste, et les anciens codes ne seraient plus lisibles.
 

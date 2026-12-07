@@ -42,7 +42,7 @@ Ne fusionnez jamais la pull request d'une autre personne, et ne contournez jamai
 | `js/puzzles.js` | modules (`MODS`), thèmes (`THEMES`), schémas (`FIG`) et les 30 pannes (`PZ`) |
 | `js/espace3d.js` | décollage en 3D (WebGL pur, sans bibliothèque) : Mars (carte réelle), tempête et éclairs, nuages, Voie lactée, orbite, amarrage au Galilée ; résolution ajustée en continu |
 | `img/` | photos du décor (Curiosity), carte de Mars et Voie lactée du décollage 3D : crédits et licences dans le `README.md` |
-| `js/scene.js` | panorama de Mars au canvas, tempête (= chronomètre), décollage (gros plan 2D puis 3D), son |
+| `js/scene.js` | panorama de Mars au canvas (modules réalistes placés en perspective, `PLACE`), tempête (= chronomètre), décollage (gros plan 2D puis 3D), son, graphismes légers ou élevés (`Scene.setGfx`) |
 | `js/ui.js` | écrans, règles du jeu, feuille de panne, mode guidé, bilan, espace enseignant |
 | `css/style.css`, `css/polices.css` | apparence ; polices Latin Modern dans `fonts/` |
 | `tests/verifier.js`, `tests/references.js` | vérification automatique des pannes |
@@ -123,6 +123,8 @@ Exigences de contenu :
   Ne les supprimez pas pour « simplifier ».
 - **Accessibilité** : focus clavier visible, `prefers-reduced-motion` respecté, textes lisibles, pas d'information
   donnée par la seule couleur.
+- **Deux niveaux de graphismes** (boutons du bandeau) : « légers » (décor dessiné d'origine, décollage en 2D) doit rester
+  rapide sur les ordinateurs du lycée ; « élevés » ajoute la photo, les modules réalistes et la 3D. Vérifiez les deux.
 - Pas de `alert`, `confirm`, `prompt` ; `localStorage` toujours dans un `try/catch`.
 - Aucune donnée personnelle d'élève : seulement un nom d'équipage et une classe.
 - Le code enseignant (`PROF_CODE` dans `ui.js`) n'est qu'une protection de façade : ne le présentez pas comme sûr.
