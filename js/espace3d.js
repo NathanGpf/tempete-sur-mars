@@ -1360,7 +1360,11 @@ const Space3D = (() => {
     const w = Math.max(32, Math.round(W * dpr * s)), h = Math.max(18, Math.round(H * dpr * s));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const now = performance.now();
-    if (!o.warm) {
+    /* vue finale (o.hold) : scene.js ne redessine plus qu'à 30 images/s. Ces images espacées ne sont pas de la lenteur :
+       sans cette exception, la résolution du monde tombait au minimum et la tempête vue d'en haut se pixelisait
+       (motif de Bayer des volutes agrandi cinq fois). On garde la résolution atteinte pendant le vol. */
+    if (!o.warm && o.hold && lastNow) { lastNow = now; lastAdapt = now; }
+    else if (!o.warm) {
       const top = lowMode ? 0.55 : (w * h > 2.5e6 ? 0.6 : 0.8);
       /* première image de la séquence : résolution choisie d'après la mesure faite pendant la préparation */
       if (!lastNow) { ws = costPx > 0 ? clamp(Math.sqrt(4.5 / (costPx * w * h)), WS_MIN, top) : 0.35; ema = 16.7; lastAdapt = now; slow = 0; slowN = 0; }

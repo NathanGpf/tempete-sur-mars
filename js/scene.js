@@ -1003,7 +1003,8 @@ const Scene = (() => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     /* version 3D (js/espace3d.js) si WebGL est disponible ; sinon, la version 2D ci-dessous */
     if (typeof Space3D !== 'undefined' && !lowG() && Space3D.available()) {
-      const c3 = Space3D.render(tm, W, H, { T: T_LIFT, A: A_START, O: O_START, D: DOCK_T, low, reduce, dpr });
+      /* hold : séquence terminée (navette amarrée) ; la vue n'est plus redessinée qu'à 30 images/s (voir frame) */
+      const c3 = Space3D.render(tm, W, H, { T: T_LIFT, A: A_START, O: O_START, D: DOCK_T, low, reduce, dpr, hold: !!(st.launch && st.launch.done) });
       if (c3) {
         ctx.save(); ctx.globalAlpha = aA; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(c3, 0, 0, W, H); ctx.restore();
         Space3D.overlay(ctx, W, H, aA); return;
