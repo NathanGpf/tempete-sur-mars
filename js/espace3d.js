@@ -262,7 +262,7 @@ const Space3D = (() => {
       float b=dot(o,d), cc=uH*(2.*uR+uH), disc=b*b-cc, cosT=dot(d,uL);
       float tg=disc>0.&&b<0.?cc/(-b+sqrt(disc)):-1.;
       vec4 sk=sky(d,o,b,cosT);
-      vec3 col=sk.rgb; float vis=sk.a, tSurf=1e9;
+      vec3 col=sk.rgb; float vis=sk.a, tSurf=1e9, stA=0., cvMax=0.;
       /* sol, avec un bord de planète lissé sur un pixel */
       float cov=0.;
       if(b<0.){ float hc=sqrt(max(dot(o,o)-b*b,0.))-uR, w=uPix*max(-b,.5)*1.1; cov=1.-smoothstep(-w,w,hc); }
@@ -292,6 +292,7 @@ const Space3D = (() => {
             if(!above) break;
             float k=(float(i)+jit)/26., t=mix(tA,tB,k*k);
             vec3 p=o+d*t; float lp=length(p); vec3 m=smap((p/lp).xz*uR);
+            cvMax=max(cvMax,m.x);
             if(m.x>.01&&lp-uR<m.y+1.2){ tE=tPrev; break; }
             tPrev=t;
           }
@@ -333,11 +334,14 @@ const Space3D = (() => {
           }
           if(T<.999){
             float tt=tHit>0.?tHit:tB; vec3 nn=normalize(o+d*tt);
-            col=haze(acc,tt,dot(nn,uL))*(1.-T)/max(1.-T,.001)+T*col; vis*=T;
+            col=haze(acc,tt,dot(nn,uL))*(1.-T)/max(1.-T,.001)+T*col; vis*=T; stA=1.-T;
             if(tHit>0.) tSurf=min(tSurf,tHit);
           }
         }
       }
+      /* bord de la tempête : selon le tramage, un pixel entre dans la poussière et son voisin non ; tous deux sont marqués,
+         pour que la passe 2 fonde aussi ce pointillé */
+      stA=max(stA,.4*smoothstep(.02,.25,cvMax));
       /* nuages de glace (au-dessus de la tempête), vus d'en dessous ou d'au-dessus */
       if(shell(o,d,HICE,t0,t1)){
         float tc=uH>HICE?t0:t1;
@@ -359,7 +363,9 @@ const Space3D = (() => {
         /* sous la couche de poussière, le Soleil est voilé : tout est plus sombre près du sol */
         col*=exp(-uDust*.9*exp(-max(uH,0.)/2.6));
       }
-      gl_FragColor=vec4(tone(col*uExp),vis);
+      /* alpha : ciel visible (.51 à 1) ou, pour le sol et la tempête, opacité de la poussière (.49 à 0) ;
+         la passe 2 s'en sert pour les étoiles et pour fondre le tramage de la tempête */
+      gl_FragColor=vec4(tone(col*uExp),vis>.004?.51+.49*vis:.49*(1.-stA));
     }`;
 
   /* passe 2 : l'image du monde agrandie, la Voie lactée (photo), les étoiles et le Soleil en pleine résolution */
@@ -368,13 +374,31 @@ const Space3D = (() => {
     uniform sampler2D uWorld, uMW;
     uniform mat3 uGal;
     uniform vec3 uFwd, uRight, uUp, uL;
-    uniform float uTanX, uTanY, uPix, uStars, uMWk, uQ;
+    uniform float uTanX, uTanY, uPix, uStars, uMWk, uQ, uMag;
+    uniform vec2 uTx;
     const float PI=3.14159265;
     ${NOISE}
     void main(){
-      vec4 w=texture2D(uWorld,vQ*.5+.5);
+      vec2 uv=vQ*.5+.5;
+      vec4 w=texture2D(uWorld,uv);
       vec3 c=w.rgb;
-      if(w.a>.004){
+      float vis=w.a>.5?(w.a-.51)/.49:0., st=w.a<.5?1.-w.a/.49:0.;
+      /* tempête : le motif de Bayer 4 × 4 des volutes est fait pour être fondu ; agrandi plus d'une fois et demie,
+         il se voit (rayures, blocs, bords en escalier). Un flou (9 lectures sur deux couronnes),
+         d'autant plus large que l'image est agrandie, le fond, seulement sur la tempête : le sol et la planète
+         gardent leur netteté. */
+      float kb=smoothstep(0.,.35,st)*smoothstep(1.2,1.8,uMag);   /* même un voile léger de poussière est tramé */
+      if(kb>.01){
+        /* deux couronnes de lectures tournées (pas d'axe privilégié : ni rayures ni quadrillage) */
+        float r=clamp(uMag*.55,1.2,2.8);
+        vec3 bl=c*2.;
+        for(int k=0;k<8;k++){
+          float an=.3927+float(k)*.7854, rr=(k-k/2*2==0)?r:r*.55;
+          bl+=texture2D(uWorld,uv+uTx*rr*vec2(cos(an),sin(an))).rgb;
+        }
+        c=mix(c,bl*.1,kb);
+      }
+      if(vis>.004){
         vec3 d=normalize(uFwd+vQ.x*uTanX*uRight+vQ.y*uTanY*uUp);
         vec3 gd=uGal*d;
         float gl=atan(gd.y,gd.x), gb=asin(clamp(gd.z,-1.,1.));
@@ -394,7 +418,7 @@ const Space3D = (() => {
         }
         float s2=1.-dot(d,uL);
         add+=vec3(1.,.97,.92)*(1.-smoothstep(1.4e-5,3.6e-5,s2))*30.;
-        c+=(1.-exp(-add))*w.a;
+        c+=(1.-exp(-add))*vis;
       }
       gl_FragColor=vec4(c,1.);
     }`;
@@ -1033,6 +1057,7 @@ const Space3D = (() => {
     pr = P.comp; gl.useProgram(pr.p); camUniforms(pr);
     gl.uniformMatrix3fv(pr.u('uGal'), false, GAL);
     gl.uniform1f(pr.u('uPix'), 2 * cam.tanY / h); gl.uniform1f(pr.u('uStars'), stars); gl.uniform1f(pr.u('uMWk'), 0.55); gl.uniform1f(pr.u('uQ'), qual);
+    gl.uniform1f(pr.u('uMag'), w / ww); gl.uniform2f(pr.u('uTx'), 1 / ww, 1 / wh);
     bindTex(0, fboTex, pr, 'uWorld'); bindTex(1, TEX.mw, pr, 'uMW');
     quad(pr);
   }
